@@ -1,4 +1,4 @@
-# Consilium
+# Consilium——基于 AIOS 的四智能体协同取证与诊断系统
 
 [![赛道 功能挑战](https://img.shields.io/badge/%E8%B5%9B%E9%81%93-%E5%8A%9F%E8%83%BD%E6%8C%91%E6%88%98-1f6feb)](https://course.educg.net/pages/contest/contest.jsp?contestCID=0&contestID=gR2x_AABPV0&doVisit=true&my=false) [![模型 qwen2.5:7b](https://img.shields.io/badge/%E6%A8%A1%E5%9E%8B-qwen2.5%3A7b-2e8b57)](https://ollama.com/library/qwen2.5:7b) [![AIOS 292d98f](https://img.shields.io/badge/AIOS-292d98f-e67e22)](https://github.com/agiresearch/AIOS/tree/292d98f78c835499df18cdb6de6325bba1895862) [![实测环境 Ubuntu 22.04 (WSL2)](https://img.shields.io/badge/%E5%AE%9E%E6%B5%8B%E7%8E%AF%E5%A2%83-Ubuntu%2022.04%20%28WSL2%29-555555)](competition/aios-multiagent/ENV_CHECKLIST.md) [![license Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-555555)](LICENSE) [![docs CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-555555)](LICENSE-docs.md)
 
