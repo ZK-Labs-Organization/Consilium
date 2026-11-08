@@ -6,6 +6,8 @@
 
 从 2026-11-08 起，比赛相关的开发都在这个仓库（GitLab 上的 Consilium）里做。原来 ThreshCore 项目里的 `competition/aios-multiagent/` 不再更新，别两边改。
 
+本仓库保留取证后端，不包含原 ThreshCore Web 控制台；比赛流程由 Python 命令行和运行记录复现。
+
 ## 你需要什么环境
 
 看你要做什么：

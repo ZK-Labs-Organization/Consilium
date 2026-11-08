@@ -25,6 +25,14 @@ Copyright 2026 赵文凯、张恩予、刘孜璇
 
 ---
 
+## 从哪里开始
+
+- [四智能体实现](competition/aios-multiagent/integration/agents.py)、[任务图与自动分配](competition/aios-multiagent/integration/workflow.py)、[AIOS Kernel 入口](competition/aios-multiagent/integration/kernel.py)：作品的主要代码。
+- [一键复现脚本](competition/aios-multiagent/scripts/repro.sh)和[取证后端部署说明](docs/backend.md)：从环境检查到一次完整运行。
+- [T1–T6 综合报告](competition/aios-multiagent/validation_20261107/REPORT_2026-11-07.md)：已保存的实验数据、失败样本和限制。
+
+---
+
 ## 先说清楚的几件事
 
 - **业务流程在哪管。** 模型调用和工具调用都通过 AIOS-Agent SDK（Cerebrum）进入 AIOS Kernel。但"哪个任务先做、哪个后做、失败了怎么办"这套任务图，是我们在应用层用 Python 写的，不是 AIOS 自带的调度器管的。
@@ -80,8 +88,6 @@ flowchart TB
 ```
 
 运行时只负责调度和传消息，自己不调模型；汇总那一步也是确定性代码。Kernel 承载所有模型和工具请求，并在请求进 Adapter 之前做权限检查。取证后端只开放只读接口，Kernel 状态里 `write_enabled` 固定为 `false`。
-
-[完整设计流程图](docs/assets/flow.svg)包含后续规划，其中虚线的人工审批和受控执行尚未实现。
 
 ---
 
@@ -233,7 +239,7 @@ Kernel 不是用 AIOS 自带的 `runtime/launch_kernel.sh` 启动的，而是 `i
 
 取证后端就是本仓库根目录下的 Java 项目（Spring Boot，来自我们之前的 ThreshCore 项目）。它通过只读接口把磁盘、日志、服务状态和策略交给智能体。
 
-`frontend/` 保留了原 ThreshCore 项目的界面源码，便于团队维护原项目。当前比赛四智能体流程由 Python 脚本运行和记录，性能数据没有使用这个前端；前端依赖及构建产物不随仓库提交。
+本仓库保留 ThreshCore 后端源码，比赛流程只使用其中的只读取证接口。原项目的 Web 控制台和全栈发布入口不属于本作品的运行路径；当前后端的隔离部署步骤见[取证后端部署说明](docs/backend.md)。
 
 ```bash
 sudo apt install -y openjdk-17-jdk maven mariadb-server
@@ -368,9 +374,8 @@ Minimum live workflow passed. Evidence: .../validation_<日期>/T6_repro_<时间
 ├── CONTRIBUTING.md             队内协作说明
 ├── pom.xml                     取证后端（Java 17 / Spring Boot）
 ├── src/                        后端源码和测试
-├── frontend/                   原 ThreshCore 界面源码（非比赛工作流入口）
 ├── rules/                      后端默认规则
-├── scripts/                    后端部署脚本
+├── scripts/                    后端辅助脚本（比赛复现入口见下方）
 ├── experiments/
 │   └── aios-cerebrum-mvp/      赛前的 AIOS 可行性验证
 ├── competition/aios-multiagent/
@@ -394,9 +399,9 @@ Minimum live workflow passed. Evidence: .../validation_<日期>/T6_repro_<时间
 │   ├── ENV_CHECKLIST.md        环境与版本清单
 │   └── validation_20261107/    T1–T6 实验原始记录和报告
 └── docs/
-    ├── assets/                 流程图
+    ├── backend.md              比赛取证后端的隔离部署说明
     ├── process/                团队实施方案
-    └── threshcore/             后端的功能、部署说明
+    └── evidence-handling.md    公开证据处理说明
 ```
 
 ---
@@ -414,9 +419,8 @@ Minimum live workflow passed. Evidence: .../validation_<日期>/T6_repro_<时间
 | [G0 赛题口径询问草稿](competition/aios-multiagent/integration/G0_赛题口径询问草稿.md) | 尚未发出的赛题方问题草稿 |
 | [T1–T6 综合报告](competition/aios-multiagent/validation_20261107/REPORT_2026-11-07.md) | 综合验证报告及原始记录入口 |
 | [团队实施方案](docs/process/团队实施方案_2026-11-04.md) | 分工、排期、验收标准 |
-| [完整设计流程图](docs/assets/flow.svg) | 包含尚未实现的规划部分 |
 | [公开证据处理说明](docs/evidence-handling.md) | 测试令牌及本机环境文件的排除和遮盖记录 |
-| [取证后端文档](docs/threshcore/) | 原项目的功能和部署文档 |
+| [取证后端部署说明](docs/backend.md) | 比赛用 Linux 隔离实例的构建、启动和复现入口 |
 
 ---
 
