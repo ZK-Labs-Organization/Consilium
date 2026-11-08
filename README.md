@@ -237,7 +237,7 @@ Kernel 不是用 AIOS 自带的 `runtime/launch_kernel.sh` 启动的，而是 `i
 
 ### 3. 取证后端
 
-取证后端就是本仓库根目录下的 Java 项目（Spring Boot，来自我们之前的 ThreshCore 项目）。它通过只读接口把磁盘、日志、服务状态和策略交给智能体。
+取证后端位于本仓库的 `backend/`（Spring Boot，来自我们之前的 ThreshCore 项目）。它通过只读接口把磁盘、日志、服务状态和策略交给智能体。
 
 本仓库保留 ThreshCore 后端源码，比赛流程只使用其中的只读取证接口。原项目的 Web 控制台和全栈发布入口不属于本作品的运行路径；当前后端的隔离部署步骤见[取证后端部署说明](docs/backend.md)。
 
@@ -245,8 +245,8 @@ Kernel 不是用 AIOS 自带的 `runtime/launch_kernel.sh` 启动的，而是 `i
 sudo apt install -y openjdk-17-jdk maven mariadb-server
 sudo systemctl start mariadb
 
-# 在仓库根目录构建，产物是 target/award-log-g1.jar
-mvn -q -DskipTests -Daward.build.finalName=award-log-g1 package
+# 在仓库根目录构建，产物是 backend/target/award-log-g1.jar
+mvn -q -f backend/pom.xml -DskipTests -Daward.build.finalName=award-log-g1 package
 
 # 建一个隔离实例：新建数据库和库账号、复制 jar、写只读路径策略。要 root
 sudo python3 competition/aios-multiagent/integration/linux_instance.py provision --name demo --port 8091 --fresh
@@ -372,10 +372,11 @@ Minimum live workflow passed. Evidence: .../validation_<日期>/T6_repro_<时间
 ├── LICENSE-docs.md             CC BY-SA 4.0（文档）
 ├── NOTICE                      第三方代码和复用说明
 ├── CONTRIBUTING.md             队内协作说明
-├── pom.xml                     取证后端（Java 17 / Spring Boot）
-├── src/                        后端源码和测试
-├── rules/                      后端默认规则
-├── scripts/                    后端辅助脚本（比赛复现入口见下方）
+├── backend/                    取证后端（Java 17 / Spring Boot）
+│   ├── pom.xml
+│   ├── src/                    后端源码和测试
+│   ├── rules/                  后端默认规则
+│   └── scripts/                后端辅助脚本
 ├── experiments/
 │   └── aios-cerebrum-mvp/      赛前的 AIOS 可行性验证
 ├── competition/aios-multiagent/

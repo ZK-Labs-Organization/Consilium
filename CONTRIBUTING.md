@@ -38,7 +38,7 @@ cd competition/aios-multiagent
 后端：
 
 ```bash
-mvn -q verify        # 全量测试 + 覆盖率检查（门槛 80%），时间比较长
+mvn -q -f backend/pom.xml verify  # 全量测试 + 覆盖率检查（门槛 80%），时间比较长
 ```
 
 提交前至少把你改到的那部分测试跑一遍。

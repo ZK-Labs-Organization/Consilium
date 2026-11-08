@@ -5,7 +5,7 @@
 ## 前提
 
 - JDK 17、Maven、MariaDB 已安装，MariaDB 服务可用。
-- 在仓库根目录执行以下命令。`linux_instance.py` 的 `provision` 阶段需要本机数据库管理员权限；`start` 和 `stop` 必须以普通用户执行。
+- 在仓库根目录执行以下命令。Java 项目位于 `backend/`；`linux_instance.py` 的 `provision` 阶段需要本机数据库管理员权限；`start` 和 `stop` 必须以普通用户执行。
 - 只在隔离测试环境使用。建实例会创建数据库、数据库账号、测试日志及策略文件；当前 Kernel 首次访问后端还会在测试库注册临时账号。业务取证流程不调用写工具，但现在不能称为“零数据库写入”。
 
 ## 构建与建实例
@@ -14,8 +14,8 @@
 sudo apt install -y openjdk-17-jdk maven mariadb-server
 sudo systemctl start mariadb
 
-# 仓库根目录；生成 target/award-log-g1.jar
-mvn -q -DskipTests -Daward.build.finalName=award-log-g1 package
+# 仓库根目录；生成 backend/target/award-log-g1.jar
+mvn -q -f backend/pom.xml -DskipTests -Daward.build.finalName=award-log-g1 package
 
 # 首次使用一个全新的实例名；--fresh 会拒绝覆盖已有数据库或目录
 sudo python3 competition/aios-multiagent/integration/linux_instance.py provision \
@@ -51,7 +51,7 @@ python3 competition/aios-multiagent/integration/linux_instance.py stop \
   --name demo --port 8091
 
 # 后端全量单元测试和覆盖率门槛
-mvn -q verify
+mvn -q -f backend/pom.xml verify
 ```
 
 `stop` 仅停止该实例的后端进程，不删除数据库、测试目录或已有证据。需要重新建实例时使用新的实例名；不要对有记录的实例重复执行 `--fresh`。

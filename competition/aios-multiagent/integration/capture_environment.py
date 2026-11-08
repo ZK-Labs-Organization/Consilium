@@ -13,7 +13,7 @@ repo = here.parents[2]
 gateway = next(line.split()[2] for line in subprocess.check_output(["ip", "route"], text=True).splitlines()
                if line.startswith("default "))
 files = list(here.glob("*.py")) + list(here.glob("*.sh")) + list(here.glob("*.ps1"))
-files += [here.parent / "adapter/client.py", repo / "target/award-log-1.0-SNAPSHOT.jar"]
+files += [here.parent / "adapter/client.py", repo / "backend/target/award-log-1.0-SNAPSHOT.jar"]
 hashes = {str(p.relative_to(repo)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
 manifest = {
     "captured_at": time.time(), "python": sys.version, "platform": platform.platform(),

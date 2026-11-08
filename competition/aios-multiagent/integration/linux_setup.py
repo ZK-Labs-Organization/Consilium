@@ -22,7 +22,7 @@ sql = ("CREATE DATABASE IF NOT EXISTS threshcore_g0 CHARACTER SET utf8mb4 COLLAT
        "ALTER USER 'threshcore_g0'@'localhost' IDENTIFIED BY '" + settings["db_password"] + "';"
        "GRANT ALL PRIVILEGES ON threshcore_g0.* TO 'threshcore_g0'@'localhost';")
 subprocess.run(["mariadb"], input=sql, text=True, check=True)
-source = Path(__file__).resolve().parents[3] / "target/award-log-1.0-SNAPSHOT.jar"
+source = Path(__file__).resolve().parents[3] / "backend/target/award-log-1.0-SNAPSHOT.jar"
 shutil.copy2(source, base / "award-log.jar")
 for directory in ["logs", "fixtures/logs", "fixtures/temp/candidates", "recycle"]:
     (base / directory).mkdir(parents=True, exist_ok=True)

@@ -21,7 +21,7 @@ selected = [event for event in events if bench["started_at"] <= event["time"] <=
 tests = []
 for name in ["com.award.log.controller.McpProposeControllerTest",
              "com.award.log.governance.OpsExecutionPipelineCoverageTest"]:
-    path = repo / "target/surefire-reports" / f"TEST-{name}.xml"
+    path = repo / "backend/target/surefire-reports" / f"TEST-{name}.xml"
     root = ET.parse(path).getroot()
     tests.append({key: root.get(key) for key in ["name", "tests", "failures", "errors", "skipped"]})
 gateway = next(line.split()[2] for line in subprocess.check_output(["ip", "route"], text=True).splitlines()
@@ -41,7 +41,7 @@ result = {
     "java_tests": tests,
     "hashes_sha256": {str(p.relative_to(repo)): hashlib.sha256(p.read_bytes()).hexdigest()
                       for p in [*here.glob("*.py"), here/"requirements.freeze.txt",
-                                repo/"target/award-log-1.0-SNAPSHOT.jar",
+                                repo/"backend/target/award-log-1.0-SNAPSHOT.jar",
                                 Path("/home/dministrator/threshcore-g0/award-log.jar")]
                       if p.is_relative_to(repo)},
     "linux_jar_sha256": hashlib.sha256(Path("/home/dministrator/threshcore-g0/award-log.jar").read_bytes()).hexdigest(),

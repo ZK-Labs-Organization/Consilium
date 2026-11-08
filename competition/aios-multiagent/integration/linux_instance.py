@@ -73,7 +73,7 @@ if args.action == "provision":
         f"CREATE USER IF NOT EXISTS '{dbuser}'@'localhost' IDENTIFIED BY '{settings['db_password']}';"
         f"ALTER USER '{dbuser}'@'localhost' IDENTIFIED BY '{settings['db_password']}';"
         f"GRANT ALL PRIVILEGES ON {schema}.* TO '{dbuser}'@'localhost';")
-    source = Path(__file__).resolve().parents[3] / "target/award-log-g1.jar"
+    source = Path(__file__).resolve().parents[3] / "backend/target/award-log-g1.jar"
     shutil.copy2(source, base / "award-log.jar")
     for directory in [base/"logs", base/"config", base/"recycle", fixtures/"logs", fixtures/"temp"]:
         directory.mkdir(parents=True, exist_ok=True)
