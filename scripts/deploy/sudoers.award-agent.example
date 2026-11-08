@@ -1,0 +1,25 @@
+# ThreshCore 最小权限运维账户 sudoers 片段（按需裁剪后安装）
+#
+# 安装（在目标机执行，安装前务必 visudo 校验语法）：
+#   sudo cp scripts/deploy/sudoers.award-agent.example /etc/sudoers.d/award-agent
+#   sudo chmod 440 /etc/sudoers.d/award-agent
+#   sudo visudo -cf /etc/sudoers.d/award-agent
+#
+# 说明：systemd 以 root 运行 JVM 时，sudo -u award-agent 通常已可用；
+#       若将来改为非 root 运行后端，需按现场命令白名单放开下列 NOPASSWD。
+
+Defaults:award-agent !requiretty
+
+# 安全要点：
+#  - 通配符 `*` 会放行任意追加参数，因此只保留"参数无法执行命令/写文件"的命令；
+#  - 已移除 `find *`（`-exec`/`-delete`/`-fprint` 可直接得到 root 命令执行与任意写）；
+#  - 所有条目加 NOEXEC，阻止 systemctl status / journalctl 的分页器（less）里 `!cmd` 逃逸成 root shell；
+#  - 如需查找文件，请改用固定参数的完整命令行（不带 `*`），或交给 root_helper 的精确策略。
+#  - `du` 的 `--files0-from` 可读取任意文件名清单，仅在确有需要时保留。
+
+award-agent ALL=(root) NOPASSWD: NOEXEC: /usr/bin/systemctl status *, /usr/bin/systemctl is-active *
+award-agent ALL=(root) NOPASSWD: NOEXEC: /usr/bin/journalctl --no-pager *
+award-agent ALL=(root) NOPASSWD: NOEXEC: /usr/sbin/ss *, /usr/bin/ss *
+award-agent ALL=(root) NOPASSWD: NOEXEC: /usr/bin/df *, /usr/bin/du *, /usr/bin/ps *
+award-agent ALL=(root) NOPASSWD: NOEXEC: /usr/bin/ping *
+award-agent ALL=(root) NOPASSWD: NOEXEC: /usr/bin/crontab -l
