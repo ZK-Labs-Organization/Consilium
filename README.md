@@ -27,7 +27,7 @@ Copyright 2026 赵文凯、张恩予、刘孜璇
 
 ## 从哪里开始
 
-- [四智能体实现](competition/aios-multiagent/integration/agents.py)、[任务图与自动分配](competition/aios-multiagent/integration/workflow.py)、[AIOS Kernel 入口](competition/aios-multiagent/integration/kernel.py)：作品的主要代码。
+- [四智能体实现](consilium/agents.py)、[任务图与自动分配](consilium/workflow.py)、[AIOS Kernel 入口](consilium/kernel.py)：作品的主要代码。
 - [一键复现脚本](competition/aios-multiagent/scripts/repro.sh)和[取证后端部署说明](docs/backend.md)：从环境检查到一次完整运行。
 - [T1–T6 综合报告](competition/aios-multiagent/validation_20261107/REPORT_2026-11-07.md)：已保存的实验数据、失败样本和限制。
 
@@ -102,7 +102,7 @@ flowchart TB
 | ServiceAgent | health | `service`、`service_fixture` | E1–E4 | Log、Safety |
 | SafetyAgent | policy | `policy` | E3、E4 | Service |
 
-E1–E4 分别是磁盘、日志、服务、策略四份证据。每次运行都会新建四个 Agent 实例，ID 形如 `linux_4ca27eaea7da_disk`。代码在 `competition/aios-multiagent/integration/agents.py`。
+E1–E4 分别是磁盘、日志、服务、策略四份证据。每次运行都会新建四个 Agent 实例，ID 形如 `linux_4ca27eaea7da_disk`。代码在 `consilium/agents.py`。
 
 ### 为什么一个智能体做不了
 
@@ -127,7 +127,7 @@ E1–E4 分别是磁盘、日志、服务、策略四份证据。每次运行都
     summary
 ```
 
-调度器（`integration/workflow.py` 的 `Runtime`）启动前会检查任务图有没有环、有没有缺失的依赖。运行时每一轮扫一遍：前置全部成功的任务派出去；前置里有失败或被阻断的，这个任务直接标成 `BLOCKED`，不派。不依赖失败任务的那些照常跑完。
+调度器（`consilium/workflow.py` 的 `Runtime`）启动前会检查任务图有没有环、有没有缺失的依赖。运行时每一轮扫一遍：前置全部成功的任务派出去；前置里有失败或被阻断的，这个任务直接标成 `BLOCKED`，不派。不依赖失败任务的那些照常跑完。
 
 标注场景的评测版本（`tools/scenario_runner.py`）里，三组会诊是串起来的：log_to_service 还要等 disk_to_log，service_to_safety 还要等 log_to_service，后一组会读前一组的结论。
 
@@ -377,16 +377,12 @@ Minimum live workflow passed. Evidence: .../validation_<日期>/T6_repro_<时间
 │   ├── src/                    后端源码和测试
 │   ├── rules/                  后端默认规则
 │   └── scripts/                后端辅助脚本
+├── consilium/                  作品本体：智能体、DAG、Kernel、只读 Adapter
 ├── experiments/
 │   └── aios-cerebrum-mvp/      赛前的 AIOS 可行性验证
 ├── competition/aios-multiagent/
-│   ├── adapter/                只读工具适配层
 │   ├── integration/
-│   │   ├── agents.py           四个智能体
-│   │   ├── workflow.py         任务图、自动分配、依赖阻断
-│   │   ├── live_workflow.py    Linux 实时取证 + 三组会诊
-│   │   ├── role_access.py      角色 → 工具 action 白名单
-│   │   ├── kernel.py           本地 AIOS Kernel 入口
+│   │   ├── agents.py 等        旧实验脚本兼容入口，真实实现见 consilium/
 │   │   ├── aios_config.yaml    AIOS 模型配置（复制到 AIOS 源码目录用）
 │   │   ├── start_kernel.sh     启动 Kernel
 │   │   ├── linux_instance.py   建立和启停隔离的后端实例
