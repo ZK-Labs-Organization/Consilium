@@ -57,7 +57,15 @@ class Agent:
         self.outbox = []
         self.llm_calls = []
         self.tool_calls = []
+        self.event_callback = None
         self._lock = threading.RLock()
+
+    def emit(self, event, **fields):
+        callback = self.event_callback
+        if callback is not None:
+            callback({"time": time.time(), "agent": self.role,
+                      "agent_id": self.agent_id, "task": self.current_task,
+                      "event": event, **fields})
 
     @property
     def busy(self):
@@ -103,6 +111,8 @@ class Agent:
                     "success": False, "error": None,
                     "validation_status": "PENDING", "validation_error": None}
             self.llm_calls.append(call)
+        self.emit("MODEL_REQUEST", call_id=call["call_id"], phase=phase,
+                  evidence_refs=call["evidence_refs"])
         try:
             result = invoke(self.agent_id)
         except Exception as exc:
@@ -111,10 +121,15 @@ class Agent:
                 call["error"] = type(exc).__name__ + ": " + str(exc)[:400]
                 call["validation_status"] = "NOT_EVALUATED"
                 call["validation_error"] = "model request failed before an output could be validated"
+            self.emit("MODEL_RESPONSE", call_id=call["call_id"], phase=phase,
+                      success=False, error_type=type(exc).__name__,
+                      duration_seconds=call["finished_at"] - call["started_at"])
             raise
         with self._lock:
             call["finished_at"] = time.time()
             call["success"] = True
+        self.emit("MODEL_RESPONSE", call_id=call["call_id"], phase=phase,
+                  success=True, duration_seconds=call["finished_at"] - call["started_at"])
         return result
 
     def record_model_validation(self, phase, valid, error=None):
@@ -127,7 +142,10 @@ class Agent:
                 return False
             call["validation_status"] = "VALID" if valid else "REJECTED"
             call["validation_error"] = None if valid else (str(error)[:400] if error else "contract validation failed")
-            return True
+            event = {"call_id": call["call_id"], "phase": phase,
+                     "validation_status": call["validation_status"]}
+        self.emit("MODEL_VALIDATION", **event)
+        return True
 
     def record_model_response_failure(self, phase, error):
         """Record an AIOS response/syscall failure without misclassifying it as model output."""
@@ -139,7 +157,10 @@ class Agent:
                 return False
             call["validation_status"] = "RESPONSE_ERROR"
             call["validation_error"] = str(error)[:400] if error else "AIOS response rejected before model validation"
-            return True
+            event = {"call_id": call["call_id"], "phase": phase,
+                     "validation_status": call["validation_status"]}
+        self.emit("MODEL_VALIDATION", **event)
+        return True
 
     def remember_report(self, key, report):
         with self._lock:

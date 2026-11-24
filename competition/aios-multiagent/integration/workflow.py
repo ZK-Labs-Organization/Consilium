@@ -43,6 +43,8 @@ class Runtime:
             raise ValueError("agent IDs must be unique within a workflow")
         self.max_workers = max_workers
         self.on_event = on_event
+        for agent in self.agents.values():
+            agent.event_callback = on_event
         self.events = []
         self.results = {}
         self.state = {t.id: "PENDING" for t in tasks}

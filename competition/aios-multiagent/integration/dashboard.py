@@ -27,7 +27,9 @@ def fields(value, *names):
 
 def public_event(event):
     row = fields(event, "time", "event", "task", "agent", "agent_id", "phase",
-                 "capability", "evidence_refs", "dependencies", "selected", "candidates", "reason", "error")
+                 "call_id", "role", "success", "duration_seconds", "error_type",
+                 "validation_status", "reconstructed", "capability", "evidence_refs", "dependencies",
+                 "selected", "candidates", "reason", "error")
     if "evidence" in event:
         row["evidence"] = fields(event["evidence"], "id", "role", "collected_from",
                                  "collected_until", "raw_sha256", "facts", "source_scope")
@@ -55,10 +57,41 @@ def public_report(report):
             "agent_id": agent.get("agent_id"),
             "tools": [fields(call, "task_id", "action", "evidence_refs", "started_at", "finished_at",
                              "success", "result_sha256") for call in agent.get("tool_calls", [])],
-            "models": [fields(call, "task_id", "phase", "evidence_refs", "started_at", "finished_at",
+            "models": [fields(call, "call_id", "task_id", "phase", "evidence_refs", "started_at", "finished_at",
                               "success", "validation_status") for call in agent.get("llm_calls", [])],
         } for role, agent in report.get("agents", {}).items()},
     }
+
+
+def model_audit_events(report):
+    if report.get("agents"):
+        agents = ((role, agent.get("agent_id"), agent.get("llm_calls", []))
+                  for role, agent in report["agents"].items())
+    else:
+        agents = ((role, agent.get("agent_id"), agent.get("models", []))
+                  for role, agent in report.get("calls", {}).items())
+    events = []
+    sequence = 1_000_000_000
+    for role, agent_id, calls in agents:
+        for call in calls:
+            started = call.get("started_at")
+            finished = call.get("finished_at")
+            if started is None or finished is None:
+                continue
+            call_id = call.get("call_id") or f"recorded-{role}-{call.get('phase')}-{started:.6f}"
+            common = {"task": call.get("task_id"), "agent": role, "agent_id": agent_id,
+                      "call_id": call_id, "phase": call.get("phase"),
+                      "evidence_refs": call.get("evidence_refs", []), "reconstructed": True}
+            events.append({"seq": sequence, "time": started, "event": "MODEL_REQUEST", **common})
+            sequence += 1
+            events.append({"seq": sequence, "time": finished, "event": "MODEL_RESPONSE",
+                           **common, "success": call.get("success"),
+                           "duration_seconds": finished - started})
+            sequence += 1
+            events.append({"seq": sequence, "time": finished, "event": "MODEL_VALIDATION",
+                           **common, "validation_status": call.get("validation_status", "NOT_RECORDED")})
+            sequence += 1
+    return events
 
 
 def recorded_events(report):
@@ -68,6 +101,7 @@ def recorded_events(report):
     events.extend({"time": msg["time"], "event": "MESSAGE",
                    "task": (msg.get("reply_to") or msg["message_id"]).removesuffix("_question"), "message": msg}
                   for msg in report.get("messages", []))
+    events.extend(model_audit_events(report))
     return [{"seq": seq, **public_event(row)}
             for seq, row in enumerate(sorted(events, key=lambda row: row["time"]), 1)]
 
@@ -170,6 +204,14 @@ def create_app():
             events = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
             report = json.loads(report_path.read_text(encoding="utf-8")) if report_path.is_file() else None
             status = report["status"] if report else "running" if active == run_id else "interrupted"
+        if report is not None:
+            present = {(event.get("event"), event.get("call_id")) for event in events}
+            missing = [event for event in model_audit_events(report)
+                       if (event["event"], event["call_id"]) not in present]
+            if missing:
+                events.extend(missing)
+                events = [{"seq": seq, **{key: value for key, value in event.items() if key != "seq"}}
+                          for seq, event in enumerate(sorted(events, key=lambda row: (row["time"], row["seq"])), 0)]
         return {"run_id": run_id, "source": "live", "status": status, "events": events, "report": report}
 
     @app.get("/api/runs/{run_id}")
