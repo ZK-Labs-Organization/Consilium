@@ -27,10 +27,10 @@ Copyright 2026 赵文凯、张恩予、刘孜璇
 
 ## 先说清楚的几件事
 
-- **业务流程在哪管。** 模型调用和工具调用都通过 AIOS-Agent SDK（Cerebrum）进入 AIOS Kernel。但"哪个任务先做、哪个后做、失败了怎么办"这套任务图，是我们在应用层用 Python 写的，不是 AIOS 自带的调度器管的。
+- **业务流程在哪管。** Python 应用层管理任务依赖、分派和失败处理。模型请求使用 Cerebrum SDK 的 `LLMQuery`，由带超时的 `/query` 客户端发送给 AIOS Kernel。工具调用使用 Cerebrum SDK 的 `call_tool`。
 - **四个智能体是什么形态。** 四个独立的 Agent 对象，各有自己的 ID、能力、能看的证据、消息箱和调用记录；它们跑在同一个 Python 进程里，不是四个进程。
 - **在哪测的。** Windows 主机上的 WSL2（Ubuntu 22.04）。AIOS Kernel 和取证后端在 WSL2 里，Ollama 装在 Windows 上，WSL2 通过网关地址访问它。还没有在原生 Linux 或麒麟上跑过。
-- **"只读"有一个例外。** 取证后端第一次建立会话时，会在隔离测试库里注册一个临时账号。这不碰被诊断的主机，但严格说不算零写入，正在改。
+- **取证与登录。** 取证工具只读。运行使用预先创建的隔离普通用户，后端登录会写入审计记录。
 
 ---
 
@@ -180,13 +180,13 @@ E1–E4 分别是磁盘、日志、服务、策略四份证据。每次运行都
 ollama pull qwen2.5:7b
 
 # 启动服务。并行数要设成 4，否则四个智能体的请求会在模型这里排队
-OLLAMA_NUM_PARALLEL=4 OLLAMA_HOST=0.0.0.0:11434 ollama serve
+OLLAMA_NUM_PARALLEL=4 OLLAMA_HOST=127.0.0.1:11435 ollama serve
 
 # 确认模型可见
-curl http://127.0.0.1:11434/api/tags
+curl http://127.0.0.1:11435/api/tags
 ```
 
-我们的环境里 Ollama 跑在 Windows 上（模型目录 `D:\Ollama`，端口 11435），WSL2 用默认网关地址访问，比如 `http://172.23.0.1:11435`。纯 Linux 机器上直接用 `http://127.0.0.1:11434`。
+我们的实验使用隔离的 Ollama 端口 11435。原生 Linux 使用本机回环地址。Ollama 跑在 Windows 时，在宿主的 WSL 网关地址上监听 11435，并在 WSL 中将 `AIOS_OLLAMA_HOST_OVERRIDE` 设置为该网关端点。
 
 我们用 `OLLAMA_NUM_PARALLEL` 分别为 1、2、4 测过并发：设成 1 时，四路请求在模型端基本是串行的，只能省掉一些固定开销；设成 4 效果最好。
 
@@ -255,10 +255,10 @@ python3 competition/aios-multiagent/integration/linux_instance.py start --name d
 
 ### 4. 运行
 
-在仓库根目录：
+在仓库根目录运行。用隔离后端的注册页面或管理员提供的账号预先创建普通用户（`role=0`），再通过本地凭证来源向当前 Linux shell 注入 `THRESHCORE_INTEGRATION_USERNAME` 和 `THRESHCORE_INTEGRATION_PASSWORD`。预检无需凭证，首次取证时才会实际登录。
 
 ```bash
-export AIOS_OLLAMA_HOST_OVERRIDE=http://127.0.0.1:11434        # 换成你的 Ollama 地址
+export AIOS_OLLAMA_HOST_OVERRIDE=http://127.0.0.1:11435        # 跨 WSL 时改成宿主网关
 export THRESHCORE_INTEGRATION_BASE=http://127.0.0.1:8091/award-log
 export THRESHCORE_LOG_PATH=$HOME/threshcore-demo/logs/backend.log
 export THRESHCORE_FIXTURE_ROOT=$HOME/threshcore-demo
@@ -349,7 +349,7 @@ Minimum live workflow passed. Evidence: .../validation_<日期>/T6_repro_<时间
 | 正确性评测 | 🔧 | 评测口径有问题，修复后重测 |
 | 盲测场景 | 📋 | 由没参与调参的队员编写 |
 | 每轮重新注入故障 | 📋 | |
-| 去掉临时账号注册 | 🔧 | 改成使用预先配好的只读身份 |
+| 去掉临时账号注册 | 已实现，待实跑 | 使用隔离后端的预置普通账号，登录仍产生审计记录 |
 | 原生 Linux / 麒麟复验 | 📋 | |
 | 设计实现文档、演示视频 | 📋 | |
 
@@ -423,7 +423,7 @@ Minimum live workflow passed. Evidence: .../validation_<日期>/T6_repro_<时间
 ## 已知问题
 
 1. 正确性评测的提示词里带了场景描述，可选结论和场景一一对应，结果不能作为诊断能力的证据。正在改。
-2. 取证后端第一次建立会话时会注册临时测试账号。
+2. 11 月 7 日的实跑曾自动注册临时测试账号。当前代码使用预置账号，完整环境复验待补。
 3. 主流程（`linux_instance.py`、`kernel.py`、`start_kernel.sh`、`repro.sh`）里原来写死的开发机路径已改成环境变量或 `$HOME` 下的默认值；这次修改发生在 T1–T6 实验之后，所以现在 `kernel.py` 的哈希和 `ENV_CHECKLIST.md`、实验记录里的不一样，重测后更新。`run_*.ps1`、`start_t*.ps1` 是我们在 Windows + WSL2 上跑批量实验的脚本，里面还是开发机路径，作为实验过程保留；`linux_setup.py`、`linux_backend.py`、`capture_g0.py`、`demo.sh` 是 G0 阶段的脚本，已被 `linux_instance.py` 和 `repro.sh` 取代。
 4. `repro.sh` 不会自动生成 AIOS 的 `config.yaml`，要按[第 2 步](#2-aios-和-cerebrum)手动复制。我们开发机上的那份是早期手动建的，没有进版本记录。
 5. Ollama 实际生效的上下文长度没有核实清楚（实验记录写 4096，启动日志是 0，请求里没传 `num_ctx`）。

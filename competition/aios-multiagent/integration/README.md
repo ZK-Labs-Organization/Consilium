@@ -144,6 +144,8 @@ wsl.exe -d Ubuntu-22.04 -u root -- python3 /mnt/d/软件杯历史代码/53011976
 
 启动独立 Kernel 的命令需占用一个 WSL 终端，等待 `http://127.0.0.1:8002/integration/status` 可访问后继续：
 
+启动前须通过本地安全凭证来源在该 WSL 会话中设置 `THRESHCORE_INTEGRATION_USERNAME` 与 `THRESHCORE_INTEGRATION_PASSWORD`，值属于预先创建的隔离普通用户（`role=0`）。Kernel 不再自动注册账号；凭证缺失或登录身份为管理员时，只读工具请求会失败关闭。登录会写 LOGIN 审计记录，因此该流程不是数据库零写入。
+
 ~~~powershell
 wsl.exe -d Ubuntu-22.04 -- env AIOS_INTEGRATION_PORT=8002 THRESHCORE_LINUX_MODE=1 THRESHCORE_INTEGRATION_BASE=http://127.0.0.1:8091/award-log THRESHCORE_FIXTURE_ROOT=/tmp/threshcore-g1fresh_a THRESHCORE_LOG_PATH=/home/dministrator/threshcore-g1fresh_a/logs/backend.log bash /mnt/d/软件杯历史代码/53011976源码/ThreshCore代码/competition/aios-multiagent/integration/start_kernel.sh
 ~~~

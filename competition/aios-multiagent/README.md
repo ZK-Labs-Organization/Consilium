@@ -23,7 +23,7 @@
 Python 应用工作流：角色分派、DAG 依赖、双向消息、汇总
         │ LLM 与工具请求
         ▼
-Cerebrum SDK → AIOS Kernel（本地 `/query` 兼容入口、角色/action ACL）
+Cerebrum 请求类型与工具 SDK → AIOS Kernel（本地 `/query` 兼容入口、角色/action ACL）
         │ 只读工具 syscall
         ▼
 Adapter → Linux ThreshCore 后端 → 磁盘、日志、systemd 与策略证据
@@ -32,6 +32,7 @@ Adapter → Linux ThreshCore 后端 → 磁盘、日志、systemd 与策略证�
 ```
 
 - **业务 DAG 由应用层 Python 工作流管理**；AIOS Kernel 承载模型和工具 syscall。不要把业务流程描述成 AIOS 上游 Kernel 原生调度。
+- 模型调用使用 Cerebrum `LLMQuery` 生成请求，通过线程独立的 HTTP Session 发送到 `/query`。连接与读取超时分别为 5 秒和 180 秒。HTTP 请求失败会进入 Agent 调用记录，模型输出校验失败走既有的纠正重试流程。工具调用使用 Cerebrum `call_tool`。
 - 本地 Kernel 在进入 ThreshCore Adapter 前按 Agent 角色校验 action；越权请求返回 HTTP 403 并记审计事件。
 - 业务工具 action 为只读；当前 Kernel 状态报告 `write_enabled=false`。比赛流程没有接入 ThreshCore 写提案、审批、写执行或恢复链路。
 - 四 Agent、角色 ACL、工作流、Adapter 和 ThreshCore 相关支持代码位于本比赛目录及原项目的少量后端文件中；AIOS/Cerebrum 上游版本与本地适配清单见 [`ENV_CHECKLIST.md`](ENV_CHECKLIST.md)。
@@ -46,8 +47,10 @@ Adapter → Linux ThreshCore 后端 → 磁盘、日志、systemd 与策略证�
 
 在 WSL 项目根目录设置实际 Linux ThreshCore 地址和可读日志路径：
 
+完整运行需要从本地凭证来源注入 `THRESHCORE_INTEGRATION_USERNAME` 和 `THRESHCORE_INTEGRATION_PASSWORD`，账号须预先创建于隔离测试实例且为普通用户（`role=0`）。预检可在无凭证时执行，只记录凭证是否已配置。Kernel 首次调用只读工具时实际登录。
+
 ```bash
-export AIOS_OLLAMA_HOST_OVERRIDE=http://<Ollama服务地址>:11434
+export AIOS_OLLAMA_HOST_OVERRIDE=http://127.0.0.1:11435 # Windows 宿主运行时改用 WSL 网关
 export THRESHCORE_INTEGRATION_BASE=http://127.0.0.1:8091/award-log
 export THRESHCORE_LOG_PATH=<ThreshCore策略允许读取的Linux日志路径>
 export THRESHCORE_FIXTURE_ROOT=<隔离测试根目录>
@@ -68,9 +71,11 @@ bash competition/aios-multiagent/scripts/repro.sh run
 
 上述数据只适用于报告所述模型、配置、fixture 和 WSL2 主机；不代表开放场景正确率或其他硬件上的性能。
 
-## 严格只读限制
+## 只读边界与认证副作用
 
-运行后审计发现，当前 `integration/kernel.py` 在每个新 Kernel 进程首次访问 ThreshCore 时会尝试注册一个随机隔离测试账号，再登录取得会话。本轮记录到 5 次测试账号注册事件，账号留在隔离测试数据库中。因此，虽然没有调用业务写工具或写入审批接口，**当前版本仍不能宣称满足严格的零数据库写入要求**。该问题及对应记录见综合验证报告；修复并复测前，部署复现仅应使用隔离测试环境。
+历史 T3/T4/T5/T6 运行曾由 Kernel 自动注册随机测试账号；5 次注册事件及其留在隔离测试库中的事实保留在历史证据中。当前工作树已改为必须提供预先创建的隔离普通用户（`role=0`），不再调用注册接口；缺少凭证时运行器会在启动前失败，登录响应若不是普通用户也会被拒绝。Kernel 只在首次取证或后端返回 401 后登录，不再每 15 分钟主动重登。
+
+这项修改尚未在真实 WSL/ThreshCore 环境复跑。后端登录接口会写 LOGIN 审计记录，因此当前代码只能表述为“业务工具仅允许只读 action、不会自动注册账号”；不能表述为“数据库绝对零写入”。真实复跑需使用隔离测试实例并核对运行前后的用户表、审计记录与业务数据。此前 11 月 7 日的实验结果属于旧 Kernel 版本，不作为本次修改的运行证明。
 
 ## 报告与证据
 
