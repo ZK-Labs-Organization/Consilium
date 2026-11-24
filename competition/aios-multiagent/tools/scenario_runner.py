@@ -8,8 +8,7 @@ import uuid
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'integration'))
 from cerebrum.llm.apis import LLMQuery
-from cerebrum.utils.communication import send_request
-from agents import create_agent_team
+from agents import create_agent_team, send_aios_query
 from role_access import register_agent_team
 from probe import checked
 from workflow import Runtime, Task
@@ -74,9 +73,16 @@ def ask(kernel, agent, task_id, refs, prompt, valid_findings=None, required_fact
                  'in agent reports. write_authorized must be false. For review tasks, choose one allowed finding and '
                  'copy evidence_refs exactly. If the evidence conflicts or is insufficient, say so.'},
                 {'role':'user','content':json.dumps(prompt,ensure_ascii=False)}])
+        raw = agent.call_model(task_id, refs, lambda agent_id: send_aios_query(agent_id, query, kernel))
         try:
-            raw=agent.call_model(task_id,refs,lambda agent_id:send_request(agent_id,query,kernel))
-            text=checked(raw).strip()
+            message = checked(raw)
+        except Exception as exc:
+            agent.record_model_response_failure(task_id, type(exc).__name__ + ': ' + str(exc)[:300])
+            raise
+        try:
+            if not isinstance(message, str):
+                raise ValueError('model output is not text')
+            text = message.strip()
             if text.startswith('```'):
                 text='\n'.join(text.splitlines()[1:-1])
             value=json.loads(text)
@@ -93,13 +99,10 @@ def ask(kernel, agent, task_id, refs, prompt, valid_findings=None, required_fact
                         or not isinstance(value.get('summary'),str) or not value['summary'].strip()):
                     raise ValueError('facts/summary schema mismatch')
             elif (value.get('finding') not in valid_findings or not isinstance(value.get('conflict_flags'),list)
-                  or not set(value['conflict_flags'])<=set(valid_conflicts or [])):
+                  or any(not isinstance(flag, str) or flag not in (valid_conflicts or [])
+                         for flag in value['conflict_flags'])):
                 raise ValueError('review finding/conflict code outside allowed options')
-            agent.record_model_validation(task_id,True)
-            value['validation_attempts']=attempt+1
-            agent.remember_report(task_id,value)
-            return value
-        except Exception as exc:
+        except ValueError as exc:
             last_error=type(exc).__name__+': '+str(exc)[:300]
             agent.record_model_validation(task_id,False,last_error)
             if attempt==0:
@@ -107,6 +110,11 @@ def ask(kernel, agent, task_id, refs, prompt, valid_findings=None, required_fact
                     'required_role':agent.role,'required_evidence_refs':refs,
                     'allowed_findings':valid_findings,'allowed_conflict_codes':valid_conflicts,
                     'instruction':'Return one corrected JSON object satisfying the output_schema exactly. Re-check evidence and do not add claims.'}
+        else:
+            agent.record_model_validation(task_id, True)
+            value['validation_attempts'] = attempt + 1
+            agent.remember_report(task_id, value)
+            return value
     raise ValueError('model output rejected after one retry: '+str(last_error))
 
 

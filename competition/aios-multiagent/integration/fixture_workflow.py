@@ -8,9 +8,8 @@ import threading
 import time
 import uuid
 
-from agents import create_agent_team
+from agents import create_agent_team, send_aios_query
 from cerebrum.llm.apis import LLMQuery
-from cerebrum.utils.communication import send_request
 
 from probe import checked
 from role_access import register_agent_team
@@ -110,10 +109,16 @@ def infer(kernel, agent, phase, refs, choices, context):
                  "then make the conclusion consistent with those checks. Never propose an authorized write. "
                  "Return JSON only; copy role, phase and evidence_refs exactly."},
                 {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)}])
+        raw = agent.call_model(phase, refs, lambda agent_id: send_aios_query(agent_id, query, kernel))
         try:
-            raw = agent.call_model(phase, refs,
-                                   lambda agent_id: send_request(agent_id, query, kernel))
-            body = checked(raw).strip()
+            message = checked(raw)
+        except Exception as exc:
+            agent.record_model_response_failure(phase, type(exc).__name__ + ": " + str(exc)[:300])
+            raise
+        try:
+            if not isinstance(message, str):
+                raise ValueError("model output is not text")
+            body = message.strip()
             if body.startswith("```"):
                 body = "\n".join(body.splitlines()[1:-1])
             value = json.loads(body)
@@ -130,17 +135,18 @@ def infer(kernel, agent, phase, refs, choices, context):
                         or any(type(model_checks.get(name)) is not bool for name in verified_checks)
                         or model_checks != verified_checks or value["conclusion"] != expected_conclusion):
                     raise ValueError("model review checks or conclusion conflict with cited evidence")
-            value["validation_attempts"] = attempt + 1
-            agent.record_model_validation(phase, True)
-            agent.remember_report(phase, value)
-            return value
-        except Exception as exc:
+        except ValueError as exc:
             last_error = type(exc).__name__ + ": " + str(exc)[:300]
             agent.record_model_validation(phase, False, last_error)
             if attempt + 1 < attempts:
                 checker_feedback = {"trusted_evidence_check_results": verified_checks,
                                     "instruction": "Re-evaluate the same evidence. Copy these computed boolean checks exactly, "
                                                   "then choose the only conclusion consistent with the checks and allowed_conclusions."}
+        else:
+            value["validation_attempts"] = attempt + 1
+            agent.record_model_validation(phase, True)
+            agent.remember_report(phase, value)
+            return value
     raise ValueError("model response rejected after validation retry: " + (last_error or "unknown error"))
 
 

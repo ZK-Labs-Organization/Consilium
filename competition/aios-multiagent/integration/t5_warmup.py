@@ -8,8 +8,7 @@ import uuid
 import requests
 
 from cerebrum.llm.apis import LLMQuery
-from cerebrum.utils.communication import send_request
-from agents import create_agent_team
+from agents import create_agent_team, send_aios_query
 from probe import checked
 from role_access import register_agent_team
 
@@ -27,7 +26,7 @@ def main():
     query = LLMQuery(llms=[{'name':'qwen2.5:7b','backend':'ollama'}], temperature=0,
         max_new_tokens=32, messages=[{'role':'user','content':'Warmup only. Reply with a short JSON object: {"ready": true}'}],
         action_type='chat_with_json_output', message_return_type='json', response_format={'type':'json_object'})
-    text = checked(send_request(agent.agent_id, query, a.kernel.rstrip('/')))
+    text = checked(send_aios_query(agent.agent_id, query, a.kernel.rstrip('/')))
     value = {'run_id':uuid.uuid4().hex,'status':'passed','started_at':started,'finished_at':time.time(),
         'duration_seconds':time.time()-started,'model':'qwen2.5:7b','backend':'Ollama',
         'kernel_sha256':identity.get('code_sha256'),'agent_id':agent.agent_id,'model_calls':1,

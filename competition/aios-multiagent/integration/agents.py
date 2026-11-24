@@ -7,6 +7,33 @@ import threading
 import time
 import uuid
 
+import requests
+
+
+_AIOS_REQUEST_LOCAL = threading.local()
+_AIOS_REQUEST_TIMEOUT = (5, 180)
+
+
+def send_aios_query(agent_id, query, kernel):
+    """Send one bounded AIOS request using a per-worker keep-alive session, with no retry."""
+    session = getattr(_AIOS_REQUEST_LOCAL, "session", None)
+    if session is None:
+        session = requests.Session()
+        session.mount("http://", requests.adapters.HTTPAdapter(max_retries=0))
+        session.mount("https://", requests.adapters.HTTPAdapter(max_retries=0))
+        _AIOS_REQUEST_LOCAL.session = session
+    response = session.post(
+        kernel.rstrip("/") + "/query",
+        json={"query_type": query.query_class, "agent_name": agent_id,
+              "query_data": query.model_dump()},
+        timeout=_AIOS_REQUEST_TIMEOUT,
+        allow_redirects=False,
+    )
+    response.raise_for_status()
+    if response.status_code != 200:
+        raise requests.HTTPError(f"AIOS Kernel returned unexpected HTTP {response.status_code}", response=response)
+    return response.json()
+
 
 class Agent:
     """One workflow-local agent identity, context, inbox and execution state."""
@@ -82,6 +109,8 @@ class Agent:
             with self._lock:
                 call["finished_at"] = time.time()
                 call["error"] = type(exc).__name__ + ": " + str(exc)[:400]
+                call["validation_status"] = "NOT_EVALUATED"
+                call["validation_error"] = "model request failed before an output could be validated"
             raise
         with self._lock:
             call["finished_at"] = time.time()
@@ -98,6 +127,18 @@ class Agent:
                 return False
             call["validation_status"] = "VALID" if valid else "REJECTED"
             call["validation_error"] = None if valid else (str(error)[:400] if error else "contract validation failed")
+            return True
+
+    def record_model_response_failure(self, phase, error):
+        """Record an AIOS response/syscall failure without misclassifying it as model output."""
+        with self._lock:
+            call = next((item for item in reversed(self.llm_calls)
+                         if item["task_id"] == self.current_task and item["phase"] == phase
+                         and item["success"] and item["validation_status"] == "PENDING"), None)
+            if call is None:
+                return False
+            call["validation_status"] = "RESPONSE_ERROR"
+            call["validation_error"] = str(error)[:400] if error else "AIOS response rejected before model validation"
             return True
 
     def remember_report(self, key, report):

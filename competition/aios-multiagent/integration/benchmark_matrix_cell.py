@@ -11,7 +11,7 @@ import time
 
 import requests
 from cerebrum.llm.apis import LLMQuery
-from cerebrum.utils.communication import send_request
+from agents import send_aios_query
 
 from probe import checked
 
@@ -26,7 +26,7 @@ def infer(agent, kernel, output_tokens):
     started = time.perf_counter()
     entered = time.time()
     try:
-        raw = send_request(agent, LLMQuery(
+        raw = send_aios_query(agent, LLMQuery(
             llms=[{"name": "qwen2.5:7b", "backend": "ollama"}],
             messages=[{"role": "user", "content": PROMPT}],
             temperature=0, max_new_tokens=output_tokens), kernel)
