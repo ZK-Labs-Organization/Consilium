@@ -32,7 +32,7 @@ class Task:
 
 
 class Runtime:
-    def __init__(self, tasks, agents=None, max_workers=4):
+    def __init__(self, tasks, agents=None, max_workers=4, on_event=None):
         self.tasks = {t.id: t for t in tasks}
         if len(self.tasks) != len(tasks):
             raise ValueError("duplicate task ID")
@@ -42,6 +42,7 @@ class Runtime:
         if len({agent.agent_id for agent in self.agents.values()}) != len(self.agents):
             raise ValueError("agent IDs must be unique within a workflow")
         self.max_workers = max_workers
+        self.on_event = on_event
         self.events = []
         self.results = {}
         self.state = {t.id: "PENDING" for t in tasks}
@@ -53,7 +54,10 @@ class Runtime:
             done.update(t.id for t in ready)
 
     def emit(self, kind, **data):
-        self.events.append({"time": time.time(), "event": kind, **data})
+        event = {"time": time.time(), "event": kind, **data}
+        self.events.append(event)
+        if self.on_event is not None:
+            self.on_event(event)
 
     def assign(self, capability, task_id=None):
         matches = sorted((agent for agent in self.agents.values()

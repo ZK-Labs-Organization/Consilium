@@ -136,12 +136,13 @@ def ask(kernel, agent, refs, facts, context, reply_to=None, phase="analysis"):
             return result
     raise ValueError("model response rejected after validation retry: " + (last_error or "unknown error"))
 
-def run(kernel, workers=4, collect=None, infer=None, fixture_mount=None, service_unit=None):
+def run(kernel, workers=4, collect=None, infer=None, fixture_mount=None, service_unit=None, on_event=None):
     agents = create_agent_team("linux")
     register_agent_team(kernel, agents)
     evidence, messages, lock = {}, [], threading.Lock()
     identity = requests.get(kernel + "/integration/status", timeout=10).json()
-    if identity.get("write_enabled") is not False or "policy" not in identity.get("actions", []):
+    if (identity.get("write_enabled") is not False or identity.get("role_acl_enabled") is not True
+            or "policy" not in identity.get("actions", [])):
         raise ValueError("Kernel lacks the Linux evidence contract")
     if fixture_mount and ("service_fixture" not in identity.get("actions", []) or not service_unit):
         raise ValueError("Kernel lacks the bounded T3 service evidence action")
@@ -175,6 +176,9 @@ def run(kernel, workers=4, collect=None, infer=None, fixture_mount=None, service
                                      "live Linux backend application log" if r == "log" else "live Linux observation")}
             with lock:
                 evidence[e] = item
+            if on_event is not None:
+                on_event({"time": item["collected_until"], "event": "EVIDENCE", "task": r,
+                          "evidence": item})
             return infer(agent, [e], facts, context, None, "initial")
         tasks.append(Task(role, capability, (), first, phase="initial", evidence_refs=(ref,)))
     for sender, recipient, capability, refs, question in [
@@ -189,6 +193,8 @@ def run(kernel, workers=4, collect=None, infer=None, fixture_mount=None, service
                 {"question": q, "sender_report": results[s]})
             with lock:
                 messages.append(request)
+            if on_event is not None:
+                on_event({"time": request["time"], "event": "MESSAGE", "task": task_id, "message": request})
             reply = infer(agent, es, {"source_count": 2, "causal_link_proven": False}, {
                 "peer_question": request, "own_report": results[r],
                 "evidence": {e: evidence[e]["model_input"] for e in es}}, qid, task_id)
@@ -196,6 +202,8 @@ def run(kernel, workers=4, collect=None, infer=None, fixture_mount=None, service
                 {"report": reply}, reply_to=qid)
             with lock:
                 messages.append(response)
+            if on_event is not None:
+                on_event({"time": response["time"], "event": "MESSAGE", "task": task_id, "message": response})
             return reply
         tasks.append(Task(tid, capability, (sender, recipient), review,
                           phase="review", evidence_refs=tuple(refs)))
@@ -210,7 +218,7 @@ def run(kernel, workers=4, collect=None, infer=None, fixture_mount=None, service
                 "limitations": ["single observation, no growth time series", "no recovery or approved write",
                                 "model summaries are advisory; schema/fact checks are not a root-cause accuracy benchmark"]}
     tasks.append(Task("summary", None, deps, aggregate))
-    runtime = Runtime(tasks, agents=agents, max_workers=workers)
+    runtime = Runtime(tasks, agents=agents, max_workers=workers, on_event=on_event)
     started = time.time()
     passed = runtime.run()
     final = {"mode": "analysis_only", "confirmed_root_cause": None, "write_authorized": False}

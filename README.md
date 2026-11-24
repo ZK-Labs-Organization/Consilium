@@ -255,6 +255,36 @@ python3 competition/aios-multiagent/integration/linux_instance.py start --name d
 
 ### 4. 运行
 
+#### 网页诊断与审计
+
+网页入口提供四路取证、任务分派与依赖、三组双向会诊、证据索引和审计 JSON 下载。默认打开 2026-11-07 的历史记录，现场运行用独立编号和链接保存。
+
+完成前面的 AIOS、7B 模型和隔离取证后端配置后，从仓库根目录启动以下两个进程。使用同一个 Linux shell 配置共享的角色令牌与预置普通用户凭证，避免把账号密码写进命令历史。
+
+```bash
+export AIOS_ROLE_REGISTRATION_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+read -r -p '隔离后端普通账号: ' THRESHCORE_INTEGRATION_USERNAME
+read -rs -p '账号密码: ' THRESHCORE_INTEGRATION_PASSWORD
+printf '\n'
+export THRESHCORE_INTEGRATION_USERNAME THRESHCORE_INTEGRATION_PASSWORD
+export THRESHCORE_INTEGRATION_BASE=http://127.0.0.1:8091/award-log
+export THRESHCORE_LOG_PATH="$HOME/threshcore-demo/logs/backend.log"
+export THRESHCORE_LINUX_MODE=1 AIOS_INTEGRATION_PORT=8007
+export AIOS_OLLAMA_HOST_OVERRIDE=http://127.0.0.1:11435
+export AIOS_RUN_DIR="$(mktemp -d)"
+bash competition/aios-multiagent/integration/start_kernel.sh &
+kernel_pid=$!
+trap 'kill "$kernel_pid" 2>/dev/null || true' EXIT
+curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8007/integration/status
+unset THRESHCORE_INTEGRATION_USERNAME THRESHCORE_INTEGRATION_PASSWORD
+"$HOME/aios-minimal/.venv/bin/python" -m uvicorn dashboard:create_app --factory \
+  --app-dir competition/aios-multiagent/integration --host 127.0.0.1 --port 8765
+```
+
+在浏览器打开 `http://127.0.0.1:8765`，点击「开始现场诊断」。Windows Ollama 运行在 WSL 宿主时，将模型地址换成宿主网关的 11435 端口。网页服务以单进程运行，现场审计默认保存到当前用户的 `~/.consilium/audit/`，也可通过 `CONSILIUM_AUDIT_DIR` 指定目录。
+
+#### 命令行复现
+
 在仓库根目录运行。用隔离后端的注册页面或管理员提供的账号预先创建普通用户（`role=0`），再通过本地凭证来源向当前 Linux shell 注入 `THRESHCORE_INTEGRATION_USERNAME` 和 `THRESHCORE_INTEGRATION_PASSWORD`。预检无需凭证，首次取证时才会实际登录。
 
 ```bash
