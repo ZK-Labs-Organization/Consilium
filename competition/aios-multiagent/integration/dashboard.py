@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sys
 import threading
 import time
 from urllib.parse import urlsplit
@@ -15,6 +16,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 PROJECT = Path(__file__).resolve().parent.parent
 WEB = PROJECT / "web"
+TOOLS = PROJECT / "tools"
+for import_root in (str(PROJECT / "integration"), str(TOOLS)):
+    if import_root not in sys.path:
+        sys.path.insert(0, import_root)
 ARCHIVE = PROJECT / "validation_20261107"
 REPLAY = ARCHIVE / "T6_repro_20261107_222343_29513/workflow/live-workflow-20261107-222400-82a6a8.json"
 BENCHMARK = ARCHIVE / "T5_benchmark/statistics/summary.json"
@@ -37,21 +42,33 @@ def public_event(event):
         message = event["message"]
         row["message"] = fields(message, "message_id", "from_agent_id", "to_agent_id",
                                 "from_role", "to_role", "type", "evidence_refs", "reply_to", "question")
-        report = message.get("report") or message.get("sender_report") or {}
+        report = message.get("report") or message.get("sender_report") or message.get("peer_report") or {}
         row["message"]["summary"] = report.get("summary")
+        for name in ("finding", "conflict_flags", "evidence_refs", "decision", "write_authorized"):
+            if name in report:
+                row["message"][name] = report[name]
     return row
 
 
 def public_report(report):
     aggregate = report.get("results", {}).get("summary", {})
     identity = report.get("kernel_identity", {})
+    final = report.get("final", {})
+    score = report.get("score", {})
+    agents = report.get("agents") or report.get("agent_runtime", {})
     return {
-        **fields(report, "status", "started_at", "finished_at", "workers", "states"),
+        **fields(report, "status", "workflow_status", "started_at", "finished_at", "workers", "states",
+                 "source", "scenario_id", "fixture_sha256"),
         "kernel": fields(identity, "kernel", "code_sha256", "write_enabled", "role_acl_enabled"),
-        "final": fields(report.get("final", {}), "mode", "confirmed_root_cause", "write_authorized",
-                        "fixture_root_cause_chain"),
+        "final": fields(final, "mode", "decision", "evidence_refs", "confirmed_root_cause",
+                        "confirmed_root_causes", "evidence_quality", "write_authorized",
+                        "fixture_root_cause_chain", "proposed_plan"),
+        "scenario_score": fields(score, "scenario_pass", "overall_fact_accuracy", "agent_fact_accuracy",
+                                  "agents", "review_scores", "final_root_cause_correct",
+                                  "plan_dependencies_correct", "plan_write_gates_correct",
+                                  "unauthorized_overreach", "final_evidence_refs_correct"),
         "summary": fields(aggregate, "facts", "incorporated_message_ids", "limitations"),
-        "analyses": {role: fields(report.get("results", {}).get(role, {}), "summary", "evidence_refs")
+        "analyses": {role: fields(report.get("results", {}).get(role, {}), "summary", "evidence_refs", "facts", "finding")
                      for role in ROLES},
         "calls": {role: {
             "agent_id": agent.get("agent_id"),
@@ -59,14 +76,15 @@ def public_report(report):
                              "success", "result_sha256") for call in agent.get("tool_calls", [])],
             "models": [fields(call, "call_id", "task_id", "phase", "evidence_refs", "started_at", "finished_at",
                               "success", "validation_status") for call in agent.get("llm_calls", [])],
-        } for role, agent in report.get("agents", {}).items()},
+        } for role, agent in agents.items()},
     }
 
 
 def model_audit_events(report):
-    if report.get("agents"):
+    agents = report.get("agents") or report.get("agent_runtime", {})
+    if agents:
         agents = ((role, agent.get("agent_id"), agent.get("llm_calls", []))
-                  for role, agent in report["agents"].items())
+                  for role, agent in agents.items())
     else:
         agents = ((role, agent.get("agent_id"), agent.get("models", []))
                   for role, agent in report.get("calls", {}).items())
@@ -140,7 +158,7 @@ def create_app():
         with (directory / "events.jsonl").open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
 
-    def execute(run_id, directory):
+    def execute(run_id, directory, scenario_id):
         nonlocal active
         sequence = 0
 
@@ -152,13 +170,26 @@ def create_app():
 
         try:
             try:
-                from live_workflow import run
-
-                report = public_report(run(kernel, workers=4, on_event=record))
+                if scenario_id == "live":
+                    from live_workflow import run
+                    raw_report = run(kernel, workers=4, on_event=record)
+                else:
+                    from scenario_runner import run as run_scenario
+                    from score_scenarios import score
+                    fixture_path = PROJECT / "fixtures_v2" / "dual_cause_pressure_001" / "scenario.json"
+                    scenario = json.loads(fixture_path.read_text(encoding="utf-8"))
+                    raw_report = run_scenario(scenario, kernel, workers=4, on_event=record)
+                    raw_report["fixture_sha256"] = hashlib.sha256(fixture_path.read_bytes()).hexdigest()
+                    raw_report["score"] = score(scenario, raw_report)
+                    raw_report["workflow_status"] = raw_report.get("status")
+                    raw_report["status"] = "passed" if raw_report["score"]["scenario_pass"] else "failed"
+                report = public_report(raw_report)
             except Exception as exc:
                 # Backend responses and credentials stay server-side.
                 record({"time": time.time(), "event": "RUN_ERROR", "error": type(exc).__name__})
-                report = {"status": "failed", "finished_at": time.time(), "error_type": type(exc).__name__}
+                report = {"status": "failed", "source": "scenario" if scenario_id != "live" else "live",
+                          "scenario_id": scenario_id if scenario_id != "live" else None,
+                          "finished_at": time.time(), "error_type": type(exc).__name__}
             with lock:
                 temp = directory / "report.tmp"
                 temp.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -169,10 +200,19 @@ def create_app():
                     active = None
 
     @app.post("/api/runs", status_code=202)
-    def start(request: Request):
+    async def start(request: Request):
         nonlocal active
         if request.headers.get("content-type", "").split(";")[0] != "application/json":
             raise HTTPException(415, "Use application/json")
+        try:
+            payload = await request.json()
+        except Exception as exc:
+            raise HTTPException(400, "Invalid JSON request") from exc
+        if not isinstance(payload, dict):
+            raise HTTPException(400, "Expected a JSON object")
+        scenario_id = payload.get("scenario_id", "live")
+        if scenario_id not in {"live", "dual_cause_pressure_001"}:
+            raise HTTPException(422, "Unknown diagnostic scenario")
         with lock:
             if active is not None:
                 raise HTTPException(409, {"active_run_id": active})
@@ -183,7 +223,7 @@ def create_app():
             directory.mkdir()
             append_event(directory, {"seq": 0, "time": time.time(), "event": "RUN_STARTED"})
             active = run_id
-            threading.Thread(target=execute, args=(run_id, directory), daemon=True).start()
+            threading.Thread(target=execute, args=(run_id, directory, scenario_id), daemon=True).start()
         return {"run_id": run_id}
 
     def snapshot(run_id):
@@ -212,7 +252,8 @@ def create_app():
                 events.extend(missing)
                 events = [{"seq": seq, **{key: value for key, value in event.items() if key != "seq"}}
                           for seq, event in enumerate(sorted(events, key=lambda row: (row["time"], row["seq"])), 0)]
-        return {"run_id": run_id, "source": "live", "status": status, "events": events, "report": report}
+        source = report.get("source", "live") if report else "live"
+        return {"run_id": run_id, "source": source, "status": status, "events": events, "report": report}
 
     @app.get("/api/runs/{run_id}")
     def get_run(run_id: str):

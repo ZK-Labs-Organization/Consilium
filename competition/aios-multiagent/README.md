@@ -17,6 +17,30 @@
 
 四项基础取证任务可并行执行；随后由 disk/log、log/service、service/safety 三组角色进行双向复核；最后汇总证据、依赖状态与不确定性。证据不足时保持 `analysis_only`，不编造根因。
 
+### 进阶双根因样本
+
+工作台顶部可在 Linux 现场取证与固定场景演练之间切换。双根因演练只接受角色 ACL 已启用的只读 AIOS Kernel。
+
+处置提案会先要求写入进程重开活动日志，再把关闭的文件复制到独立许可挂载点并校验摘要，之后才复核磁盘空间。配置权限修复和服务重启属于另一条审批依赖分支；最终核验等待两条分支完成。
+
+`fixtures_v2/dual_cause_pressure_001/scenario.json` 扩展了现有合成任务：批处理活动日志造成根分区压力，而业务服务在磁盘耗尽前因配置权限错误失败。系统必须区分两条故障链，不能用“清日志”解释服务故障；活动日志和审计日志保护规则也会限制候选方案。程序按三轮复核结果组装 proposal-only DAG，磁盘与配置处置分成独立分支，各自经过预览/审批门，服务重启依赖权限变更，恢复验证依赖两条分支完成。没有审批时不执行写操作。
+
+新增场景由 `tools/scenario_runner.py` 运行，`tools/score_scenarios.py` 检查两项根因、角色证据、三轮复核、DAG 依赖和写操作审批门。当前仓库中的 T2/T5 汇总不包含该样本；只有使用目标 AIOS/7B 环境重新运行并保留原始记录后，才能报告该场景的正确率和耗时。
+
+当前 Kernel 与本地 Ollama 可用后，可用 `tools/benchmark_scenario.py --fixture fixtures_v2/dual_cause_pressure_001/scenario.json --kernel http://127.0.0.1:8003 --pairs 10 --output-dir <全新结果目录>` 做 10 对串行/四路运行。脚本先分别预热，再交替运行 1 worker 和 4 worker，保存每轮原始事件与标签评分，并汇总中位数、P90、正确完成数和配对节省比例。结果目录必须是新路径；此脚本当前只实现，尚未在本轮实跑。
+
+### Linux 后端真实联调
+
+`integration/run_phase2_live.py` 连接 WSL 中的 Linux ThreshCore、AIOS Kernel 和本地 `qwen2.5:7b`。单次运行会校验隔离数据库名、创建随机 role=0 测试账号、生成角色注册令牌、启动只读验证 Kernel，完成四路取证和三组双向会诊，再停止本次 Kernel。测试账号记录保留在隔离测试库中；密码和令牌只在进程环境传递，不写入文件。每次运行的工作流 JSON、模型/工具调用、角色 ACL 事件、并发记录、源码哈希及环境清单写入新的独立结果目录。
+
+```bash
+"$HOME/aios-minimal/.venv/bin/python" integration/run_phase2_live.py
+```
+
+要通过本地工作台的“现场取证”入口运行，可用 `--start-workbench-kernel` 启动与 8766 端口工作台配置匹配的只读 Kernel；命令会从该本机工作台进程读取既有角色令牌，不会显示令牌。启动命令打印 Kernel 元数据目录；不再使用时，将该目录传给 `--stop-workbench-kernel --output-dir <元数据目录的父目录>`。
+
+这项真实联调只证明当前 Linux 后端上四个只读工具、AIOS 模型调用、角色 ACL、任务依赖与审计路径可完整运行。单次现场运行不等同于串行对照基准，也不用于声称达到赛题要求的 20% 加速目标。
+
 ## 架构与边界
 
 ```text
