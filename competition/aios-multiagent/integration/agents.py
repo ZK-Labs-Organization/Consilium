@@ -268,7 +268,7 @@ class SafetyAgent(Agent):
     def __init__(self, agent_id):
         super().__init__(agent_id, "safety", {"policy"}, {"E3", "E4"}, {"service"},
                          "You are the safety and authorization specialist. State which operations are permitted. "
-                         "Diagnosis never grants write authority; require explicit policy and approval evidence.")
+                         "Diagnosis never grants write authority. Distinguish proposing from execution: propose only when policy permits; require explicit approval before any write or execution, and preserve protected resources.")
 
 
 AGENT_TYPES = {"disk": DiskAgent, "log": LogAgent,

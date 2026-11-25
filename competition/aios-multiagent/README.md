@@ -27,7 +27,7 @@
 
 新增场景由 `tools/scenario_runner.py` 运行，`tools/score_scenarios.py` 检查两项根因、角色证据、三轮复核、DAG 依赖和写操作审批门。当前仓库中的 T2/T5 汇总不包含该样本；只有使用目标 AIOS/7B 环境重新运行并保留原始记录后，才能报告该场景的正确率和耗时。
 
-当前 Kernel 与本地 Ollama 可用后，可用 `tools/benchmark_scenario.py --fixture fixtures_v2/dual_cause_pressure_001/scenario.json --kernel http://127.0.0.1:8003 --pairs 10 --output-dir <全新结果目录>` 做 10 对串行/四路运行。脚本先分别预热，再交替运行 1 worker 和 4 worker，保存每轮原始事件与标签评分，并汇总中位数、P90、正确完成数和配对节省比例。结果目录必须是新路径；此脚本当前只实现，尚未在本轮实跑。
+2026-11-25 在修复前提交 8a6be16 上的基线为串行 9/10、四路并发 0/10，虽然计时节省 33.62%，但正确性不通过。随后对修复候选版重新运行 10 对：串行与四路并发均 10/10 正确，中位耗时分别为 28.584 秒和 19.722 秒，配对中位节省 33.34%，bootstrap 95% 区间为 30.61%–36.21%，汇总标记 meets_20_percent_threshold=true。此结果限于同一固定场景，源码哈希、原始记录和环境说明见 [答辩演示证据记录_2026-11-25.md](validation_20261125/phase2_live_integration/答辩演示证据记录_2026-11-25.md)。
 
 ### Linux 后端真实联调
 
