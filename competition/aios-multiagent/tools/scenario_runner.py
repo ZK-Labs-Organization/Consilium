@@ -136,6 +136,50 @@ def review_evidence_checks(task_id, evidence, prior_reviews=None):
     return {}
 
 
+def disk_log_review(evidence):
+    """Constrain claims about disk/log relationships to the two cited evidence packets."""
+    disk, log = evidence['E1'], evidence['E2']
+    mount_ids = (disk.get('mount'), log.get('mount'))
+    disk_window = (disk.get('start_at'), disk.get('end_at'))
+    log_window = (log.get('start_at'), log.get('end_at'))
+    checks = {
+        'mount_comparison': ('match' if mount_ids[0] == mount_ids[1] else 'mismatch')
+        if all(mount_ids) else 'unavailable',
+        'window_comparison': ('match' if disk_window == log_window else 'mismatch')
+        if all(disk_window + log_window) else 'unavailable',
+        'disk_free_bytes_observed': disk.get('free_bytes'),
+        'log_error_count_observed': log.get('error_count'),
+        'log_permission_error_observed': any(
+            re.search(r'\bEACCES\b|permission denied', line, re.IGNORECASE)
+            for line in (log.get('lines') or []) if isinstance(line, str)),
+        'measured_growth_supports_cause': review_evidence_checks(
+            'disk_to_log', evidence)['log_growth_explains_pressure_on_observed_interval'],
+    }
+    status_text = {'match': '一致', 'mismatch': '不一致', 'unavailable': '缺少可比数据'}
+    comparison = (
+        f"挂载标识：{status_text[checks['mount_comparison']]}。"
+        f"观测时间窗：{status_text[checks['window_comparison']]}。"
+    )
+    if checks['measured_growth_supports_cause']:
+        finding = 'log_growth_explains_disk_pressure'
+        summary = '同挂载、同时间窗内，活动日志增长与磁盘已用空间增量一致，结束时可用空间耗尽。'
+    elif checks['mount_comparison'] == checks['window_comparison'] == 'mismatch':
+        finding = 'insufficient_mount_and_time_windows_conflict'
+        summary = '这两份观测无法建立日志增长与磁盘压力的因果关系。'
+    elif checks['log_permission_error_observed']:
+        finding = 'disk_not_cause; log_reports_config_eacces'
+        summary = 'E2 记录权限错误，E1 与 E2 未证实磁盘状态导致该错误。'
+    elif (checks['log_error_count_observed'] == 0 and isinstance(checks['disk_free_bytes_observed'], int)
+          and checks['disk_free_bytes_observed'] > 0
+          and 'mismatch' not in (checks['mount_comparison'], checks['window_comparison'])):
+        finding = 'no_disk_pressure_or_log_error_observed'
+        summary = 'E1 快照仍有可用空间，E2 观测到的错误数为零。结论限于这两份观测。'
+    else:
+        finding = 'insufficient_disk_log_evidence'
+        summary = 'E1 与 E2 未提供足以建立因果关系的观测。'
+    return finding, checks, comparison + summary
+
+
 def validate_scenario(scenario):
     """Fail closed if the advanced dual-cause fixture no longer supports its labels."""
     if scenario.get('kind') != 'synthetic_linux_dual_cause_incident':
@@ -378,6 +422,14 @@ def run(scenario, kernel, workers, on_event=None):
             derived_checks=(review_evidence_checks(tid,evidence,prior_reviews)
                             if dual_cause else {})
             source_guidance = None
+            verified_summary = None
+            if tid == 'disk_to_log' and not dual_cause:
+                finding, derived_checks, verified_summary = disk_log_review(evidence)
+                findings = [finding]
+                source_guidance = (
+                    'Use evidence_derived_checks to compare E1 and E2. An unavailable comparison '
+                    'means evidence is missing. Report a mismatch only when the source comparison '
+                    'shows mismatch. Keep historical lines separate from the current observation.')
             if tid == 'log_to_service' and not dual_cause:
                 matched_config = config_error_matches(evidence['E2'], evidence['E3'])
                 competing_observations = {'ERROR_PRECEDES_DISK_WINDOW', 'FAILED_PATH_MISMATCH'}.issubset(conflicts)
@@ -428,6 +480,10 @@ def run(scenario, kernel, workers, on_event=None):
                                     'compare failed path with growing log path; only report conflicts you can verify',
                                     'separate permission to propose from authorization to execute']},
                                     findings,valid_conflicts=conflicts,required_conflicts=required_flags)
+            if verified_summary is not None:
+                report['summary'] = verified_summary
+                report['evidence_checks'] = derived_checks
+                agent.remember_report(tid, report)
             reply=agent.send_message(agents[s],tid+'_reply','reply',es,{'report':report},reply_to=qid)
             messages.append(reply)
             if on_event is not None:
