@@ -110,6 +110,7 @@ bash competition/aios-multiagent/scripts/repro.sh run
 - [答辩演示与复现](DEMO_RUNBOOK.md)包含环境检查、工作台操作顺序、评分点和命令行复现。
 - [2026-11-27 跨场景复验](validation_20261127/cross_scenario_df4da4e/REPORT.md)保留修复前后的正确性、耗时及原始配对记录。
 - [单智能体与四智能体同证据对照](validation_20261127/same_evidence_comparison/REPORT.md)记录两个新样本上最终诊断与完整审计的差异。
+- [磁盘与日志复核纠错及验收](validation_20261127/disk_log_review_followup/REPORT.md)记录发现的误报、修复方式、缺失时间窗样本及复验。
 - 分阶段记录：`integration/` 下的首次联调、G0、G1、G2 报告。
 - T1–T6 总报告：`validation_20261107/REPORT_2026-11-07.md`。
 - T2–T5 分项报告：`validation_20261107/T2_multiscenario/`、`T3_host_injection/`、`T4_role_acl_attempt_02/`、`T5_benchmark/`。
