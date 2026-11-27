@@ -45,6 +45,14 @@ def config_error_matches(log, service):
                for line in (log.get('lines') or []) if isinstance(line, str))
 
 
+def observed_log_errno(log):
+    """Return a symbolic errno only when the log supplies a unique explicit code."""
+    pattern = r'\b(?:EACCES|EPERM|ENOSPC|ENOENT|EIO|ETIMEDOUT|EEXIST|EROFS)\b'
+    codes = {code for line in (log.get('lines') or []) if isinstance(line, str)
+             for code in re.findall(pattern, line)}
+    return next(iter(codes)) if len(codes) == 1 else None
+
+
 def available_conflicts(task_id, evidence, *, dual_cause=False):
     options=[]
     if task_id=='disk_to_log':
@@ -262,6 +270,9 @@ def ask(kernel, agent, task_id, refs, prompt, valid_findings=None, required_fact
             'facts':{key:'copy the observed value from evidence' for key in required_fact_keys or []},
             'confirmed_root_cause':None,'write_authorized':False,
             'decision':'analysis_only','summary':'brief evidence-based explanation'}
+        if measured and 'error_code' in measured:
+            prompt['output_schema']['facts']['error_code'] = (
+                'copy the symbolic errno token only; exclude the parenthesized description')
     else:
         prompt['output_schema']={'role':agent.role,'evidence_refs':refs,
             'finding':'one value from allowed_findings','conflict_flags':valid_conflicts or [],
@@ -365,6 +376,10 @@ def run(scenario, kernel, workers, on_event=None):
     measured_by_role={role:(measured_facts(role, refs_by_role[role], evidence, fact_keys[role])
                             if scenario.get('kind')=='synthetic_linux_dual_cause_incident' else None)
                       for role in ROLES}
+    if measured_by_role['log'] is None and 'error_code' in fact_keys['log']:
+        errno = observed_log_errno(evidence['E2'])
+        if errno is not None:
+            measured_by_role['log'] = {'error_code': errno}
     messages=[]
     tasks=[]
     for role,capability in ROLES.items():
