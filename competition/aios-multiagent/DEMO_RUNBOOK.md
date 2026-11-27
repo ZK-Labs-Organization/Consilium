@@ -84,6 +84,7 @@ CONSILIUM_KERNEL_URL=http://127.0.0.1:8004 CONSILIUM_AUDIT_DIR="$session_dir/aud
 | 可追溯的正确性 | T3 真实工具来源、根因链四项检查、场景基准评分 |
 | 20% 的耗时门槛 | 同一场景的串行和四路并发配对汇总，同时核对各组正确性 |
 | 单角色的权限范围 | T4 的角色/action 白名单、HTTP 403 和 Adapter 审计 |
+| 单智能体拿到全部证据后的表现 | [同证据对照](validation_20261127/same_evidence_comparison/REPORT.md)中两个样本的最终诊断和审计评分 |
 
 Python 工作流按能力分派任务并处理依赖。Agent 使用 Cerebrum 发送模型和工具请求，本地 AIOS Kernel 执行相应系统调用并实施取证权限检查。审计导出记录任务、调用、证据引用、会诊、校验与结论，评委可据此逐步复核。
 
