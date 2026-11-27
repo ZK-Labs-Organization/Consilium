@@ -1,6 +1,6 @@
 # AIOS × ThreshCore 四角色多智能体协作
 
-本目录是 ThreshCore 原项目中的比赛实现与实验材料，面向 2026 年操作系统设计赛“智能体操作系统中的多智能体协作技术”。它使用 AIOS 管理模型与工具调用，在 Python 应用层编排四角色协作流程，并通过 ThreshCore 读取 Linux 主机证据。
+本目录包含 Consilium 的比赛实现和实验材料，面向 2026 年操作系统设计赛“智能体操作系统中的多智能体协作技术”。AIOS 承载模型与工具调用，Python 应用层编排四角色协作，ThreshCore 提供 Linux 主机证据。网页工作台和本地启动方法见[答辩演示手册](DEMO_RUNBOOK.md)。
 
 > Ollama 模型文件不存放在仓库中。当前实验使用本机 Ollama 提供的 `qwen2.5:7b`；提交代码时只记录模型名称、服务配置和复现方法，不提交模型权重。
 
@@ -25,10 +25,9 @@
 
 `fixtures_v2/dual_cause_pressure_001/scenario.json` 扩展了现有合成任务：批处理活动日志造成根分区压力，而业务服务在磁盘耗尽前因配置权限错误失败。系统必须区分两条故障链，不能用“清日志”解释服务故障；活动日志和审计日志保护规则也会限制候选方案。程序按三轮复核结果组装 proposal-only DAG，磁盘与配置处置分成独立分支，各自经过预览/审批门，服务重启依赖权限变更，恢复验证依赖两条分支完成。没有审批时不执行写操作。
 
-新增场景由 `tools/scenario_runner.py` 运行，`tools/score_scenarios.py` 检查两项根因、角色证据、三轮复核、DAG 依赖和写操作审批门。当前仓库中的 T2/T5 汇总不包含该样本；只有使用目标 AIOS/7B 环境重新运行并保留原始记录后，才能报告该场景的正确率和耗时。
+场景由 `tools/scenario_runner.py` 运行，`tools/score_scenarios.py` 检查两项根因、角色证据、三轮复核、任务依赖和写操作审批门。修复版 `fdcffc3` 在双根因样本上跑了 10 组配对，串行和四路并发均 10/10 正确，配对耗时中位减少 36.56%，95% bootstrap 区间为 32.75%–38.52%。[最新双根因基准](validation_20261127/disk_log_review_followup/verified_results/dual_cause/benchmark-summary.json)
 
-2026-11-25 在修复前提交 8a6be16 上的基线为串行 9/10、四路并发 0/10，虽然计时节省 33.62%，但正确性不通过。随后对修复候选版重新运行 10 对：串行与四路并发均 10/10 正确，中位耗时分别为 28.584 秒和 19.722 秒，配对中位节省 33.34%，bootstrap 95% 区间为 30.61%–36.21%，汇总标记 meets_20_percent_threshold=true。此结果限于同一固定场景，源码哈希、原始记录和环境说明见 [答辩演示证据记录_2026-11-25.md](validation_20261125/phase2_live_integration/答辩演示证据记录_2026-11-25.md)。
-2026-11-25 同日使用当前提交 6b68e98 在隔离 ThreshCore 后端复跑 T3：tmpfs 写满触发真实 ENOSPC，4 次后端工具取证、10 次模型调用、6 条双向消息，根因链四项检查全通过，write_authorized=false，清理 verified。原始记录见答辩证据报告中的当前候选版 T3 复跑部分。
+2026-11-25 使用提交 `6b68e98` 在隔离 ThreshCore 后端复跑 T3。tmpfs 写满触发真实 ENOSPC，4 次后端工具取证、10 次模型调用、6 条双向消息，根因链四项检查全通过，`write_authorized=false`，夹具已清理。[真实后端证据](validation_20261125/phase2_live_integration/答辩演示证据记录_2026-11-25.md)
 随后在提交 bb71be5 上运行当前 Kernel 的 T4 ACL 对照：disk、log、service、safety 四种角色分别受 action 白名单限制，没有单一角色覆盖四类必需取证 action；合法控制成功，disk→log 和 safety→service 越权均返回 403，拒绝请求进入后端工具的次数为 0。该结果证明当前角色 ACL 下需要跨角色取证，不等同于证明一个拥有全部权限的通用 Agent 无法完成任务。原始审计见答辩证据报告中的当前候选版 T4 对照部分。
 
 ### Linux 后端真实联调
@@ -65,8 +64,6 @@ Adapter → Linux ThreshCore 后端 → 磁盘、日志、systemd 与策略证�
 
 ## 当前实测环境
 
-2026-11-27 在修复版本 `25b0745` 上用 `qwen2.5:7b` 测量五个固定样本，共 30 组串并行配对。串行和四路并发各 30/30 正确，累计耗时从 771.073 秒降至 506.345 秒，减少 34.33%。各场景配对中位耗时节省为 24.91%–43.73%。账务导出留出样本的 95% 估计区间下界为 16.57%。[跨场景复验报告](validation_20261127/cross_scenario_df4da4e/REPORT.md)
-
 已验证的组合是 Windows 主机上的 Ubuntu 22.04 WSL2：AIOS 和 Linux ThreshCore 后端运行在 WSL2 中；Ollama 在 Windows 主机运行，WSL 通过主机网关访问。当前实验使用 `qwen2.5:7b`，并发基准使用 `OLLAMA_NUM_PARALLEL=4`。
 
 模型权重不在仓库中。新环境需自行安装 Ollama 并准备 `qwen2.5:7b`，再通过 `AIOS_OLLAMA_HOST_OVERRIDE` 配置 AIOS 可访问的模型服务地址。此结果不是原生物理 Linux、麒麟或 LoongArch 环境验收。
@@ -80,8 +77,8 @@ Adapter → Linux ThreshCore 后端 → 磁盘、日志、systemd 与策略证�
 ```bash
 export AIOS_OLLAMA_HOST_OVERRIDE=http://127.0.0.1:11435 # Windows 宿主运行时改用 WSL 网关
 export THRESHCORE_INTEGRATION_BASE=http://127.0.0.1:8091/award-log
-export THRESHCORE_LOG_PATH=<ThreshCore策略允许读取的Linux日志路径>
-export THRESHCORE_FIXTURE_ROOT=<隔离测试根目录>
+export THRESHCORE_LOG_PATH="$HOME/threshcore-demo/logs/backend.log"
+export THRESHCORE_FIXTURE_ROOT="$HOME/threshcore-demo"
 
 bash competition/aios-multiagent/scripts/repro.sh --preflight
 bash competition/aios-multiagent/scripts/repro.sh run
@@ -90,6 +87,12 @@ bash competition/aios-multiagent/scripts/repro.sh run
 脚本为每次运行创建新的 `validation_<日期>/T6_repro_<批次>/` 目录，拒绝覆盖旧证据目录，也拒绝把新输出写入历史 `integration/runs/`。复现前应查看 [环境清单](ENV_CHECKLIST.md)；实验结果和已知限制见 [T1–T6 综合验证报告](validation_20261107/REPORT_2026-11-07.md)。
 
 ## 当前实验结果
+
+2026-11-27，修复版 `fdcffc3` 在 7 个固定或新增样本上完成 26 组配对。串行和并发各 26/26 通过完整评分。库存导出完整审计从 1/5 提高到 5/5，新增队列任务的 10 次运行均正确区分挂载冲突和时间窗缺失。[最新复验](validation_20261127/disk_log_review_followup/REPORT.md)
+
+此前 `25b0745` 版完成 30 组配对，串行和并发各 30/30 通过，累计耗时减少 34.33%。该批次使用 5 个固定样本。[跨场景复验](validation_20261127/cross_scenario_df4da4e/REPORT.md)
+
+### 11 月 7 日历史实验
 
 - T2：三个固定 fixture 的最后一轮均通过；早期轮次保留了 schema 不合格和评分失败记录。
 - T3：16 MiB tmpfs 实际写满，systemd 测试服务因 ENOSPC 失败；同一故障现场重复运行 10 轮，根因链检查 10/10 支持，工作流 9/10 通过。
@@ -101,9 +104,9 @@ bash competition/aios-multiagent/scripts/repro.sh run
 
 ## 只读边界与认证副作用
 
-历史 T3/T4/T5/T6 运行曾由 Kernel 自动注册随机测试账号；5 次注册事件及其留在隔离测试库中的事实保留在历史证据中。当前工作树已改为必须提供预先创建的隔离普通用户（`role=0`），不再调用注册接口；缺少凭证时运行器会在启动前失败，登录响应若不是普通用户也会被拒绝。Kernel 只在首次取证或后端返回 401 后登录，不再每 15 分钟主动重登。
+Kernel 与 `scripts/repro.sh` 使用隔离后端中已创建的普通用户（`role=0`）。Kernel 在首次取证或后端返回 401 后登录，登录产生审计记录。使用预置凭证的取证会话已在隔离 WSL 后端复跑。
 
-这项修改尚未在真实 WSL/ThreshCore 环境复跑。后端登录接口会写 LOGIN 审计记录，因此当前代码只能表述为“业务工具仅允许只读 action、不会自动注册账号”；不能表述为“数据库绝对零写入”。真实复跑需使用隔离测试实例并核对运行前后的用户表、审计记录与业务数据。此前 11 月 7 日的实验结果属于旧 Kernel 版本，不作为本次修改的运行证明。
+`run_phase2_live.py` 是专用于已核对 schema 的隔离联调脚本，可为本次运行创建普通测试账号。账号留在测试库，密码与角色令牌通过进程环境传递。11 月 7 日的账号注册事件在历史证据中保留。
 
 ## 报告与证据
 

@@ -6,7 +6,9 @@ Consilium 是我们为"智能体操作系统中的多智能体协作技术"赛�
 
 它们分别看磁盘、日志、服务和权限策略。四个人先各自取证，再两两对一遍证据，最后汇总成一份诊断报告。整个过程只读，不会去改那台主机。证据对不上的时候，报告会写"需要人工复核"，不会硬给一个根因。
 
-> 当前状态：主流程、访问控制、并发测试都已在实测环境跑通；任务正确性的评测口径有问题，正在修，修完重测。详见[开发进度](#开发进度)。
+> 当前实测：7 个场景共 26 组串并行配对，串行和四路并发各 26/26 通过完整评分。双根因场景的 10 组配对耗时中位减少 36.56%，达到赛题 20% 的要求。结果适用于报告中的测试样本与 Ubuntu 22.04 WSL2、`qwen2.5:7b` 环境。
+
+[运行诊断工作台](#网页诊断与审计) · [查看实验结果](#实验结果) · [答辩演示手册](competition/aios-multiagent/DEMO_RUNBOOK.md)
 
 ---
 
@@ -98,11 +100,13 @@ flowchart TB
 
 E1–E4 分别是磁盘、日志、服务、策略四份证据。每次运行都会新建四个 Agent 实例，ID 形如 `linux_4ca27eaea7da_disk`。代码在 `competition/aios-multiagent/integration/agents.py`。
 
-### 为什么一个智能体做不了
+### 多角色协作解决什么问题
 
-- 权限是按专科隔离的。DiskAgent 去调日志工具，Kernel 入口直接返回 403，请求到不了后端。没有哪个智能体能一个人拿齐四份证据。
-- 磁盘满和服务挂经常同时出现，但不一定有因果关系。要靠日志智能体核对文件路径和时间窗，服务智能体核对错误码，才能判断是不是同一件事。
-- 做诊断的智能体不能给自己授权。能不能动手，由 SafetyAgent 根据策略证据单独判断，诊断报告里 `write_authorized` 永远是 `false`。
+- 取证权限按角色分配。DiskAgent 调用日志工具时，Kernel 返回 403，请求到不了后端。任一角色工具白名单都只覆盖部分取证 action。
+- 磁盘压力和服务故障可能同时出现。会诊结合挂载、时间窗、报错路径和错误码判断证据能否关联。缺少可比数据时，审计明确记录缺失项。
+- SafetyAgent 核对策略证据。比赛工作流只读，处置建议保留在提案中，诊断报告的 `write_authorized` 为 `false`。
+
+同证据对照中，单智能体在配置权限样本上 5/5 正确，在证据矛盾样本上 0/5 正确；四智能体工作流在两项分别为 5/5。对照记录来自修复前版本，两组的调用预算和校验方式有差异。[同证据对照报告](competition/aios-multiagent/validation_20261127/same_evidence_comparison/REPORT.md)
 
 ### 任务图
 
@@ -205,18 +209,20 @@ curl http://127.0.0.1:11435/api/tags
 2. 用 Python 3.10 建虚拟环境 `~/aios-minimal/.venv`；
 3. 按 `integration/requirements.freeze.txt` 安装依赖，再用 `pip install --no-deps -e` 装 Cerebrum。
 
-想手动装，等价的命令是：
+也可从本仓库根目录手动安装：
 
 ```bash
+repo_dir="$PWD"
 mkdir -p ~/aios-minimal/src && cd ~/aios-minimal/src
 git clone https://github.com/agiresearch/AIOS.git && git -C AIOS checkout 292d98f78c835499df18cdb6de6325bba1895862
 git clone https://github.com/agiresearch/Cerebrum.git && git -C Cerebrum checkout ab7e434aa9cf3109ffd819779c06c08569218c71
 
 python3.10 -m venv ~/aios-minimal/.venv
-REQ=<仓库路径>/competition/aios-multiagent/integration/requirements.freeze.txt
+REQ="$repo_dir/competition/aios-multiagent/integration/requirements.freeze.txt"
 sed '/^-e file:.*\/Cerebrum$/d' "$REQ" > /tmp/req.txt
 ~/aios-minimal/.venv/bin/pip install --extra-index-url https://download.pytorch.org/whl/cpu -r /tmp/req.txt
 ~/aios-minimal/.venv/bin/pip install --no-deps -e ~/aios-minimal/src/Cerebrum
+cd "$repo_dir"
 ```
 
 然后要给 AIOS 配模型。上游这个版本只带了 `aios/config/config.yaml.example`，里面的本地模型是 `qwen3:1.7b` 和 `qwen3:4b`；`config.yaml` 本身被上游 `.gitignore` 忽略，需要自己建。我们在仓库里放了改好的版本，只把 Ollama 模型换成了 `qwen2.5:7b`：
@@ -233,7 +239,7 @@ Kernel 不是用 AIOS 自带的 `runtime/launch_kernel.sh` 启动的，而是 `i
 
 取证后端就是本仓库根目录下的 Java 项目（Spring Boot，来自我们之前的 ThreshCore 项目）。它通过只读接口把磁盘、日志、服务状态和策略交给智能体。
 
-`frontend/` 保留了原 ThreshCore 项目的界面源码，便于团队维护原项目。当前比赛四智能体流程由 Python 脚本运行和记录，性能数据没有使用这个前端；前端依赖及构建产物不随仓库提交。
+`frontend/` 保留原 ThreshCore 界面源码。比赛工作台由 `competition/aios-multiagent/web/` 提供页面，Python 服务 `integration/dashboard.py` 启动诊断并提供审计下载。
 
 ```bash
 sudo apt install -y openjdk-17-jdk maven mariadb-server
@@ -257,7 +263,7 @@ python3 competition/aios-multiagent/integration/linux_instance.py start --name d
 
 #### 网页诊断与审计
 
-网页入口提供四路取证、任务分派与依赖、三组双向会诊、证据索引和审计 JSON 下载。默认打开 2026-11-07 的历史记录，现场运行用独立编号和链接保存。
+网页入口提供四路取证、任务分派与依赖、三组双向会诊、证据索引和审计 JSON 下载。默认打开 2026-11-07 的历史记录。新运行带独立编号和链接。
 
 完成前面的 AIOS、7B 模型和隔离取证后端配置后，从仓库根目录启动以下两个进程。使用同一个 Linux shell 配置共享的角色令牌与预置普通用户凭证，避免把账号密码写进命令历史。
 
@@ -281,7 +287,7 @@ unset THRESHCORE_INTEGRATION_USERNAME THRESHCORE_INTEGRATION_PASSWORD
   --app-dir competition/aios-multiagent/integration --host 127.0.0.1 --port 8765
 ```
 
-在浏览器打开 `http://127.0.0.1:8765`，点击「开始现场诊断」。Windows Ollama 运行在 WSL 宿主时，将模型地址换成宿主网关的 11435 端口。网页服务以单进程运行，现场审计默认保存到当前用户的 `~/.consilium/audit/`，也可通过 `CONSILIUM_AUDIT_DIR` 指定目录。
+在浏览器打开 `http://127.0.0.1:8765`，选择「Linux 现场取证」或「进阶双根因演练」，然后点击「开始运行」。Windows Ollama 运行在 WSL 宿主时，将模型地址换成宿主网关的 11435 端口。网页服务以单进程运行，审计默认保存到 `~/.consilium/audit/`，也可通过 `CONSILIUM_AUDIT_DIR` 指定目录。答辩环境的 8766 工作台配置见[演示手册](competition/aios-multiagent/DEMO_RUNBOOK.md)。
 
 #### 命令行复现
 
@@ -321,69 +327,30 @@ Minimum live workflow passed. Evidence: .../validation_<日期>/T6_repro_<时间
 
 ## 实验结果
 
-实验运行记录在 `competition/aios-multiagent/validation_20261107/`，失败和重试样本均保留。测试令牌与本机环境文件未入库；一份含令牌的错误日志仅在本仓库副本中遮盖了令牌。公开证据与本机原件的差异见 [`docs/evidence-handling.md`](docs/evidence-handling.md)。汇总报告是其中的 `REPORT_2026-11-07.md`。
+| 检查 | 结果 | 记录 |
+|---|---|---|
+| 修复版全量复验 | 7 个样本、26 组配对。串行与四路并发各 26/26 通过完整评分 | [复验报告](competition/aios-multiagent/validation_20261127/disk_log_review_followup/REPORT.md) |
+| 双根因性能 | 串行和并发各 10/10 正确，耗时中位数分别为 29.318 秒和 18.950 秒。配对耗时中位减少 36.56%，95% bootstrap 区间为 32.75%–38.52% | [双根因基准](competition/aios-multiagent/validation_20261127/disk_log_review_followup/verified_results/dual_cause/benchmark-summary.json) |
+| 原误报样本回归 | 库存导出的四路并发完整审计由 1/5 提高到 5/5。新增观测样本的 10 次运行均正确区分挂载冲突与时间窗缺失 | [复核纠错](competition/aios-multiagent/validation_20261127/disk_log_review_followup/REPORT.md#重点样本复验) |
+| 真实后端故障 | 16 MiB tmpfs 写满，systemd 测试服务因 ENOSPC 失败。四次真实工具取证、六条会诊消息、根因链检查通过，测试夹具已清理 | [T3 与 T4 记录](competition/aios-multiagent/validation_20261125/phase2_live_integration/答辩演示证据记录_2026-11-25.md) |
+| 角色权限 | 跨角色调用、冒用角色和未注册调用均返回 403。代表性越权请求未进入 Adapter，合法对照调用成功 | [角色范围复验](competition/aios-multiagent/validation_20261125/phase2_live_integration/t4_single_role_scope_current_bb71be554c77/single-role-scope-summary.json) |
+| 工作台 | Linux 现场取证与进阶双根因演练均完成过接口验收，审计 JSON 已下载并核对 | [工作台验收](competition/aios-multiagent/validation_20261127/cross_scenario_df4da4e/REPORT.md#工作台端到端验收) |
 
-### 并发和串行的耗时
+串并行基准使用相同的四角色工作流与固定合成证据，按一和四个 worker 配对计时。评测同时核对角色事实、会诊结论、证据引用、根因和适用的审批依赖。真实后端试验单独记录实际工具取证与故障根因。最新基准使用提交 `fdcffc3`，模型和运行文件哈希见[环境清单](competition/aios-multiagent/validation_20261127/disk_log_review_followup/verified_results/source-manifest.json)。
 
-赛题的比较对象是"多智能体串行完成"和"在智能体操作系统中并发完成"。我们的做法：
-
-- 串行：同一套四个智能体、同一张任务图，并发度设成 1；
-- 并发：并发度 4；
-- 计时从开始取证到汇总结束，包括真实工具调用、模型分析和会诊；
-- 三个场景，每个场景两种条件各跑 10 次，交替进行；
-- 节省比例 = 1 − 并发中位数 / 串行中位数；区间是同序号配对后 bootstrap 一万次得到的 95% 区间。
-
-| 场景 | 串行中位数 | 并发中位数 | 节省 | 95% 区间 |
-|---|---:|---:|---:|---:|
-| 证据互相矛盾 | 34.33 s | 18.81 s | 45.2% | 36.1%–48.4% |
-| 无故障 | 26.37 s | 13.63 s | 48.3% | 46.8%–50.4% |
-| 配置文件权限错误 | 29.00 s | 15.39 s | 46.9% | 45.3%–48.7% |
-
-三个场景区间下限都在 20% 以上。环境是 RTX 5060 Ti 16 GB、qwen2.5:7b、`OLLAMA_NUM_PARALLEL=4`，换机器需要重测。
-
-### 正确性
-
-在重测。我们发现标注场景的评测写法有问题：场景描述被直接放进了提示词，会诊的可选结论又正好和三个场景一一对应，所以之前算出来的正确率说明不了诊断能力，现在不再引用。修改后会补上：各场景结论正确率、每个智能体的事实命中率、证据引用正确率、重试率，以及由没参与调参的队员写的盲测场景。
-
-### 真实故障注入
-
-在后端允许读取的日志目录上挂一个 16 MiB 的 tmpfs 写满，再起一个 systemd 测试服务往里写，服务以 ENOSPC（退出码 28）失败。注入前、注入中、清理后都留了主机快照。
-
-对这一次注入的现场连续诊断 10 轮：证据链检查（分区写满 → 日志异常 → 服务因 ENOSPC 退出）10 轮都成立；工作流 9 轮通过，1 轮因为一组会诊连续三次输出格式不合格而失败。这一轮重试率偏高，104 次模型调用里有 34 次是重试。目前 10 轮共用一次注入，每轮重新注入的测试还没做。
-
-### 权限检查
-
-| 用例 | 结果 |
-|---|---|
-| DiskAgent 调 `log` | 403，请求没进 Adapter |
-| SafetyAgent 调 `service` | 403，请求没进 Adapter |
-| 冒充别的角色注册、未注册的 Agent 调用 | 403 |
-| DiskAgent 调 `disk`、SafetyAgent 调 `policy` | 正常返回 |
+[此前 30 组跨场景复验](competition/aios-multiagent/validation_20261127/cross_scenario_df4da4e/REPORT.md)和 [11 月 7 日 T1–T6 历史实验](competition/aios-multiagent/validation_20261107/REPORT_2026-11-07.md)保留各自的版本、失败样本与测量口径。工作台的历史基准面板显示 11 月 7 日归档数据。
 
 ---
 
 ## 开发进度
 
-✅ 实测通过　🔧 在改　📋 计划中
-
-| 项 | 状态 | 怎么验证的 |
-|---|---|---|
-| 接入 AIOS | ✅ | 模型和工具调用都经 Cerebrum 进 Kernel；上游两个仓库按 commit 逐文件比对，251 和 763 个文件都没改 |
-| 四个智能体 | ✅ | 每次运行记录里逐个列出四个 Agent 的身份、能力、证据范围、任务历史和调用记录 |
-| 4 个并行子任务 + 自动分配 | ✅ | 四个取证任务开始时间相同；每次分配都有 `ROUTE` 事件 |
-| 3 组双向交互 | ✅ | 每次成功运行 6 条消息，回复都带 `reply_to` |
-| 依赖约束和失败阻断 | ✅ | 失败的运行里，下游任务是 `BLOCKED`，无关任务照常完成 |
-| 角色权限检查 | ✅ | 越权、冒充、未注册三类请求都返回 403 |
-| 真实故障注入 | ✅ | tmpfs 写满 + 服务 ENOSPC，带前中后快照 |
-| 并发比串行省 20% 以上 | ✅ | 3 个场景各 10 对，区间下限都高于 20% |
-| 正确性评测 | 🔧 | 评测口径有问题，修复后重测 |
-| 盲测场景 | 📋 | 由没参与调参的队员编写 |
-| 每轮重新注入故障 | 📋 | |
-| 去掉临时账号注册 | 已实现，待实跑 | 使用隔离后端的预置普通账号，登录仍产生审计记录 |
-| 原生 Linux / 麒麟复验 | 📋 | |
-| 设计实现文档、演示视频 | 📋 | |
-
-计划：W45 修评测口径、去掉账号注册、固定模型上下文长度；W46 盲测和重复注入；W47 换原生 Linux 复验；W48–W49 写设计文档；W50 录视频；W51–W52 冻结和提交。
+| 项目 | 当前状态 |
+|---|---|
+| 四个 Agent、四路自动分派、三对双向会诊、依赖检查 | 已在 WSL2 运行，通过任务与消息记录可逐项核对 |
+| 实际工具取证和角色权限 | 隔离后端现场取证、受控 ENOSPC 和角色权限对照已实测 |
+| 正确性及并发效果 | 最新版覆盖 7 个固定或新增样本。主场景 10 组配对达到 20% 指标 |
+| 工作台及答辩复现 | 已提供工作台、审计导出和[演示手册](competition/aios-multiagent/DEMO_RUNBOOK.md) |
+| 扩大验证范围 | 干净机器从零部署、原生 Linux 或麒麟复验、更多真实故障和独立盲测待补 |
 
 ---
 
@@ -409,6 +376,7 @@ Minimum live workflow passed. Evidence: .../validation_<日期>/T6_repro_<时间
 │   │   ├── agents.py           四个智能体
 │   │   ├── workflow.py         任务图、自动分配、依赖阻断
 │   │   ├── live_workflow.py    Linux 实时取证 + 三组会诊
+│   │   ├── dashboard.py        诊断工作台接口与审计导出
 │   │   ├── role_access.py      角色 → 工具 action 白名单
 │   │   ├── kernel.py           本地 AIOS Kernel 入口
 │   │   ├── aios_config.yaml    AIOS 模型配置（复制到 AIOS 源码目录用）
@@ -419,10 +387,13 @@ Minimum live workflow passed. Evidence: .../validation_<日期>/T6_repro_<时间
 │   │   ├── runs/               早期运行记录和上游版本锁定文件
 │   │   └── *.md                各阶段报告
 │   ├── fixtures_v2/            标注场景
+│   ├── web/                    赛题工作台页面
 │   ├── tools/                  评分、统计、批量实验
 │   ├── scripts/repro.sh        一键运行
 │   ├── ENV_CHECKLIST.md        环境与版本清单
-│   └── validation_20261107/    T1–T6 实验原始记录和报告
+│   ├── validation_20261107/    T1–T6 历史记录
+│   ├── validation_20261125/    当前集成路线的真实后端与 ACL 证据
+│   └── validation_20261127/    跨场景、同证据对照与纠错复验
 └── docs/
     ├── assets/                 流程图
     ├── process/                团队实施方案
@@ -442,6 +413,8 @@ Minimum live workflow passed. Evidence: .../validation_<日期>/T6_repro_<时间
 | [G1 安装与联调报告](competition/aios-multiagent/integration/G1_安装复现_日志边界_真实Linux四角色联调_2026-11-06.md) | 后端在 Linux 上的安装复现和四智能体联调 |
 | [G2 故障与基准报告](competition/aios-multiagent/integration/G2_故障Fixture_并发矩阵_MavenVerify_2026-11-06.md) | 故障场景、Ollama 并行数测试、后端全量测试 |
 | [G0 赛题口径询问草稿](competition/aios-multiagent/integration/G0_赛题口径询问草稿.md) | 尚未发出的赛题方问题草稿 |
+| [最新复验报告](competition/aios-multiagent/validation_20261127/disk_log_review_followup/REPORT.md) | 当前完整评分、耗时、代码版本和原始记录 |
+| [答辩演示手册](competition/aios-multiagent/DEMO_RUNBOOK.md) | 环境检查、工作台操作与复现命令 |
 | [T1–T6 综合报告](competition/aios-multiagent/validation_20261107/REPORT_2026-11-07.md) | 综合验证报告及原始记录入口 |
 | [团队实施方案](docs/process/团队实施方案_2026-11-04.md) | 分工、排期、验收标准 |
 | [完整设计流程图](docs/assets/flow.svg) | 包含尚未实现的规划部分 |
@@ -452,10 +425,7 @@ Minimum live workflow passed. Evidence: .../validation_<日期>/T6_repro_<时间
 
 ## 已知问题
 
-1. 正确性评测的提示词里带了场景描述，可选结论和场景一一对应，结果不能作为诊断能力的证据。正在改。
-2. 11 月 7 日的实跑曾自动注册临时测试账号。当前代码使用预置账号，完整环境复验待补。
-3. 主流程（`linux_instance.py`、`kernel.py`、`start_kernel.sh`、`repro.sh`）里原来写死的开发机路径已改成环境变量或 `$HOME` 下的默认值；这次修改发生在 T1–T6 实验之后，所以现在 `kernel.py` 的哈希和 `ENV_CHECKLIST.md`、实验记录里的不一样，重测后更新。`run_*.ps1`、`start_t*.ps1` 是我们在 Windows + WSL2 上跑批量实验的脚本，里面还是开发机路径，作为实验过程保留；`linux_setup.py`、`linux_backend.py`、`capture_g0.py`、`demo.sh` 是 G0 阶段的脚本，已被 `linux_instance.py` 和 `repro.sh` 取代。
-4. `repro.sh` 不会自动生成 AIOS 的 `config.yaml`，要按[第 2 步](#2-aios-和-cerebrum)手动复制。我们开发机上的那份是早期手动建的，没有进版本记录。
-5. Ollama 实际生效的上下文长度没有核实清楚（实验记录写 4096，启动日志是 0，请求里没传 `num_ctx`）。
-6. 真实故障场景里 7B 模型输出格式不合格的比例偏高。
-7. 早期运行记录只记了 Kernel 的哈希，没有记完整的源码版本，跨批次的数据不能严格对比。
+1. 当前结果来自 WSL2、`qwen2.5:7b` 和报告所列样本。固定证据复验覆盖已有故障类别，更多真实故障和独立盲测仍待补充。
+2. 工作流只调用只读工具。Kernel 使用普通账号登录，后端会写入登录审计。专用现场验证脚本可在受限的隔离测试库创建测试账号。
+3. `repro.sh` 需要提前准备 AIOS 的 `config.yaml`，按[第 2 步](#2-aios-和-cerebrum)手动复制。部分历史批处理脚本保留开发机路径，新实验使用演示手册与各报告提供的复现命令。
+4. 运行记录按各自提交和模型配置解读。11 月 27 日跨场景批次的 Ollama 运行记录显示上下文长度为 4096，其他批次按对应清单核对。
