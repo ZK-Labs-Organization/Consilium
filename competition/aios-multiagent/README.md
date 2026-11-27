@@ -65,6 +65,8 @@ Adapter → Linux ThreshCore 后端 → 磁盘、日志、systemd 与策略证�
 
 ## 当前实测环境
 
+2026-11-27 在修复版本 `25b0745` 上用 `qwen2.5:7b` 测量五个固定样本，共 30 组串并行配对。串行和四路并发各 30/30 正确，累计耗时从 771.073 秒降至 506.345 秒，减少 34.33%。各场景配对中位耗时节省为 24.91%–43.73%。账务导出留出样本的 95% 估计区间下界为 16.57%。[跨场景复验报告](validation_20261127/cross_scenario_df4da4e/REPORT.md)
+
 已验证的组合是 Windows 主机上的 Ubuntu 22.04 WSL2：AIOS 和 Linux ThreshCore 后端运行在 WSL2 中；Ollama 在 Windows 主机运行，WSL 通过主机网关访问。当前实验使用 `qwen2.5:7b`，并发基准使用 `OLLAMA_NUM_PARALLEL=4`。
 
 模型权重不在仓库中。新环境需自行安装 Ollama 并准备 `qwen2.5:7b`，再通过 `AIOS_OLLAMA_HOST_OVERRIDE` 配置 AIOS 可访问的模型服务地址。此结果不是原生物理 Linux、麒麟或 LoongArch 环境验收。
@@ -105,6 +107,8 @@ bash competition/aios-multiagent/scripts/repro.sh run
 
 ## 报告与证据
 
+- [答辩演示与复现](DEMO_RUNBOOK.md)包含环境检查、工作台操作顺序、评分点和命令行复现。
+- [2026-11-27 跨场景复验](validation_20261127/cross_scenario_df4da4e/REPORT.md)保留修复前后的正确性、耗时及原始配对记录。
 - 分阶段记录：`integration/` 下的首次联调、G0、G1、G2 报告。
 - T1–T6 总报告：`validation_20261107/REPORT_2026-11-07.md`。
 - T2–T5 分项报告：`validation_20261107/T2_multiscenario/`、`T3_host_injection/`、`T4_role_acl_attempt_02/`、`T5_benchmark/`。
