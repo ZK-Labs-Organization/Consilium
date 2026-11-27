@@ -91,6 +91,30 @@ class RuntimeContracts(unittest.TestCase):
         self.assertEqual(call["validation_error"], "role mismatch")
         agent.finish_task("disk", success=False, error="fixture test")
 
+    def test_model_request_failure_is_not_left_pending_validation(self):
+        agent = create_agent_team("unit")["disk"]
+        agent.start_task("disk", "capacity", ["E1"])
+        def fail_connection(_agent_id):
+            raise RuntimeError("connection refused")
+        with self.assertRaisesRegex(RuntimeError, "connection refused"):
+            agent.call_model("initial", ["E1"], fail_connection)
+        call = agent.snapshot()["llm_calls"][0]
+        self.assertFalse(call["success"])
+        self.assertEqual(call["validation_status"], "NOT_EVALUATED")
+        self.assertIn("connection refused", call["error"])
+        agent.finish_task("disk", success=False, error="connection refused")
+
+    def test_aios_response_failure_has_distinct_status(self):
+        agent = create_agent_team("unit")["disk"]
+        agent.start_task("disk", "capacity", ["E1"])
+        agent.call_model("initial", ["E1"], lambda agent_id: agent_id)
+        self.assertTrue(agent.record_model_response_failure("initial", "AIOS syscall failed"))
+        call = agent.snapshot()["llm_calls"][0]
+        self.assertTrue(call["success"])
+        self.assertEqual(call["validation_status"], "RESPONSE_ERROR")
+        self.assertEqual(call["validation_error"], "AIOS syscall failed")
+        agent.finish_task("disk", success=False, error="AIOS syscall failed")
+
 
 if __name__ == "__main__":
     unittest.main()

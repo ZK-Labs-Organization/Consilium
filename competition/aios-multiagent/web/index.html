@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172d32">
+  <title>Consilium · 协作诊断</title>
+  <link rel="stylesheet" href="/assets/dashboard.css">
+  <script type="module" src="/assets/dashboard.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#overview" aria-label="Consilium 工作台">
+        <span class="brand-mark" aria-hidden="true">C</span>
+        <span><strong>Consilium</strong><small>AIOS 协作诊断</small></span>
+      </a>
+
+      <div class="side-caption">赛题工作区</div>
+      <nav class="side-nav" aria-label="工作台导航">
+        <a class="nav-link active" href="#overview"><span class="nav-icon">01</span><span>诊断概览</span></a>
+        <a class="nav-link" href="#activity"><span class="nav-icon">02</span><span>协作运行日志</span><span id="nav-event-count" class="nav-count"></span></a>
+        <a class="nav-link" href="#consultation"><span class="nav-icon">03</span><span>智能体会诊</span></a>
+        <a class="nav-link" href="#evidence"><span class="nav-icon">04</span><span>证据与调用</span></a>
+        <a class="nav-link" href="#benchmark"><span class="nav-icon">05</span><span>串并行基准</span></a>
+      </nav>
+
+      <div class="sidebar-spacer"></div>
+      <section class="kernel-card" aria-label="运行环境状态">
+        <div class="kernel-heading"><span id="kernel-dot" class="status-dot"></span><span>AIOS Kernel</span></div>
+        <strong id="kernel-status">等待运行记录</strong>
+        <div class="kernel-divider"></div>
+        <div class="kernel-meta"><span>访问策略</span><span id="kernel-acl">等待核验</span></div>
+        <div class="kernel-meta"><span>写操作</span><span id="kernel-write">等待核验</span></div>
+      </section>
+      <div class="sidebar-foot"><span class="side-lock">●</span>只读诊断环境</div>
+    </aside>
+
+    <main class="main-shell">
+      <header class="topbar">
+        <div class="breadcrumbs"><span>赛题工作区</span><span class="crumb-separator">/</span><strong>智能体协作诊断</strong></div>
+        <div class="top-actions">
+          <button id="replay" class="button button-quiet"><span aria-hidden="true">↻</span> 历史记录</button>
+          <label class="sr-only" for="scenario-select">诊断任务</label>
+          <select id="scenario-select" class="scenario-select" aria-label="选择诊断任务">
+            <option value="live">Linux 现场取证</option>
+            <option value="dual_cause_pressure_001">进阶双根因演练</option>
+          </select>
+          <button id="start" class="button button-primary"><span class="button-play" aria-hidden="true">▶</span>开始运行</button>
+        </div>
+      </header>
+
+      <div class="page-content">
+        <section id="overview" class="overview">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-line"></span> MULTI-AGENT · LINUX EVIDENCE</div>
+              <h1>协作诊断工作台</h1>
+              <p>四路并行取证，三组双向会诊。每一步都有状态、证据和记录可查。</p>
+            </div>
+            <div id="run-state" class="run-status"><span class="status-dot"></span><span>等待运行</span></div>
+          </div>
+
+          <section class="run-banner" aria-label="当前诊断运行">
+            <div class="run-banner-top">
+              <div class="run-context">
+                <span id="source-label" class="source-tag"><span class="source-dot"></span>载入运行记录</span>
+                <span id="run-date" class="run-date"></span>
+              </div>
+              <a id="download" class="audit-download" hidden><span aria-hidden="true">↓</span>导出完整审计</a>
+            </div>
+            <div class="run-banner-bottom">
+              <div class="run-identity"><span>运行编号</span><code id="run-id">—</code></div>
+              <div class="run-metrics">
+                <div class="metric"><strong id="stat-duration">—</strong><span>端到端耗时</span></div>
+                <div class="metric"><strong id="stat-agents">0 / 4</strong><span>智能体完成</span></div>
+                <div class="metric"><strong id="stat-reviews">0 / 3</strong><span>双向会诊</span></div>
+                <div class="metric"><strong id="stat-events">0</strong><span>审计事件</span></div>
+              </div>
+            </div>
+          </section>
+
+          <div id="notice" class="notice" role="status" aria-live="polite"><span class="notice-mark">i</span><span>正在读取诊断记录…</span></div>
+        </section>
+
+        <section class="section-block" aria-labelledby="agents-title">
+          <div class="section-heading">
+            <div><span class="section-kicker">01 / AGENTS</span><h2 id="agents-title">协作节点</h2></div>
+            <p>每个智能体只访问被分配的专业证据</p>
+          </div>
+          <div id="roles" class="agent-grid"></div>
+        </section>
+
+        <section class="dashboard-grid">
+          <article id="activity" class="panel activity-panel">
+            <div class="panel-heading">
+              <div class="panel-title-group"><span class="section-kicker">02 / TRACE</span><h2>协作运行日志</h2><p>按发生顺序记录分派、模型请求、证据采集和智能体消息</p></div>
+              <span id="event-count" class="panel-count">0 条事件</span>
+            </div>
+            <div id="event-filters" class="event-filters" role="group" aria-label="筛选运行日志">
+              <button class="filter-button active" data-filter="all">全部 <span id="filter-all">0</span></button>
+              <button class="filter-button" data-filter="task">任务 <span id="filter-task">0</span></button>
+              <button class="filter-button" data-filter="model">模型 <span id="filter-model">0</span></button>
+              <button class="filter-button" data-filter="message">会诊 <span id="filter-message">0</span></button>
+              <button class="filter-button" data-filter="evidence">证据 <span id="filter-evidence">0</span></button>
+              <button class="filter-button" data-filter="error">异常 <span id="filter-error">0</span></button>
+            </div>
+            <ol id="timeline" class="timeline"></ol>
+            <div id="timeline-empty" class="empty-state" hidden>这个筛选条件下没有运行事件。</div>
+          </article>
+
+          <div class="detail-stack">
+            <article id="result-card" class="panel result-panel">
+              <div class="panel-heading compact">
+                <div class="panel-title-group"><span class="section-kicker">03 / FINDING</span><h2>诊断结论</h2></div>
+                <span id="result-source" class="small-tag">等待结果</span>
+              </div>
+              <div id="result"></div>
+            </article>
+
+            <article id="consultation" class="panel">
+              <div class="panel-heading compact">
+                <div class="panel-title-group"><span class="section-kicker">04 / REVIEW</span><h2>智能体会诊</h2></div>
+                <span id="message-count" class="panel-count">0 / 3 组</span>
+              </div>
+              <div id="messages" class="conversation-list"></div>
+            </article>
+
+            <article id="evidence" class="panel">
+              <div class="panel-heading compact">
+                <div class="panel-title-group"><span class="section-kicker">05 / EVIDENCE</span><h2>证据与模型调用</h2></div>
+                <span id="evidence-count" class="panel-count">0 项证据</span>
+              </div>
+              <div id="evidence-list" class="evidence-list"></div>
+              <div class="subsection-heading"><span>模型调用校验</span><span id="call-count" class="small-tag">0 次</span></div>
+              <div id="calls" class="call-list"></div>
+            </article>
+          </div>
+        </section>
+
+        <section id="benchmark" class="panel benchmark-panel">
+          <div class="panel-heading">
+            <div class="panel-title-group"><span class="section-kicker">06 / PERFORMANCE</span><h2>串行与并发对照</h2><p>四智能体串行与并发的端到端中位耗时对比</p></div>
+            <span class="archive-label"><span class="archive-dot"></span>历史基准 · 2026-11-07</span>
+          </div>
+          <div id="benchmark-table"></div>
+          <p class="benchmark-footnote">历史基准基于 3 种固定场景、每种 10 组配对运行。当前运行结果与此基准分开展示。</p>
+        </section>
+
+        <footer class="page-foot"><span>Consilium · AIOS 多智能体协作赛题</span><span>运行状态与审计内容来自实际工作流记录</span></footer>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

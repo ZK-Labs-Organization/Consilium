@@ -7,6 +7,33 @@ import threading
 import time
 import uuid
 
+import requests
+
+
+_AIOS_REQUEST_LOCAL = threading.local()
+_AIOS_REQUEST_TIMEOUT = (5, 180)
+
+
+def send_aios_query(agent_id, query, kernel):
+    """Send one bounded AIOS request using a per-worker keep-alive session, with no retry."""
+    session = getattr(_AIOS_REQUEST_LOCAL, "session", None)
+    if session is None:
+        session = requests.Session()
+        session.mount("http://", requests.adapters.HTTPAdapter(max_retries=0))
+        session.mount("https://", requests.adapters.HTTPAdapter(max_retries=0))
+        _AIOS_REQUEST_LOCAL.session = session
+    response = session.post(
+        kernel.rstrip("/") + "/query",
+        json={"query_type": query.query_class, "agent_name": agent_id,
+              "query_data": query.model_dump()},
+        timeout=_AIOS_REQUEST_TIMEOUT,
+        allow_redirects=False,
+    )
+    response.raise_for_status()
+    if response.status_code != 200:
+        raise requests.HTTPError(f"AIOS Kernel returned unexpected HTTP {response.status_code}", response=response)
+    return response.json()
+
 
 class Agent:
     """One workflow-local agent identity, context, inbox and execution state."""
@@ -30,7 +57,15 @@ class Agent:
         self.outbox = []
         self.llm_calls = []
         self.tool_calls = []
+        self.event_callback = None
         self._lock = threading.RLock()
+
+    def emit(self, event, **fields):
+        callback = self.event_callback
+        if callback is not None:
+            callback({"time": time.time(), "agent": self.role,
+                      "agent_id": self.agent_id, "task": self.current_task,
+                      "event": event, **fields})
 
     @property
     def busy(self):
@@ -76,16 +111,25 @@ class Agent:
                     "success": False, "error": None,
                     "validation_status": "PENDING", "validation_error": None}
             self.llm_calls.append(call)
+        self.emit("MODEL_REQUEST", call_id=call["call_id"], phase=phase,
+                  evidence_refs=call["evidence_refs"])
         try:
             result = invoke(self.agent_id)
         except Exception as exc:
             with self._lock:
                 call["finished_at"] = time.time()
                 call["error"] = type(exc).__name__ + ": " + str(exc)[:400]
+                call["validation_status"] = "NOT_EVALUATED"
+                call["validation_error"] = "model request failed before an output could be validated"
+            self.emit("MODEL_RESPONSE", call_id=call["call_id"], phase=phase,
+                      success=False, error_type=type(exc).__name__,
+                      duration_seconds=call["finished_at"] - call["started_at"])
             raise
         with self._lock:
             call["finished_at"] = time.time()
             call["success"] = True
+        self.emit("MODEL_RESPONSE", call_id=call["call_id"], phase=phase,
+                  success=True, duration_seconds=call["finished_at"] - call["started_at"])
         return result
 
     def record_model_validation(self, phase, valid, error=None):
@@ -98,7 +142,25 @@ class Agent:
                 return False
             call["validation_status"] = "VALID" if valid else "REJECTED"
             call["validation_error"] = None if valid else (str(error)[:400] if error else "contract validation failed")
-            return True
+            event = {"call_id": call["call_id"], "phase": phase,
+                     "validation_status": call["validation_status"]}
+        self.emit("MODEL_VALIDATION", **event)
+        return True
+
+    def record_model_response_failure(self, phase, error):
+        """Record an AIOS response/syscall failure without misclassifying it as model output."""
+        with self._lock:
+            call = next((item for item in reversed(self.llm_calls)
+                         if item["task_id"] == self.current_task and item["phase"] == phase
+                         and item["success"] and item["validation_status"] == "PENDING"), None)
+            if call is None:
+                return False
+            call["validation_status"] = "RESPONSE_ERROR"
+            call["validation_error"] = str(error)[:400] if error else "AIOS response rejected before model validation"
+            event = {"call_id": call["call_id"], "phase": phase,
+                     "validation_status": call["validation_status"]}
+        self.emit("MODEL_VALIDATION", **event)
+        return True
 
     def remember_report(self, key, report):
         with self._lock:
@@ -206,7 +268,7 @@ class SafetyAgent(Agent):
     def __init__(self, agent_id):
         super().__init__(agent_id, "safety", {"policy"}, {"E3", "E4"}, {"service"},
                          "You are the safety and authorization specialist. State which operations are permitted. "
-                         "Diagnosis never grants write authority; require explicit policy and approval evidence.")
+                         "Diagnosis never grants write authority. Distinguish proposing from execution: propose only when policy permits; require explicit approval before any write or execution, and preserve protected resources.")
 
 
 AGENT_TYPES = {"disk": DiskAgent, "log": LogAgent,

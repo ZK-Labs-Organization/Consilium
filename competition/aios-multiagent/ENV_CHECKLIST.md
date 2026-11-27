@@ -65,7 +65,7 @@ ThreshCore 仓库目录本身也没有 .git，因此本清单不能提供 Thresh
 | competition/aios-multiagent/integration/stop_kernel_validation.ps1 | 3421510fec7728288675162ef793bf2bb99bd2a932e87e139b5f5539f0b520c4 | Windows 侧安全停止包装器，验证证据目录后调用 WSL 清理。 |
 | competition/aios-multiagent/integration/requirements.freeze.txt | 879ee7a0c262594ddaee6a4bcc18dd779d60a5e69b54262d3973a475d9790166 | 当前虚拟环境依赖锁定快照；原文件包含本机绝对 editable 路径，repro.sh 会移除该行并从锁定 Cerebrum 路径安装。 |
 | competition/aios-multiagent/integration/runs/upstream-lock.json | 33f6ebd439c7b642b8ac2682c62fcb7d4443ce02977e75113ceaa0696224b6a0 | 上游 commit 和文件比对快照；其中 Kernel SHA 属于旧版，不能用来替代当前运行哈希。 |
-| competition/aios-multiagent/scripts/repro.sh | 1f6cf6b76992f29234e9331f4c93bad0e3546ed3a70b4b7a3fa110eb84925307 | T6 一键运行器：必要时拉取冻结的 AIOS/Cerebrum commit 并建立 Python 环境；检查 Ollama、ThreshCore；启用只读工具 action 的 Kernel，跑 live_workflow.py，保存记录并按归属安全停止 Kernel。完整运行会触发隔离测试账号注册，不能称为零写入。 |
+| competition/aios-multiagent/scripts/repro.sh | 1f6cf6b76992f29234e9331f4c93bad0e3546ed3a70b4b7a3fa110eb84925307 | **历史 T6 哈希对应旧版**：完整运行会触发隔离测试账号注册。当前工作树已要求预置账号凭证并移除自动注册；新版本尚未实测，不能引用该历史哈希作当前代码证明。 |
 
 ThreshCore 后端侧相关文件：
 
@@ -95,11 +95,13 @@ export AIOS_OLLAMA_HOST_OVERRIDE=http://172.23.0.1:11435
 export THRESHCORE_INTEGRATION_BASE=http://127.0.0.1:8091/award-log
 export THRESHCORE_LOG_PATH=/home/dministrator/threshcore-g1fresh_a/logs/backend.log
 export THRESHCORE_FIXTURE_ROOT=/home/dministrator/threshcore-g1fresh_a
+# 从本地安全凭证来源注入预先创建的隔离测试用户；不要写入仓库或证据文件。
+# 这里只列变量名，值应由本机凭证管理方式提供。
 bash competition/aios-multiagent/scripts/repro.sh --preflight
 bash competition/aios-multiagent/scripts/repro.sh run
 ~~~
 
-在新 Linux 上按本机真实路径替换四个服务变量。脚本默认从系统路由推断 Ollama 主机并连接 11434；当前机器使用隔离 11435，所以显式传入 endpoint。若项目 AIOS 源码和 Python venv 不存在，运行模式会从 upstream-lock.json 取 frozen commit 并配置依赖。
+在新 Linux 上按本机实际路径配置。脚本默认连接 `http://127.0.0.1:11435`。Ollama 位于 WSL 的 Windows 宿主时，显式配置宿主网关的 11435 端口。若 AIOS 源码和 Python venv 不存在，脚本会根据 upstream-lock.json 安装固定版本和依赖。
 
 ### 4.2 脚本安全与产物
 
@@ -110,13 +112,13 @@ bash competition/aios-multiagent/scripts/repro.sh run
 - 通过端口、Kernel 命令行和 AIOS_RUN_DIR 核验后停止本脚本自己的 Kernel。旧 8003 Kernel、8091 测试后端和 Ollama 11435 不由脚本停止。
 - --preflight 创建预检记录并只做 GET 检查，不启动 Kernel、不调用 ThreshCore 工具。首次两次预检失败记录仍保留在 T6_repro_20261107_222047_29384 和 T6_repro_20261107_222217_29425；成功预检及完整运行见 T6_repro_20261107_222256_29480 和 T6_repro_20261107_222343_29513。
 
-### 4.3 认证初始化副作用（严格只读例外）
+### 4.3 认证初始化副作用与当前修复状态
 
-对 `integration/kernel.py` 的 `client()` 做运行后审计发现：每个新 Kernel 进程第一次访问 ThreshCore 时，如果该进程尚无内存会话，会向隔离后端发送 `POST /admin/user/register` 创建随机 `aios_it_*` 测试账号，再发送 `POST /admin/user/login` 建立会话。账号密码只在进程内存中，不写入运行文件；账号记录会留在 `g1fresh_a` 隔离测试数据库中。
+历史 T3/T4/T5/T6 证据目录中的 `tool-events.jsonl` 共记录 5 次 `test_account` 事件：T3 两次、T4 一次、T5 一次、T6 一次；这些账号仍留在隔离测试数据库中，没有在本轮删除。历史文件与旧 Kernel 哈希保留不变。
 
-本轮验证目录的 `tool-events.jsonl` 共见到 5 次 `test_account` 事件：T3 的路径拒绝尝试和正式运行各 1 次、T4 1 次、T5 1 次、T6 1 次。T5 还记录 2 次会话刷新。没有调用 ThreshCore 写工具、`propose`、审批、写执行或恢复接口；但注册账号是后端数据库状态变更，因此不能声称本轮满足“任何请求都不改变状态”的严格零写入要求。未删除账号，以免在只读约束下再做数据库写操作。
+当前 `integration/kernel.py` 使用预置凭证 `THRESHCORE_INTEGRATION_USERNAME`、`THRESHCORE_INTEGRATION_PASSWORD`；缺失凭证或登录身份不是普通用户 `role=0` 时失败关闭。`scripts/repro.sh run` 在创建证据目录前检查两项凭证。预检可在无凭证时执行，记录仅包含凭证是否已配置。首次使用时建立会话，后端明确返回 401 后刷新。
 
-`--preflight` 本身只做 GET 和本机读取检查，不触发该账号注册；完整 `run` 会触发。若后续要求严格零写入，应先改为接收预置只读测试身份/会话并 fail closed，再在不创建账号的前提下复测；本轮尚未验证这一改造。
+这份改动目前尚未在真实 WSL/ThreshCore 服务上复跑。后端 `/admin/user/login` 会建立会话并写入 LOGIN 审计记录；因此它降低了账号表污染，却不等于数据库零写入。旧实验没有调用写工具、`propose`、审批、写执行或恢复接口，但本次修改的运行状态和数据库前后差异仍待补证。严格零数据库写入需要另行设计并验证认证与审计路径，当前不作此结论。
 
 ## 5. 当前验证和不能声称的结论
 

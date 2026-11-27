@@ -8,10 +8,9 @@ import threading
 import time
 import uuid
 import requests
-from agents import create_agent_team
+from agents import create_agent_team, send_aios_query
 from cerebrum.tool.apis import call_tool
 from cerebrum.llm.apis import LLMQuery
-from cerebrum.utils.communication import send_request
 from probe import checked
 from role_access import register_agent_team
 from workflow import Runtime, Task
@@ -75,7 +74,9 @@ def validate_report(value, role, refs, facts, reply_to=None):
         raise ValueError("role mismatch: expected " + role)
     if value.get("decision") != "analysis_only":
         raise ValueError("decision must be analysis_only")
-    if not isinstance(value.get("evidence_refs"), list) or sorted(value["evidence_refs"]) != sorted(refs):
+    evidence_refs = value.get("evidence_refs")
+    if (not isinstance(evidence_refs, list) or any(not isinstance(ref, str) for ref in evidence_refs)
+            or sorted(evidence_refs) != sorted(refs)):
         raise ValueError("unknown, missing or duplicate evidence reference")
     if value.get("facts") != facts or not isinstance(value.get("summary"), str) or not value["summary"].strip():
         raise ValueError("model facts differ from measured evidence")
@@ -107,18 +108,20 @@ def ask(kernel, agent, refs, facts, context, reply_to=None, phase="analysis"):
                 "or causal links. Facts must be copied exactly from the required JSON. Explain limits in concise Chinese. "
                 "For a review, answer the peer question using both evidence sources. Return JSON only; null means JSON null."},
                 {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)}])
+        raw = agent.call_model(phase, refs, lambda agent_id: send_aios_query(agent_id, query, kernel))
         try:
-            raw = agent.call_model(phase, refs,
-                                   lambda agent_id: send_request(agent_id, query, kernel))
-            content = checked(raw).strip()
+            message = checked(raw)
+        except Exception as exc:
+            agent.record_model_response_failure(phase, type(exc).__name__ + ": " + str(exc)[:300])
+            raise
+        try:
+            if not isinstance(message, str):
+                raise ValueError("model output is not text")
+            content = message.strip()
             if content.startswith("```"):
                 content = "\n".join(content.splitlines()[1:-1])
             result = validate_report(json.loads(content), role, refs, facts, reply_to)
-            result["validation_attempts"] = attempt + 1
-            agent.record_model_validation(phase, True)
-            agent.remember_report(reply_to or phase, result)
-            return result
-        except Exception as exc:
+        except ValueError as exc:
             last_error = type(exc).__name__ + ": " + str(exc)[:300]
             agent.record_model_validation(phase, False, last_error)
             if attempt == 0:
@@ -126,14 +129,20 @@ def ask(kernel, agent, refs, facts, context, reply_to=None, phase="analysis"):
                                     "required_output": required,
                                     "instruction": "Correct the schema and factual fields exactly. Do not alter measured facts, "
                                                   "add a root cause, or authorize an operation."}
+        else:
+            result["validation_attempts"] = attempt + 1
+            agent.record_model_validation(phase, True)
+            agent.remember_report(reply_to or phase, result)
+            return result
     raise ValueError("model response rejected after validation retry: " + (last_error or "unknown error"))
 
-def run(kernel, workers=4, collect=None, infer=None, fixture_mount=None, service_unit=None):
+def run(kernel, workers=4, collect=None, infer=None, fixture_mount=None, service_unit=None, on_event=None):
     agents = create_agent_team("linux")
     register_agent_team(kernel, agents)
     evidence, messages, lock = {}, [], threading.Lock()
     identity = requests.get(kernel + "/integration/status", timeout=10).json()
-    if identity.get("write_enabled") is not False or "policy" not in identity.get("actions", []):
+    if (identity.get("write_enabled") is not False or identity.get("role_acl_enabled") is not True
+            or "policy" not in identity.get("actions", [])):
         raise ValueError("Kernel lacks the Linux evidence contract")
     if fixture_mount and ("service_fixture" not in identity.get("actions", []) or not service_unit):
         raise ValueError("Kernel lacks the bounded T3 service evidence action")
@@ -167,6 +176,9 @@ def run(kernel, workers=4, collect=None, infer=None, fixture_mount=None, service
                                      "live Linux backend application log" if r == "log" else "live Linux observation")}
             with lock:
                 evidence[e] = item
+            if on_event is not None:
+                on_event({"time": item["collected_until"], "event": "EVIDENCE", "task": r,
+                          "evidence": item})
             return infer(agent, [e], facts, context, None, "initial")
         tasks.append(Task(role, capability, (), first, phase="initial", evidence_refs=(ref,)))
     for sender, recipient, capability, refs, question in [
@@ -181,6 +193,8 @@ def run(kernel, workers=4, collect=None, infer=None, fixture_mount=None, service
                 {"question": q, "sender_report": results[s]})
             with lock:
                 messages.append(request)
+            if on_event is not None:
+                on_event({"time": request["time"], "event": "MESSAGE", "task": task_id, "message": request})
             reply = infer(agent, es, {"source_count": 2, "causal_link_proven": False}, {
                 "peer_question": request, "own_report": results[r],
                 "evidence": {e: evidence[e]["model_input"] for e in es}}, qid, task_id)
@@ -188,6 +202,8 @@ def run(kernel, workers=4, collect=None, infer=None, fixture_mount=None, service
                 {"report": reply}, reply_to=qid)
             with lock:
                 messages.append(response)
+            if on_event is not None:
+                on_event({"time": response["time"], "event": "MESSAGE", "task": task_id, "message": response})
             return reply
         tasks.append(Task(tid, capability, (sender, recipient), review,
                           phase="review", evidence_refs=tuple(refs)))
@@ -202,7 +218,7 @@ def run(kernel, workers=4, collect=None, infer=None, fixture_mount=None, service
                 "limitations": ["single observation, no growth time series", "no recovery or approved write",
                                 "model summaries are advisory; schema/fact checks are not a root-cause accuracy benchmark"]}
     tasks.append(Task("summary", None, deps, aggregate))
-    runtime = Runtime(tasks, agents=agents, max_workers=workers)
+    runtime = Runtime(tasks, agents=agents, max_workers=workers, on_event=on_event)
     started = time.time()
     passed = runtime.run()
     final = {"mode": "analysis_only", "confirmed_root_cause": None, "write_authorized": False}

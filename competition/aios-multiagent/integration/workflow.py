@@ -5,10 +5,9 @@ import json
 from pathlib import Path
 import time
 
-from agents import Agent, create_agent_team
+from agents import Agent, create_agent_team, send_aios_query
 from role_access import register_agent_team
 from cerebrum.llm.apis import LLMQuery
-from cerebrum.utils.communication import send_request
 from probe import checked
 
 HERE = Path(__file__).resolve().parent
@@ -33,7 +32,7 @@ class Task:
 
 
 class Runtime:
-    def __init__(self, tasks, agents=None, max_workers=4):
+    def __init__(self, tasks, agents=None, max_workers=4, on_event=None):
         self.tasks = {t.id: t for t in tasks}
         if len(self.tasks) != len(tasks):
             raise ValueError("duplicate task ID")
@@ -43,6 +42,9 @@ class Runtime:
         if len({agent.agent_id for agent in self.agents.values()}) != len(self.agents):
             raise ValueError("agent IDs must be unique within a workflow")
         self.max_workers = max_workers
+        self.on_event = on_event
+        for agent in self.agents.values():
+            agent.event_callback = on_event
         self.events = []
         self.results = {}
         self.state = {t.id: "PENDING" for t in tasks}
@@ -54,7 +56,10 @@ class Runtime:
             done.update(t.id for t in ready)
 
     def emit(self, kind, **data):
-        self.events.append({"time": time.time(), "event": kind, **data})
+        event = {"time": time.time(), "event": kind, **data}
+        self.events.append(event)
+        if self.on_event is not None:
+            self.on_event(event)
 
     def assign(self, capability, task_id=None):
         matches = sorted((agent for agent in self.agents.values()
@@ -160,14 +165,32 @@ def ask(kernel, agent, phase, refs, context):
                    "Explain evidence limits briefly."},
                   {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)}])
     raw = agent.call_model(phase, refs,
-                           lambda agent_id: send_request(agent_id, query, kernel))
-    text = checked(raw).strip()
-    if text.startswith("```"):
-        text = "\n".join(text.splitlines()[1:-1])
-    result = json.loads(text)
-    if (result.get("role") != role or set(result.get("evidence_refs", [])) != set(refs)
-            or result.get("decision") != "analysis_only" or not result.get("summary")):
-        raise ValueError("role/evidence/output schema mismatch")
+                           lambda agent_id: send_aios_query(agent_id, query, kernel))
+    try:
+        message = checked(raw)
+    except Exception as exc:
+        agent.record_model_response_failure(phase, type(exc).__name__ + ": " + str(exc)[:300])
+        raise
+    if not isinstance(message, str):
+        error = "model response is not text"
+        agent.record_model_validation(phase, False, error)
+        raise ValueError(error)
+    text = message.strip()
+    try:
+        if text.startswith("```"):
+            text = "\n".join(text.splitlines()[1:-1])
+        result = json.loads(text)
+        if (not isinstance(result, dict) or result.get("role") != role
+                or not isinstance(result.get("evidence_refs"), list)
+                or any(not isinstance(ref, str) for ref in result["evidence_refs"])
+                or sorted(result["evidence_refs"]) != sorted(refs)
+                or result.get("decision") != "analysis_only"
+                or not isinstance(result.get("summary"), str) or not result["summary"].strip()):
+            raise ValueError("role/evidence/output schema mismatch")
+    except (ValueError, TypeError) as exc:
+        agent.record_model_validation(phase, False, type(exc).__name__ + ": " + str(exc)[:300])
+        raise
+    agent.record_model_validation(phase, True)
     agent.remember_report(phase, result)
     return result
 

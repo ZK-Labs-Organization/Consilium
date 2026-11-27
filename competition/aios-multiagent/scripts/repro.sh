@@ -14,11 +14,19 @@ backend already provisioned. The script can bootstrap pinned AIOS/Cerebrum sourc
 and Python dependencies when absent. It never invokes propose/approve/execute routes.
 Set AIOS_OLLAMA_HOST_OVERRIDE, THRESHCORE_INTEGRATION_BASE, THRESHCORE_LOG_PATH,
 and THRESHCORE_FIXTURE_ROOT when the defaults do not match this Linux host.
+For run, provide THRESHCORE_INTEGRATION_USERNAME and THRESHCORE_INTEGRATION_PASSWORD
+for an existing isolated standard user (role 0). The runner does not register accounts.
 Use --preflight to check dependencies and HTTP endpoints without starting a Kernel
 or invoking ThreshCore tools.
 HELP
   exit 0
 fi
+
+if [[ "$MODE" == "run" && ( -z "${THRESHCORE_INTEGRATION_USERNAME:-}" || -z "${THRESHCORE_INTEGRATION_PASSWORD:-}" ) ]]; then
+  echo "pre-provisioned ThreshCore test credentials are required via THRESHCORE_INTEGRATION_USERNAME and THRESHCORE_INTEGRATION_PASSWORD" >&2
+  exit 2
+fi
+export THRESHCORE_INTEGRATION_USERNAME THRESHCORE_INTEGRATION_PASSWORD
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
@@ -32,7 +40,6 @@ AIOS_PYTHON="${AIOS_PYTHON:-$AIOS_ROOT/.venv/bin/python}"
 KERNEL_PORT="${AIOS_INTEGRATION_PORT:-8007}"
 KERNEL_URL="http://127.0.0.1:$KERNEL_PORT"
 MODEL="${AIOS_MODEL:-qwen2.5:7b}"
-OLLAMA_PORT="${OLLAMA_PORT:-11434}"
 THRESHCORE_INTEGRATION_BASE="${THRESHCORE_INTEGRATION_BASE:-http://127.0.0.1:8091/award-log}"
 THRESHCORE_LOG_PATH="${THRESHCORE_LOG_PATH:-$HOME/threshcore-demo/logs/backend.log}"
 THRESHCORE_FIXTURE_ROOT="${THRESHCORE_FIXTURE_ROOT:-$HOME/threshcore-demo}"
@@ -157,8 +164,11 @@ install_python_environment() {
 install_python_environment
 
 GATEWAY="$(ip route | awk '$1 == "default" {print $3; exit}')"
-[[ -n "$GATEWAY" ]] || die "no default route; set AIOS_OLLAMA_HOST_OVERRIDE"
-OLLAMA_ENDPOINT="${AIOS_OLLAMA_HOST_OVERRIDE:-http://$GATEWAY:$OLLAMA_PORT}"
+OLLAMA_ENDPOINT="${AIOS_OLLAMA_HOST_OVERRIDE:-http://127.0.0.1:11435}"
+if [[ "$OLLAMA_ENDPOINT" != "http://127.0.0.1:11435" &&
+      ( -z "$GATEWAY" || "$OLLAMA_ENDPOINT" != "http://$GATEWAY:11435" ) ]]; then
+  die "Ollama must use isolated port 11435 on loopback or the WSL gateway"
+fi
 MODEL_JSON="$(curl -fsS --max-time 12 "$OLLAMA_ENDPOINT/api/tags")" || die "Ollama tags endpoint unavailable: $OLLAMA_ENDPOINT"
 python3 - "$MODEL_JSON" "$MODEL" <<'PY' || die "required model is not installed in Ollama"
 import json, sys
@@ -193,6 +203,8 @@ record = {
     "context_length_reference": os.environ.get("AIOS_CONTEXT_LENGTH", "4096 (T5 measured environment; runtime setting depends on Ollama launch)"),
     "kernel_port": int(port),
     "threshcore_http_status": int(backend_code),
+    "threshcore_auth_mode": "preprovisioned_credentials",
+    "threshcore_credentials_configured": bool(os.environ.get("THRESHCORE_INTEGRATION_USERNAME") and os.environ.get("THRESHCORE_INTEGRATION_PASSWORD")),
     "threshcore_log_readable": os.access(log_path, os.R_OK),
     "fixture_root": fixture_root,
     "expected_kernel_write_enabled": False,

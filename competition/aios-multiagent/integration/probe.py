@@ -5,7 +5,7 @@ import time
 import requests
 from cerebrum.tool.apis import call_tool
 from cerebrum.llm.apis import LLMQuery
-from cerebrum.utils.communication import send_request
+from agents import send_aios_query
 
 HERE = Path(__file__).resolve().parent
 KERNEL = "http://127.0.0.1:8001"
@@ -39,7 +39,7 @@ def main():
         result["status"] = "failed"
     else:
         observation = result["checks"][1]["result"]
-        raw = send_request("disk_observer", LLMQuery(
+        raw = send_aios_query("disk_observer", LLMQuery(
             llms=[{"name": "qwen2.5:7b", "backend": "ollama"}], temperature=0, max_new_tokens=160,
             messages=[{"role": "user", "content": "这是一次真实只读接口联调的磁盘观测。用中文简短总结它是否读取成功；不要将模拟故障套用到该主机，也不要执行或建议写操作。观测：" + json.dumps(observation, ensure_ascii=False)[:8000]}]), KERNEL)
         result["model_summary"] = checked(raw)
