@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $# -eq 2 ]] || { echo "usage: run.sh NEW_OUTPUT_DIR FULL_COMMIT" >&2; exit 2; }
+p=competition/aios-multiagent
+out="$(realpath -m "$1")"
+mkdir "$out"
+python="$HOME/aios-minimal/.venv/bin/python"
+actual="$("$python" -c 'import sys; from pathlib import Path; sys.path.insert(0, "competition/aios-multiagent/tools"); from benchmark_scenario import source_head; print(source_head(Path.cwd()))')"
+[[ "$actual" == "$2" ]] || { echo "source commit mismatch" >&2; exit 2; }
+printf "%s
+" "$actual" > "$out/source-commit.txt"
+gateway="$(ip route show default | awk 'NR==1 {print $3}')"
+export NO_PROXY="127.0.0.1,localhost,$gateway" no_proxy="127.0.0.1,localhost,$gateway"
+export AIOS_OLLAMA_HOST_OVERRIDE="http://$gateway:11435"
+export THRESHCORE_INTEGRATION_BASE="https://$gateway:10443/award-log"
+export THRESHCORE_LINUX_MODE=1
+cert="${KYLIN_VALIDATION_CA:-/mnt/d/qemu10.2/consilium-kylin-server/kylin-validation-cert.pem}"
+export SSL_CERT_FILE="$cert" REQUESTS_CA_BUNDLE="$cert"
+export THRESHCORE_LOG_PATH=${THRESHCORE_LOG_PATH:-/home/consiliume2e/threshcore-kylinlive1129/logs/backend.log}
+export AIOS_INTEGRATION_PORT=8005
+export AIOS_RUN_DIR="$out/kernel"
+export AIOS_ROLE_REGISTRATION_TOKEN="$("$python" -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export THRESHCORE_INTEGRATION_USERNAME=$("$python" -c 'import secrets; print("kylin_e2e_"+secrets.token_hex(5))')
+export THRESHCORE_INTEGRATION_PASSWORD="$("$python" -c 'import secrets; print(secrets.token_hex(24))')"
+"$python" - "$out" <<'PY'
+import json, os, sys, platform, pathlib, requests
+out=pathlib.Path(sys.argv[1])
+backend=os.environ["THRESHCORE_INTEGRATION_BASE"]
+endpoint=os.environ["AIOS_OLLAMA_HOST_OVERRIDE"]
+http=requests.Session()
+http.trust_env=False
+http.verify=os.environ["REQUESTS_CA_BUNDLE"]
+http.headers.update({"X-Requested-With":"XMLHttpRequest"})
+def write(name,value):
+    (out/name).write_text(json.dumps(value,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+def require(condition,message):
+    if not condition:
+        raise RuntimeError(message)
+health=http.get(backend+"/actuator/health",timeout=15)
+platform_api=http.get(backend+"/api/platform/acceptance",timeout=15)
+tags=http.get(endpoint+"/api/tags",timeout=10)
+version=http.get(endpoint+"/api/version",timeout=10)
+guest=(platform_api.json().get("data") or {}).get("platform") or {}
+model=next((row for row in tags.json().get("models",[]) if row.get("name")=="qwen2.5:7b"),{})
+write("preflight.json",{"backend":backend,"backend_health":health.json(),"guest_platform":guest,
+                        "aios_host":platform.platform(),"model_endpoint":endpoint,"model_digest":model.get("digest"),
+                        "ollama_version":version.json().get("version")})
+require(health.status_code==200 and health.json().get("status")=="UP","Kylin backend health failed")
+require(guest.get("distributionId")=="kylin" and "loongarch64" in guest.get("osVersion",""),"target kernel is not Kylin LoongArch64")
+require(model.get("digest")=="156bcbf71df68f7a6581fb4ab306ed921b8114d82b6eaeab5c0442785ea9b4c3","pinned model digest mismatch")
+body={"username":os.environ["THRESHCORE_INTEGRATION_USERNAME"],"password":os.environ["THRESHCORE_INTEGRATION_PASSWORD"]}
+records=[]
+for action in ("register","login"):
+    response=http.post(backend+"/admin/user/"+action,json=body,timeout=35,allow_redirects=False)
+    try: payload=response.json()
+    except ValueError: payload={}
+    role=(payload.get("data") or {}).get("role") if isinstance(payload.get("data"),dict) else None
+    records.append({"action":action,"http_status":response.status_code,"code":payload.get("code"),
+                    **({"role":role,"session_cookie_present":bool(http.cookies)} if action=="login" else {})})
+    write("auth-status.json",records)
+    require(response.status_code==200 and payload.get("code")==200,action+" failed; see auth-status.json")
+require(role==0 and bool(http.cookies),"test account did not log in as a standard user")
+catalog=http.get(backend+"/api/mcp/tools",timeout=25,allow_redirects=False)
+try: items=catalog.json()
+except ValueError: items={}
+required={"DiskTool","LogAnalysisTool","SystemdTool"}
+tools={row["name"]:{"status":row.get("status"),"operation_permissions_present":isinstance(row.get("operationPermissions"),dict)} for row in (items.get("data") or []) if row.get("name") in required}
+write("tool-catalog-status.json",{"http_status":catalog.status_code,"tools":tools})
+print("guest=Kylin/LoongArch64; backend=UP; model_digest=verified; test_role=0",flush=True)
+PY
+"$python" -c 'import socket; s=socket.socket(); assert s.connect_ex(("127.0.0.1", 8005)) != 0, "kernel port 8005 is busy"'
+bash "$p/integration/start_kernel_validation.sh" > "$out/kernel-launch.log" 2>&1 &
+pid=$!
+clean(){ kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; }
+trap clean EXIT
+for _ in $(seq 1 50); do
+  kill -0 "$pid"
+  if curl -fsS --max-time 2 http://127.0.0.1:8005/integration/status > "$out/kernel-status.json" 2>/dev/null; then break; fi
+  sleep 1
+done
+[[ -s "$out/kernel-status.json" ]]
+"$python" "$p/integration/live_workflow.py" --kernel http://127.0.0.1:8005 --workers 4 --output-dir "$out/workflow"
