@@ -3,6 +3,7 @@ import errno
 import hashlib
 import json
 import os
+import platform
 from pathlib import Path
 import random
 import shutil
@@ -19,6 +20,7 @@ VARIANTS = 4
 PROBE = r"""
 import json
 import os
+import platform
 import socket
 import sys
 results = []
@@ -253,7 +255,7 @@ def make_case(case, family, variant, base, program):
 
 
 def main():
-    if os.uname().machine != "loongarch64" or os.freedesktop_os_release().get("ID") != "kylin":
+    if os.uname().machine != "loongarch64" or platform.freedesktop_os_release().get("ID") != "kylin":
         raise RuntimeError("requires the dedicated Kylin LoongArch64 guest")
     outputs = {"platform": os.uname().release, "inputs": {}, "truth": {}, "interventions": {}}
     with tempfile.TemporaryDirectory(prefix="cp-", dir="/var/tmp") as temp:
