@@ -8,7 +8,7 @@ import threading
 import time
 import uuid
 
-from agents import create_agent_team, send_aios_query
+from agents import ProcessAgentHandle, create_agent_team, send_aios_query
 from cerebrum.llm.apis import LLMQuery
 
 from probe import checked
@@ -109,7 +109,9 @@ def infer(kernel, agent, phase, refs, choices, context):
                  "then make the conclusion consistent with those checks. Never propose an authorized write. "
                  "Return JSON only; copy role, phase and evidence_refs exactly."},
                 {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)}])
-        raw = agent.call_model(phase, refs, lambda agent_id: send_aios_query(agent_id, query, kernel))
+        raw = (agent.call_model_query(phase, refs, query.model_dump(), kernel)
+               if isinstance(agent, ProcessAgentHandle) else
+               agent.call_model(phase, refs, lambda agent_id: send_aios_query(agent_id, query, kernel)))
         try:
             message = checked(raw)
         except Exception as exc:
@@ -153,8 +155,13 @@ def infer(kernel, agent, phase, refs, choices, context):
 def run(kernel, workers, case, answer):
     arithmetic = validate_fixture(case, answer)
     evidence = case["evidence"]
-    agents = create_agent_team("fixture")
-    register_agent_team(kernel, agents)
+    agents = create_agent_team("fixture", process_isolated=True)
+    try:
+        register_agent_team(kernel, agents)
+    except Exception:
+        for agent in agents.values():
+            agent.close()
+        raise
     messages = []
     message_lock = threading.Lock()
     tasks = []
@@ -246,7 +253,7 @@ def run(kernel, workers, case, answer):
                 "labeled_before": before, "after": after,
                 "changed": before != after})
     passed = completed and all(labels.values()) and any(row["changed"] for row in transitions)
-    return {"status": "passed" if passed else "failed", "runtime_completed": completed,
+    report = {"status": "passed" if passed else "failed", "runtime_completed": completed,
             "started_at": started, "finished_at": time.time(), "workers": workers,
             "case_id": case["incident_id"], "fixture_kind": case["kind"],
             "fixture_consistency": arithmetic, "states": runtime.state, "events": runtime.events,
@@ -256,6 +263,8 @@ def run(kernel, workers, case, answer):
             "model_calls_baseline_on_success": 7,
             "model_calls_max_with_review_retries": 9,
             "boundary": "synthetic case; AIOS LLM syscalls; no backend tool or host mutation"}
+    runtime.close()
+    return report
 
 
 def main():

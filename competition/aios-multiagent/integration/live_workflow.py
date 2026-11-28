@@ -8,7 +8,7 @@ import threading
 import time
 import uuid
 import requests
-from agents import create_agent_team, send_aios_query
+from agents import ProcessAgentHandle, create_agent_team, send_aios_query
 from cerebrum.tool.apis import call_tool
 from cerebrum.llm.apis import LLMQuery
 from probe import checked
@@ -108,7 +108,9 @@ def ask(kernel, agent, refs, facts, context, reply_to=None, phase="analysis"):
                 "or causal links. Facts must be copied exactly from the required JSON. Explain limits in concise Chinese. "
                 "For a review, answer the peer question using both evidence sources. Return JSON only; null means JSON null."},
                 {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)}])
-        raw = agent.call_model(phase, refs, lambda agent_id: send_aios_query(agent_id, query, kernel))
+        raw = (agent.call_model_query(phase, refs, query.model_dump(), kernel)
+               if isinstance(agent, ProcessAgentHandle) else
+               agent.call_model(phase, refs, lambda agent_id: send_aios_query(agent_id, query, kernel)))
         try:
             message = checked(raw)
         except Exception as exc:
@@ -137,22 +139,30 @@ def ask(kernel, agent, refs, facts, context, reply_to=None, phase="analysis"):
     raise ValueError("model response rejected after validation retry: " + (last_error or "unknown error"))
 
 def run(kernel, workers=4, collect=None, infer=None, fixture_mount=None, service_unit=None, on_event=None):
-    agents = create_agent_team("linux")
-    register_agent_team(kernel, agents)
-    evidence, messages, lock = {}, [], threading.Lock()
     identity = requests.get(kernel + "/integration/status", timeout=10).json()
     if (identity.get("write_enabled") is not False or identity.get("role_acl_enabled") is not True
             or "policy" not in identity.get("actions", [])):
         raise ValueError("Kernel lacks the Linux evidence contract")
     if fixture_mount and ("service_fixture" not in identity.get("actions", []) or not service_unit):
         raise ValueError("Kernel lacks the bounded T3 service evidence action")
+    agents = create_agent_team("linux", process_isolated=True)
+    try:
+        register_agent_team(kernel, agents)
+    except Exception:
+        for agent in agents.values():
+            agent.close()
+        raise
+    evidence, messages, lock = {}, [], threading.Lock()
     if collect is None:
         def collect(agent):
             params = {"action": "policy" if agent.role == "safety" else agent.role}
             if fixture_mount and agent.role == "service":
                 params = {"action": "service_fixture", "unit": service_unit}
-            return json.loads(checked(call_tool(agent.agent_id,
-                [{"name": "threshcore/read_only", "parameters": params}], base_url=kernel)))
+            raw = (agent.call_tool_query("threshcore/read_only", params, kernel)
+                   if isinstance(agent, ProcessAgentHandle) else
+                   call_tool(agent.agent_id,
+                       [{"name": "threshcore/read_only", "parameters": params}], base_url=kernel))
+            return json.loads(checked(raw))
     infer = infer or (lambda *args: ask(kernel, *args))
     tasks = []
     for role, capability, ref in ROLES:
@@ -238,7 +248,7 @@ def run(kernel, workers=4, collect=None, infer=None, fixture_mount=None, service
             "candidate": "fixture_log_write_exhausted_tmpfs_then_service_failed_enospc",
             "checks": checks, "evidence_refs": ["E1", "E2", "E3"],
             "scope": "deterministic evaluation of this bounded synthetic injection; not a general production diagnosis"}
-    return {"status": "passed" if passed else "failed", "started_at": started, "finished_at": time.time(),
+    report = {"status": "passed" if passed else "failed", "started_at": started, "finished_at": time.time(),
             "kernel_identity": identity, "workers": workers, "scope": "live Linux read-only evidence collaboration",
             "business_dag_owner": "Python application", "model_route": "AIOS LLM syscalls",
             "tool_route": "Cerebrum -> AIOS tool syscall -> Adapter -> Linux ThreshCore",
@@ -248,6 +258,8 @@ def run(kernel, workers=4, collect=None, infer=None, fixture_mount=None, service
             "model_calls_baseline_on_success": 7, "model_calls_max_with_validation_retries": 14,
             "bidirectional_pairs_expected": 3, "fixture_mount": fixture_mount,
             "fixture_service_unit": service_unit, "final": final}
+    runtime.close()
+    return report
 
 def main():
     parser = argparse.ArgumentParser()

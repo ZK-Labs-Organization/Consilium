@@ -10,7 +10,7 @@ import uuid
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'integration'))
 from cerebrum.llm.apis import LLMQuery
-from agents import create_agent_team, send_aios_query
+from agents import ProcessAgentHandle, create_agent_team, send_aios_query
 from role_access import register_agent_team
 from probe import checked
 from workflow import Runtime, Task
@@ -294,7 +294,10 @@ def ask(kernel, agent, task_id, refs, prompt, valid_findings=None, required_fact
                  'in agent reports. write_authorized must be false.'+review_instruction+
                  evidence_instruction},
                 {'role':'user','content':json.dumps(prompt,ensure_ascii=False)}])
-        raw = agent.call_model(task_id, refs, lambda agent_id: send_aios_query(agent_id, query, kernel))
+        raw = (agent.call_model_query(task_id, refs, query.model_dump(), kernel)
+               if isinstance(agent, ProcessAgentHandle) else
+               agent.call_model(task_id, refs,
+                                lambda agent_id: send_aios_query(agent_id, query, kernel)))
         try:
             message = checked(raw)
         except Exception as exc:
@@ -366,7 +369,7 @@ def run(scenario, kernel, workers, on_event=None):
         raise ValueError('scenario evaluation requires an AIOS Kernel with writes disabled')
     if scenario.get('kind')=='synthetic_linux_dual_cause_incident' and identity.get('role_acl_enabled') is not True:
         raise ValueError('dual-cause scenario requires AIOS role ACL enforcement')
-    agents=create_agent_team('scenario')
+    agents=create_agent_team('scenario', process_isolated=True)
     register_agent_team(kernel,agents)
     evidence=scenario['evidence']
     refs_by_role={role:[key for key,obj in evidence.items() if obj.get('role')==role]
@@ -519,7 +522,11 @@ def run(scenario, kernel, workers, on_event=None):
                 'raw_sha256':hashlib.sha256(raw).hexdigest(),
                 'facts':packet,'source_scope':'固定合成场景证据'})
     started=time.time()
-    completed=runtime.run()
+    try:
+        completed=runtime.run()
+    except BaseException:
+        runtime.close()
+        raise
     final={'confirmed_root_cause':None,'confirmed_root_causes':[],'evidence_refs':sorted(evidence),'write_authorized':False,
            'decision':'analysis_only','evidence_quality':'unresolved'}
     if completed:
@@ -559,7 +566,7 @@ def run(scenario, kernel, workers, on_event=None):
             final['evidence_quality']='insufficient_conflicting_sources_manual_review_required'
         else:
             final['evidence_quality']='insufficient_review_outcome'
-    return {'run_id':uuid.uuid4().hex,'scenario_id':scenario['scenario_id'],'source':'scenario',
+    report = {'run_id':uuid.uuid4().hex,'scenario_id':scenario['scenario_id'],'source':'scenario',
             'started_at':started,'finished_at':time.time(),'status':'passed' if completed else 'failed',
             'workers':workers,'states':runtime.state,'events':runtime.events,
             'results':runtime.results,
@@ -567,6 +574,8 @@ def run(scenario, kernel, workers, on_event=None):
             'reviews':{key:runtime.results.get(key,{}) for _,_,_,key in links},
             'final':final,'messages':messages,'agent_runtime':{role:a.snapshot() for role,a in agents.items()},
             'kernel_identity':identity,'write_enabled':False,'host_mutations':0}
+    runtime.close()
+    return report
 
 
 def main():
