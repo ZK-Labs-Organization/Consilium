@@ -46,7 +46,8 @@ def call(directory, name, key, prompt, content, schema):
         reply = {"transport_error": str(error)}
     duration = time.perf_counter() - started
     dump(directory / f"{name}.response.json", reply)
-    dump(directory / f"{name}.time.json", {"wall_seconds": duration})
+    dump(directory / f"{name}.time.json", {"wall_seconds": duration, "started_monotonic": started,
+                                        "finished_monotonic": started + duration})
     try:
         decoded = json.loads(reply["message"]["content"])
         return decoded if reply.get("done_reason") == "stop" else None
@@ -124,7 +125,7 @@ def predict(args):
     warm = args.out / "warmup"
     warm.mkdir()
     with ThreadPoolExecutor(max_workers=2) as pool:
-        list(pool.map(lambda k: call(warm, k, k, FINAL, evidence(data["r01"]), SCHEMA), MODELS))
+        list(pool.map(lambda k: call(warm, k, k, FINAL, evidence(data["r09"]), SCHEMA), MODELS))
     snapshot, both = residency()
     dump(args.out / "residency.json", {"both_fully_in_gpu": both, "loaded_models": snapshot,
                                        "nvidia_smi": subprocess.check_output(
