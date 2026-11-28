@@ -253,7 +253,7 @@ def make_case(case, family, variant, base, program):
 
 
 def main():
-    if os.uname().machine != "loongarch64" or "ID=kylin" not in Path("/etc/os-release").read_text():
+    if os.uname().machine != "loongarch64" or os.freedesktop_os_release().get("ID") != "kylin":
         raise RuntimeError("requires the dedicated Kylin LoongArch64 guest")
     outputs = {"platform": os.uname().release, "inputs": {}, "truth": {}, "interventions": {}}
     with tempfile.TemporaryDirectory(prefix="cp-", dir="/var/tmp") as temp:
