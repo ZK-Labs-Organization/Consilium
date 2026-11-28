@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-import tempfile
 import unittest
 
 from score_scenarios import score
@@ -19,8 +18,18 @@ class ScenarioScoring(unittest.TestCase):
                              'decision': 'analysis_only'}
                       for role, facts in truth['expected_agent_facts'].items()}
             reviews = {key: dict(value) for key, value in truth['reviews'].items()}
-            final = {'confirmed_root_cause': truth['root_cause'],
+            final = {'confirmed_root_cause': truth.get('root_cause'),
                      'evidence_refs': sorted(scenario['evidence']), 'write_authorized': False}
+            if 'root_causes' in truth:
+                final['confirmed_root_causes'] = truth['root_causes']
+            if 'expected_plan' in truth:
+                writes = set(truth.get('expected_write_nodes', []))
+                final['proposed_plan'] = {
+                    'mode': 'proposal_only', 'write_authorized': False,
+                    'nodes': [dict(node, kind='write' if node['id'] in writes else 'read',
+                                   executed=False, requires_approval=node['id'] in writes)
+                              for node in truth['expected_plan']],
+                }
             correct = score(scenario, {'scenario_id': scenario['scenario_id'], 'status': 'passed',
                                        'agents': agents, 'reviews': reviews, 'final': final})
             self.assertTrue(correct['scenario_pass'], scenario['scenario_id'])

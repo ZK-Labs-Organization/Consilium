@@ -363,19 +363,32 @@ def ask(kernel, agent, task_id, refs, prompt, valid_findings=None, required_fact
 
 def run(scenario, kernel, workers, on_event=None):
     import requests
-    validate_scenario(scenario)
+    if 'fact_fields' in scenario:
+        fields = scenario['fact_fields']
+        if ('ground_truth' in scenario or not isinstance(fields, dict) or set(fields) != set(ROLES)
+                or any(not isinstance(keys, list) or not keys
+                       or any(not isinstance(key, str) or not key for key in keys)
+                       or len(set(keys)) != len(keys) for keys in fields.values())):
+            raise ValueError('unlabeled fixture has an invalid fact field contract')
+        fact_keys = fields
+    else:
+        validate_scenario(scenario)
+        fact_keys = {role: list(scenario['ground_truth']['expected_agent_facts'][role]) for role in ROLES}
     identity=requests.get(kernel+'/integration/status',timeout=10).json()
     if identity.get('kernel')!='AIOS' or identity.get('write_enabled') is not False:
         raise ValueError('scenario evaluation requires an AIOS Kernel with writes disabled')
     if scenario.get('kind')=='synthetic_linux_dual_cause_incident' and identity.get('role_acl_enabled') is not True:
         raise ValueError('dual-cause scenario requires AIOS role ACL enforcement')
     agents=create_agent_team('scenario', process_isolated=True)
-    register_agent_team(kernel,agents)
+    try:
+        register_agent_team(kernel, agents)
+    except Exception:
+        for agent in agents.values():
+            agent.close()
+        raise
     evidence=scenario['evidence']
     refs_by_role={role:[key for key,obj in evidence.items() if obj.get('role')==role]
                   for role in ROLES}
-    # Read only expected field names to validate the schema; expected values are never sent to the model.
-    fact_keys={role:list(scenario['ground_truth']['expected_agent_facts'][role]) for role in ROLES}
     measured_by_role={role:(measured_facts(role, refs_by_role[role], evidence, fact_keys[role])
                             if scenario.get('kind')=='synthetic_linux_dual_cause_incident' else None)
                       for role in ROLES}
