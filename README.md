@@ -110,6 +110,8 @@ bash competition/aios-multiagent/validation_20261127/disk_log_review_followup/ru
 
 麒麟新增十例来宾受控观测。同证据独立根因对照中，单模型严格命中 **3/8**，四角色独立 **1/8**，四角色加复核 **0/8**，相同调用次数的通才对照 **1/8**。单模型在两个健康场景均无误报。样本含证据冲突、双根因与磁盘写满。[协议、原始答案及错例](competition/aios-multiagent/validation_20261129/kylin-live/FOLLOWUP.md#同证据任务对照与独立根因)
 
+另有一轮论文式主动取证对照，冻结了 40 个麒麟来宾观测。相同调用次数下，单 Agent 的状态与完整根因正确 **18/32**，四角色加复核 **8/32**。[实验协议、评分、预算限制和原始记录](competition/aios-multiagent/validation_20261129/kylin-live/PAPER_RESULTS.md)
+
 WSL2 的可复现实验与麒麟后端的真实取证共同覆盖两类验收。按环境、受测版本与评测口径查看[跨环境验证证据](competition/aios-multiagent/validation_20261129/CROSS_ENVIRONMENT.md)。
 
 ### 赛题对应
