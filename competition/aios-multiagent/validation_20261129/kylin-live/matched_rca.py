@@ -177,7 +177,7 @@ def predict(out):
         predict_case(out, label, evidence)
 
 
-def assess(path, expected, refs, allowed_refs=ROLES):
+def assess(path, expected, refs, allowed_refs=ROLES, normalize_error=None):
     response = load(path)
     try:
         result = json.loads(response["message"]["content"])
@@ -189,7 +189,8 @@ def assess(path, expected, refs, allowed_refs=ROLES):
                or not isinstance(root["path"], str) or not root["path"].startswith("/")
                for root in result["roots"]):
             raise ValueError("invalid root object")
-        actual = sorted((root["error"], str(PurePosixPath(root["path"]))) for root in result["roots"])
+        actual = sorted((normalize_error(root["error"]) if normalize_error else root["error"],
+                         str(PurePosixPath(root["path"]))) for root in result["roots"])
         cited = set(result["evidence_refs"])
         if not cited <= set(allowed_refs):
             raise ValueError("unknown evidence reference")
