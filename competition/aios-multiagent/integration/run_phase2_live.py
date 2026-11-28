@@ -151,6 +151,14 @@ def current_git_head() -> str:
     raise RuntimeError("the current worktree HEAD reference could not be resolved")
 
 
+def git_revision(path: Path) -> str | None:
+    try:
+        return subprocess.check_output(["git", "-C", str(path), "rev-parse", "HEAD"],
+                                       text=True, stderr=subprocess.DEVNULL).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
 def process_environment(pid: int) -> dict[str, str]:
     return dict(item.split("=", 1) for item in
                 Path(f"/proc/{pid}/environ").read_bytes().decode("utf-8", "replace").split("\0")
@@ -460,6 +468,12 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path)
+    parser.add_argument("--kernel-port", type=int, default=KERNEL_PORT,
+                        help="unused loopback port for this validation run (8004-8007)")
+    parser.add_argument("--model-endpoint",
+                        help="WSL-reachable local Ollama endpoint; defaults to the Windows host on port 11435")
+    parser.add_argument("--include-public-dataset", action="store_true",
+                        help="run the pinned four-case public RCA subset after the live Linux workflow")
     parser.add_argument("--refresh-stale-backend", action="store_true",
                         help="restart only the PID-file-owned isolated backend if its Java executable was replaced")
     lifecycle = parser.add_mutually_exclusive_group()
@@ -480,6 +494,8 @@ def main() -> int:
         return restart_workbench(args.dashboard_pid, args.output_dir)
     if args.start_workbench_kernel:
         return start_workbench_kernel(args.dashboard_pid, args.output_dir)
+    if args.kernel_port not in {8004, 8005, 8006, 8007}:
+        raise RuntimeError("--kernel-port must be one of the isolated validation ports 8004-8007")
     if not AIOS_PYTHON.is_file() or not AIOS_SOURCE.joinpath("aios/__init__.py").is_file():
         raise RuntimeError("the installed AIOS Python environment or source tree is missing")
     backend_pid, schema = backend_schema()
@@ -500,12 +516,19 @@ def main() -> int:
     gateway = next(line.split()[2] for line in
                    subprocess.check_output(["ip", "route"], text=True).splitlines()
                    if line.startswith("default "))
-    model_endpoint = f"http://{gateway}:11435"
+    model_endpoint = args.model_endpoint or f"http://{gateway}:11435"
+    parsed_model = urlsplit(model_endpoint)
+    if (parsed_model.scheme != "http" or parsed_model.hostname != gateway
+            or parsed_model.port not in {11434, 11435} or parsed_model.path not in {"", "/"}
+            or parsed_model.query or parsed_model.fragment or parsed_model.username):
+        raise RuntimeError("--model-endpoint must be the WSL host gateway on port 11434 or 11435")
+    model_endpoint = f"http://{gateway}:{parsed_model.port}"
     tags = requests.get(model_endpoint + "/api/tags", timeout=5)
     tags.raise_for_status()
     models = {item.get("name") for item in tags.json().get("models", [])}
     if "qwen2.5:7b" not in models:
         raise RuntimeError("the isolated Ollama endpoint does not expose qwen2.5:7b")
+    model_info = next(item for item in tags.json().get("models", []) if item.get("name") == "qwen2.5:7b")
 
     run_id = time.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(3)
     output_dir = args.output_dir.resolve() if args.output_dir else (
@@ -526,7 +549,7 @@ def main() -> int:
         "AIOS_PYTHON": str(AIOS_PYTHON),
         "AIOS_SOURCE_DIR": str(AIOS_SOURCE),
         "AIOS_RUN_DIR": str(kernel_dir),
-        "AIOS_INTEGRATION_PORT": str(KERNEL_PORT),
+        "AIOS_INTEGRATION_PORT": str(args.kernel_port),
         "AIOS_OLLAMA_HOST_OVERRIDE": model_endpoint,
         "AIOS_ROLE_REGISTRATION_TOKEN": secrets.token_hex(32),
         "THRESHCORE_INTEGRATION_BASE": BACKEND,
@@ -544,24 +567,26 @@ def main() -> int:
     workflow_path = None
     workflow_result = None
     workflow_rc = 99
+    public_dataset_result = None
+    public_dataset_rc = None
     try:
         with socket.socket() as probe:
-            if probe.connect_ex(("127.0.0.1", KERNEL_PORT)) == 0:
-                raise RuntimeError(f"refusing to reuse an occupied AIOS port {KERNEL_PORT}")
+            if probe.connect_ex(("127.0.0.1", args.kernel_port)) == 0:
+                raise RuntimeError(f"refusing to reuse an occupied AIOS port {args.kernel_port}")
         print(f"preflight=passed; backend_pid={backend_pid}; schema={schema}; platform=Linux; model=qwen2.5:7b",
               flush=True)
         kernel_log = kernel_log_path.open("w", encoding="utf-8")
         kernel_process = subprocess.Popen(
             ["bash", str(kernel_script)], cwd=INTEGRATION, env=env,
             stdout=kernel_log, stderr=subprocess.STDOUT, start_new_session=True)
-        kernel_status = wait_for_kernel(f"http://127.0.0.1:{KERNEL_PORT}/integration/status",
+        kernel_status = wait_for_kernel(f"http://127.0.0.1:{args.kernel_port}/integration/status",
                                         kernel_process, env)
         print("kernel_ready=true; role_acl=true; read_only=true; tool_workers=" +
               str(kernel_status.get("tool_queue_workers")), flush=True)
 
         register_standard_account(env)
         command = [str(AIOS_PYTHON), str(INTEGRATION / "live_workflow.py"),
-                   "--kernel", f"http://127.0.0.1:{KERNEL_PORT}", "--workers", "4",
+                   "--kernel", f"http://127.0.0.1:{args.kernel_port}", "--workers", "4",
                    "--output-dir", str(workflow_dir)]
         result = subprocess.run(command, cwd=INTEGRATION, env=env, text=True,
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -596,9 +621,42 @@ def main() -> int:
                 "workflow_record": str(workflow_path),
             }, ensure_ascii=False), flush=True)
 
-        source_names = ("kernel.py", "role_access.py", "live_workflow.py", "agents.py", "workflow.py")
-        source_hashes = {name: hashlib.sha256((INTEGRATION / name).read_bytes()).hexdigest()
-                         for name in source_names}
+        if args.include_public_dataset:
+            if workflow_rc != 0 or not workflow_result or workflow_result.get("status") != "passed":
+                raise RuntimeError("public dataset evaluation requires a successful live Linux workflow")
+            public_dir = output_dir / "public_dataset"
+            public_command = [str(AIOS_PYTHON), str(INTEGRATION / "public_dataset_eval.py"),
+                              "--kernel", f"http://127.0.0.1:{args.kernel_port}",
+                              "--output-dir", str(public_dir)]
+            public_run = subprocess.run(public_command, cwd=INTEGRATION, env=env, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            print(public_run.stdout, end="", flush=True)
+            public_dataset_rc = public_run.returncode
+            public_record = public_dir / "public-dataset-evaluation.json"
+            if public_record.is_file():
+                public_dataset_result = json.loads(public_record.read_text(encoding="utf-8"))
+            if public_dataset_rc != 0 or not public_dataset_result:
+                raise RuntimeError("public dataset evaluation did not complete; partial records were retained")
+
+        source_paths = {
+            "integration/kernel.py": INTEGRATION / "kernel.py",
+            "integration/native_factory.py": INTEGRATION / "native_factory.py",
+            "integration/native_agents.py": INTEGRATION / "native_agents.py",
+            "integration/role_access.py": INTEGRATION / "role_access.py",
+            "integration/live_workflow.py": INTEGRATION / "live_workflow.py",
+            "integration/public_dataset_adapter.py": INTEGRATION / "public_dataset_adapter.py",
+            "integration/public_dataset_eval.py": INTEGRATION / "public_dataset_eval.py",
+            "integration/run_phase2_live.py": INTEGRATION / "run_phase2_live.py",
+            "integration/agents.py": INTEGRATION / "agents.py",
+            "integration/workflow.py": INTEGRATION / "workflow.py",
+            "tools/scenario_runner.py": REPO / "competition/aios-multiagent/tools/scenario_runner.py",
+            "tools/benchmark_scenario.py": REPO / "competition/aios-multiagent/tools/benchmark_scenario.py",
+            "tools/score_scenarios.py": REPO / "competition/aios-multiagent/tools/score_scenarios.py",
+            "validation_20261127/disk_log_review_followup/run.sh": (
+                REPO / "competition/aios-multiagent/validation_20261127/disk_log_review_followup/run.sh"),
+        }
+        source_hashes = {name: hashlib.sha256(path.read_bytes()).hexdigest()
+                         for name, path in source_paths.items()}
         if workflow_path:
             manifest = {
                 "created_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -609,6 +667,16 @@ def main() -> int:
                 "platform": platform.get("osName"),
                 "model_endpoint": model_endpoint,
                 "model": "qwen2.5:7b",
+                "model_digest": model_info.get("digest"),
+                "python_version": sys.version.split()[0],
+                "aios_source": str(AIOS_SOURCE),
+                "aios_git_head": git_revision(AIOS_SOURCE),
+                "evaluators": {
+                    "public_dataset": {"name": "causal-retrieval-v3",
+                                       "sha256": source_hashes["integration/public_dataset_eval.py"]},
+                    "serial_parallel": {"name": "score_scenarios.score",
+                                        "sha256": source_hashes["tools/score_scenarios.py"]},
+                },
                 "kernel_code_sha256": kernel_status.get("code_sha256"),
                 "read_only": kernel_status.get("write_enabled") is False,
                 "role_acl_enabled": kernel_status.get("role_acl_enabled"),
@@ -618,6 +686,12 @@ def main() -> int:
                 "workflow_record": workflow_path.name,
                 "workflow_sha256": hashlib.sha256(workflow_path.read_bytes()).hexdigest(),
                 "workflow_status": workflow_result.get("status") if workflow_result else "missing",
+                "public_dataset_record": (str(public_dir / "public-dataset-evaluation.json")
+                                           if public_dataset_result else None),
+                "public_dataset_cases_completed": (public_dataset_result.get("cases_completed")
+                                                   if public_dataset_result else None),
+                "public_dataset_commit_accuracy": (public_dataset_result.get("commit_accuracy")
+                                                   if public_dataset_result else None),
             }
             manifest_path = output_dir / "environment.json"
             manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",

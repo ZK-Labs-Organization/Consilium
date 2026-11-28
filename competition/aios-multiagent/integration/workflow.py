@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import time
 
-from agents import Agent, create_agent_team, send_aios_query
+from agents import Agent, ProcessAgentHandle, create_agent_team, send_aios_query
 from role_access import register_agent_team
 from cerebrum.llm.apis import LLMQuery
 from probe import checked
@@ -37,7 +37,8 @@ class Runtime:
         if len(self.tasks) != len(tasks):
             raise ValueError("duplicate task ID")
         self.agents = create_agent_team("runtime") if agents is None else dict(agents)
-        if not self.agents or not all(isinstance(agent, Agent) for agent in self.agents.values()):
+        if not self.agents or not all(isinstance(agent, (Agent, ProcessAgentHandle))
+                                      for agent in self.agents.values()):
             raise TypeError("Runtime requires independent Agent instances")
         if len({agent.agent_id for agent in self.agents.values()}) != len(self.agents):
             raise ValueError("agent IDs must be unique within a workflow")
@@ -60,6 +61,11 @@ class Runtime:
         self.events.append(event)
         if self.on_event is not None:
             self.on_event(event)
+
+    def close(self):
+        for agent in self.agents.values():
+            if isinstance(agent, ProcessAgentHandle):
+                agent.close()
 
     def assign(self, capability, task_id=None):
         matches = sorted((agent for agent in self.agents.values()
@@ -104,7 +110,7 @@ class Runtime:
                             if agent is None:
                                 continue
                         self.state[tid] = "RUNNING"
-                        if isinstance(agent, Agent):
+                        if isinstance(agent, (Agent, ProcessAgentHandle)):
                             try:
                                 agent.start_task(tid, task.capability, task.evidence_refs)
                             except Exception as exc:
@@ -130,12 +136,12 @@ class Runtime:
                         try:
                             self.results[tid] = future.result()
                             self.state[tid] = "SUCCEEDED"
-                            if isinstance(agent, Agent):
+                            if isinstance(agent, (Agent, ProcessAgentHandle)):
                                 agent.finish_task(tid, success=True)
                             self.emit("SUCCEEDED", task=tid)
                         except Exception as exc:
                             self.state[tid] = "FAILED"
-                            if isinstance(agent, Agent):
+                            if isinstance(agent, (Agent, ProcessAgentHandle)):
                                 agent.finish_task(tid, success=False,
                                                   error=type(exc).__name__ + ": " + str(exc)[:400])
                             self.emit("FAILED", task=tid, error=type(exc).__name__ + ": " + str(exc)[:600])
@@ -164,8 +170,10 @@ def ask(kernel, agent, phase, refs, context):
                    "Copy role and evidence_refs from the request. decision must be analysis_only. "
                    "Explain evidence limits briefly."},
                   {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)}])
-    raw = agent.call_model(phase, refs,
-                           lambda agent_id: send_aios_query(agent_id, query, kernel))
+    raw = (agent.call_model_query(phase, refs, query.model_dump(), kernel)
+           if isinstance(agent, ProcessAgentHandle) else
+           agent.call_model(phase, refs,
+                            lambda agent_id: send_aios_query(agent_id, query, kernel)))
     try:
         message = checked(raw)
     except Exception as exc:
@@ -197,8 +205,13 @@ def ask(kernel, agent, phase, refs, context):
 
 def main():
     kernel = "http://127.0.0.1:8001"
-    agents = create_agent_team("workflow")
-    register_agent_team(kernel, agents)
+    agents = create_agent_team("workflow", process_isolated=True)
+    try:
+        register_agent_team(kernel, agents)
+    except Exception:
+        for agent in agents.values():
+            agent.close()
+        raise
     messages = []
     tasks = []
     roles = [("disk", "capacity", "E1"), ("log", "logs", "E2"),
@@ -245,6 +258,7 @@ def main():
               "results": runtime.results, "agents": {r: a.snapshot() for r, a in agents.items()},
               "model_calls_expected": 7, "bidirectional_pairs_expected": 3}
     (HERE / "runs" / "workflow.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    runtime.close()
     print(json.dumps({"status": report["status"], "states": runtime.state, "messages": len(messages)}))
     return 0 if success else 2
 

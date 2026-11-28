@@ -10,6 +10,8 @@ project="$(cd -- "$here/../.." && pwd)"
 model_python="${AIOS_PYTHON:-${AIOS_ROOT:-$HOME/aios-minimal}/.venv/bin/python}"
 kernel_url="http://127.0.0.1:8005"
 output="$(realpath -m -- "$1")"
+actual_commit="$(git -C "$project" rev-parse HEAD)"
+[[ "$actual_commit" == "$2" ]] || { echo 'source commit does not match the checked-out HEAD' >&2; exit 2; }
 "${model_python}" -c 'import socket; s=socket.socket(); assert s.connect_ex(("127.0.0.1", 8005)) != 0, "port 8005 is busy"'
 mkdir -- "$output"
 printf '%s\n' "$2" > "$output/git-identity.txt"
@@ -39,7 +41,7 @@ compare="$here/../same_evidence_comparison/fixtures"
 fixtures="$project/fixtures_v2"
 bench() {
   "$model_python" "$project/tools/benchmark_scenario.py" --kernel "$kernel_url" \
-    --fixture "$1" --pairs "$2" --output-dir "$output/$3"
+    --fixture "$1" --pairs "$2" --output-dir "$output/$3" --candidate-commit "$actual_commit"
 }
 
 bench "$compare/inventory_export_permissions_001.json" 5 inventory
@@ -47,5 +49,5 @@ bench "$compare/image_cache_unlinked_signals_001.json" 3 image_cache
 bench "$here/fixtures/queue_worker_partial_disk_window_001/scenario.json" 5 partial_window
 bench "$fixtures/no_fault_001/scenario.json" 1 no_fault
 bench "$fixtures/service_permission_001/scenario.json" 1 service_permission
-bench "$fixtures/service_permission_holdout_001/scenario.json" 1 permission_holdout
+bench "$fixtures/service_permission_holdout_001/scenario.json" 5 permission_holdout
 bench "$fixtures/dual_cause_pressure_001/scenario.json" 10 dual_cause

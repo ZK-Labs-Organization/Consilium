@@ -28,6 +28,7 @@ HERE = Path(__file__).resolve().parent
 CODE_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 RUNS = Path(os.environ.get("AIOS_RUN_DIR", str(HERE / "runs"))).expanduser().resolve()
 RUNS.mkdir(parents=True, exist_ok=True)
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from adapter.client import AdapterConfig, AdapterError, ThreshCoreClient
 from role_access import ROLE_ACTIONS, agent_role_from_id, role_action_allowed
@@ -223,9 +224,51 @@ if MODEL_ENDPOINT:
 else:
     MODEL_ENDPOINT = next(model.get("hostname") for model in config.config["llms"]["models"]
                           if model.get("backend") == "ollama" and model.get("name") == "qwen2.5:7b")
+# Keep AIOS's native /agents/submit and status routes, but replace its upstream
+# same-process ThreadPool factory with the local process-isolated Agent registry.
+import aios.hooks.modules.agent as _aios_agent_hooks
+from native_factory import (use_process_factory, shutdown_process_factory,
+                            process_factory_status, register_agent_task_payload)
+_aios_agent_hooks.useFactory = use_process_factory
+
 from runtime import launch
 
 app = launch.app
+launch.PROC_DIR = RUNS / "aios-processes"
+launch.PROC_DIR.mkdir(parents=True, exist_ok=True)
+app.router.on_shutdown.append(shutdown_process_factory)
+
+
+async def submit_native_agent_safely(config: launch.AgentSubmit):
+    """Preserve AIOS's Agent Factory API without printing/persisting the prompt payload."""
+    task = config.agent_config.get("task") if isinstance(config.agent_config, dict) else None
+    agent_id = task.get("agent_id") if isinstance(task, dict) else None
+    role = _registered_agent_roles.get(agent_id)
+    if role is None or config.agent_id != "consilium/" + role or task.get("role") != role:
+        raise HTTPException(403, "Unregistered Agent or role mismatch")
+    factory = launch.active_components.get("factory") or {}
+    submit = factory.get("submit")
+    if submit is None:
+        raise HTTPException(503, "AIOS Agent Factory is unavailable")
+    token = register_agent_task_payload(config.agent_id, task)
+    try:
+        execution_id = submit(agent_name=config.agent_id, task_input={"task_token": token})
+    except Exception as exc:
+        raise HTTPException(500, "AIOS Agent Factory rejected the task") from exc
+    launch.save_agent_process_info(
+        agent_id=config.agent_id, execution_id=execution_id,
+        config={"role": role, "logical_agent_id": agent_id, "task": "<opaque in-memory payload>"})
+    return {"status": "success", "execution_id": execution_id,
+            "message": "Agent task submitted to the AIOS process-isolated Factory"}
+
+
+# Replace only the noisy upstream submit endpoint. Keep its URL and request/response
+# contract so SDK clients still submit through AIOS's native Agent Factory component.
+app.router.routes[:] = [route for route in app.router.routes
+                       if not (getattr(route, "path", None) == "/agents/submit"
+                               and "POST" in (getattr(route, "methods", set()) or set()))]
+app.add_api_route("/agents/submit", submit_native_agent_safely, methods=["POST"])
+
 handler = logging.FileHandler(RUNS / "kernel.log", encoding="utf-8")
 handler.setFormatter(logging.Formatter("%(asctime)s %(name)s %(levelname)s %(message)s"))
 logging.getLogger().addHandler(handler)
@@ -267,7 +310,8 @@ async def integration_status():
             "tools": ["threshcore/read_only"], "actions": ["catalog", "disk"] + (
                 sorted(LINUX_ACTIONS) if LINUX_MODE else []),
             "backend": BASE, "model_endpoint": MODEL_ENDPOINT, "tool_queue_workers": 4,
-            "tool_dispatch": "local read-only workers over AIOS tool queue", "write_enabled": False,
+            "tool_dispatch": "local read-only workers over AIOS tool queue",
+            "agent_factory": process_factory_status(), "write_enabled": False,
             "role_acl_enabled": bool(_role_registration_token),
             "role_action_allowlist": {role: sorted(actions) for role, actions in ROLE_ACTIONS.items()}}
 
