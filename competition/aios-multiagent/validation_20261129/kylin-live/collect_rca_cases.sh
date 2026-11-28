@@ -5,10 +5,14 @@ id consiliume2e >/dev/null
 base="$(mktemp -d /var/tmp/consilium-eval-XXXXXXXX)"
 chmod 0755 "$base"
 prefix="tc-eval-${base##*-}"
+spool=""
 cleanup() {
-  for label in 01 02 03 04 05 06 07 08 09 extra; do
+  for label in 01 02 03 04 05 06 07 08 09 10 extra; do
     systemctl reset-failed "$prefix-$label.service" 2>/dev/null || true
   done
+  if [[ -n "$spool" ]] && mountpoint -q -- "$spool"; then
+    umount -- "$spool" || return
+  fi
   rm -rf -- "$base"
 }
 trap cleanup EXIT
@@ -18,7 +22,7 @@ uname -smr
 sed -n '/^PRETTY_NAME=/p' /etc/os-release
 id consiliume2e
 
-for n in 01 02 03 04 05 06 07 08 09; do
+for n in 01 02 03 04 05 06 07 08 09 10; do
   dir="$base/$n"
   install -d -m 0755 "$dir/cfg" "$dir/conf.d"
   target="$dir/cfg/worker.conf"
@@ -27,6 +31,7 @@ for n in 01 02 03 04 05 06 07 08 09; do
   printf 'mode=read\n' > "$decoy"
   chmod 0644 "$target" "$decoy"
   paths=("$target")
+  disks=("$dir")
   case "$n" in
     01) chmod 0600 "$target" ;;
     02) ;;
@@ -57,16 +62,28 @@ for n in 01 02 03 04 05 06 07 08 09; do
       chmod 0600 "$target"
       paths+=("$dir/conf.d/secondary.conf")
       ;;
+    10)
+      chmod 0600 "$target"
+      spool="$dir/spool"
+      install -d -m 0755 "$spool"
+      mount -t tmpfs -o size=64k,nosuid,nodev,noexec,mode=1777 tmpfs "$spool"
+      dd if=/dev/zero of="$spool/retained.log" bs=4096 count=16 status=none
+      disks+=("$spool")
+      ;;
   esac
   unit="$prefix-$n"
+  command=(/usr/bin/head -c 1 "${paths[@]}")
+  if [[ "$n" == 10 ]]; then
+    command=(/usr/bin/bash -c 'rc=0; /usr/bin/head -c 1 "$1" || rc=1; /usr/bin/dd if=/dev/zero of="$2" bs=1 count=1 status=none || rc=1; exit "$rc"' -- "$target" "$spool/current.log")
+  fi
   set +e
-  systemd-run --quiet --wait --unit="$unit" --property=User=consiliume2e /usr/bin/head -c 1 "${paths[@]}"
+  systemd-run --quiet --wait --unit="$unit" --property=User=consiliume2e "${command[@]}"
   observed=$?
   set -e
   printf 'PACKET r%s\n' "$n"
   printf 'E1\n'
-  df -P "$dir"
-  df -iP "$dir"
+  df -P "${disks[@]}"
+  df -iP "${disks[@]}"
   printf 'E2\n'
   journalctl -u "$unit.service" --no-pager -n 20 -o short-iso
   if [ "$n" = 06 ]; then
@@ -74,8 +91,8 @@ for n in 01 02 03 04 05 06 07 08 09; do
   fi
   printf 'E3\n'
   printf 'TARGET unit=%s.service effective_user=consiliume2e launcher_exit=%s\n' "$unit" "$observed"
-  printf 'argv=/usr/bin/head -c 1'
-  printf ' %s' "${paths[@]}"
+  printf 'argv='
+  printf ' %q' "${command[@]}"
   printf '\n'
   printf 'E4\n'
   id consiliume2e
@@ -105,7 +122,12 @@ for n in 01 02 03 04 05 06 07 08 09; do
       chmod 0644 "$target"
       install -m 0644 "$decoy" "${paths[1]}"
       ;;
+    10)
+      test "$observed" -ne 0
+      chmod 0644 "$target"
+      rm -- "$spool/retained.log"
+      ;;
   esac
-  runuser -u consiliume2e -- /usr/bin/head -c 1 "${paths[@]}" >/dev/null
+  runuser -u consiliume2e -- "${command[@]}" >/dev/null
   printf 'VERIFIED r%s initial_exit=%s read_after_restore=0\n' "$n" "$observed"
 done
