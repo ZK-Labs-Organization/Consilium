@@ -14,7 +14,7 @@ import tempfile
 
 USER = "consiliume2e"
 FAMILIES = ("symlink_loop", "readonly_mount", "socket_collision", "existing_file",
-            "nonempty_rename", "cross_device_rename", "loop_and_readonly",
+            "nonempty_rmdir", "cross_device_rename", "loop_and_readonly",
             "socket_and_loop", "healthy_clean", "healthy_neighbor_error")
 VARIANTS = 4
 PROBE = r"""
@@ -35,6 +35,8 @@ for i, (action, *paths) in enumerate(json.loads(sys.argv[1])):
                 fd.write(b"ok")
         elif action == "move":
             os.rename(*paths)
+        elif action == "rmdir":
+            os.rmdir(paths[0])
         elif action == "bind":
             with socket.socket(socket.AF_UNIX) as sock:
                 sock.bind(paths[0])
@@ -113,13 +115,11 @@ class Scenario:
         self.add("create", path)
         self.fault(errno.EEXIST, path, lambda: path.write_text("state\n"), path.unlink)
 
-    def nonempty_rename(self):
-        src = self.root / "pending"
+    def nonempty_rmdir(self):
         dst = self.root / ("serving" if self.variant % 2 else "current")
-        src.mkdir()
         dst.mkdir()
         marker = dst / "lease"
-        self.add("move", src, dst)
+        self.add("rmdir", dst)
         self.fault(errno.ENOTEMPTY, dst, lambda: marker.write_text("used\n"), marker.unlink)
 
     def cross_device_rename(self):
