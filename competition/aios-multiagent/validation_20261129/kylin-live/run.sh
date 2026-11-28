@@ -23,7 +23,7 @@ export AIOS_ROLE_REGISTRATION_TOKEN="$("$python" -c 'import secrets; print(secre
 export THRESHCORE_INTEGRATION_USERNAME=$("$python" -c 'import secrets; print("kylin_e2e_"+secrets.token_hex(5))')
 export THRESHCORE_INTEGRATION_PASSWORD="$("$python" -c 'import secrets; print(secrets.token_hex(24))')"
 "$python" - "$out" <<'PY'
-import json, os, sys, platform, pathlib, requests
+import hashlib, importlib.metadata, json, os, sys, platform, pathlib, requests
 out=pathlib.Path(sys.argv[1])
 backend=os.environ["THRESHCORE_INTEGRATION_BASE"]
 endpoint=os.environ["AIOS_OLLAMA_HOST_OVERRIDE"]
@@ -42,9 +42,15 @@ tags=http.get(endpoint+"/api/tags",timeout=10)
 version=http.get(endpoint+"/api/version",timeout=10)
 guest=(platform_api.json().get("data") or {}).get("platform") or {}
 model=next((row for row in tags.json().get("models",[]) if row.get("name")=="qwen2.5:7b"),{})
+aios=pathlib.Path(os.environ.get("AIOS_SOURCE_DIR") or pathlib.Path.home()/"aios-minimal/src/AIOS")
+source_hashes={name:hashlib.sha256((aios/name).read_bytes()).hexdigest() for name in (
+    "runtime/launch.py","aios/scheduler/fifo_scheduler.py","aios/llm_core/adapter.py")}
 write("preflight.json",{"backend":backend,"backend_health":health.json(),"guest_platform":guest,
                         "aios_host":platform.platform(),"model_endpoint":endpoint,"model_digest":model.get("digest"),
-                        "ollama_version":version.json().get("version")})
+                        "ollama_version":version.json().get("version"),
+                        "aios_source_sha256":source_hashes,
+                        "cerebrum_version":importlib.metadata.version("cerebrum-aios"),
+                        "python":sys.version.split()[0]})
 require(health.status_code==200 and health.json().get("status")=="UP","Kylin backend health failed")
 require(guest.get("distributionId")=="kylin" and "loongarch64" in guest.get("osVersion",""),"target kernel is not Kylin LoongArch64")
 require(model.get("digest")=="156bcbf71df68f7a6581fb4ab306ed921b8114d82b6eaeab5c0442785ea9b4c3","pinned model digest mismatch")
