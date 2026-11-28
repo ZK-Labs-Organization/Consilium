@@ -103,7 +103,7 @@ bash competition/aios-multiagent/validation_20261127/disk_log_review_followup/ru
 | 单模型独立根因定位 | 不提供检索排名、规则结论或重试提示，单次回答，从全部已提供的候选提交中找根因。四例精确命中 **2/4**。[方法与原始记录](competition/aios-multiagent/validation_20261129/model-only-rca/REPORT.md) |
 | RootCauseBench | 四个公开样本全部完成，完整多 Agent 流程根因提交命中 **1/4**，首故障服务命中 **3/4**。事后复算只取检索首项，提交命中 **3/4**。 |
 
-固定场景由代码计算部分因果检查，约束模型复核选项，并按规则汇总最终根因。模型负责角色报告、受约束复核和解释。因此，30/30 衡量的是固定证据下的完整流程。真实后端验证取证、协作和报告校验，模型报告保留根因未确认；提交级定位单看公开集。三段复核按依赖顺序执行，配对结果反映当前任务图的提速。当前归档环境为 WSL2，原生 Linux 和麒麟仍待专项验收。[验证口径与计算记录](competition/aios-multiagent/validation_20261129/metric-audit/README.md)
+固定场景由代码计算部分因果检查，约束模型复核选项，并按规则汇总最终根因。模型负责角色报告、受约束复核和解释。因此，30/30 衡量的是固定证据下的完整流程。真实后端验证取证、协作和报告校验，模型报告保留根因未确认；提交级定位单看公开集。三段复核按依赖顺序执行，配对结果反映当前任务图的提速。另已在 QEMU LoongArch64 的银河麒麟 V11 完成真实后端验收，AIOS 仍运行于 WSL2，本地模型运行于 Windows。[麒麟验证记录](competition/aios-multiagent/validation_20261129/kylin-live/REPORT.md)[验证口径与计算记录](competition/aios-multiagent/validation_20261129/metric-audit/README.md)
 
 11 月 29 日另有 12 个预先冻结的合成留出场景，限定于同一套规则和标签，完整流程通过 **12/12**。四例代表场景的综合判断对照得分为单角色 **1/4**、四角色独立 **1/4**、四角色加复核 **2/4**。[留出复验及对照](competition/aios-multiagent/validation_20261129/run-cafdb77-01/REPORT.md)
 

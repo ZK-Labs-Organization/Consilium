@@ -45,4 +45,4 @@ python competition/aios-multiagent/integration/run_phase2_live.py \
   --kernel-port 8005 --include-public-dataset
 ```
 
-本项目目前在 Ubuntu 22.04 WSL2 验证，尚无原生 Linux 或麒麟验收结果。完整技术说明、历史记录和证据索引见[技术版 README](README_technical_2026-11-27.md)。
+完整协作流程在 Ubuntu 22.04 WSL2 上验证，并已接通 QEMU LoongArch64 银河麒麟 V11 的真实 Java 后端。[麒麟验证记录](validation_20261129/kylin-live/REPORT.md)覆盖真实四路取证与审计，AIOS 和模型分别运行在 WSL2 与 Windows。完整技术说明、历史记录和证据索引见[技术版 README](README_technical_2026-11-27.md)。
