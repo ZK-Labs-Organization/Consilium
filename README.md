@@ -107,6 +107,8 @@ bash competition/aios-multiagent/validation_20261127/disk_log_review_followup/ru
 
 11 月 29 日另有 12 个预先冻结的合成留出场景，限定于同一套规则和标签，完整流程通过 **12/12**。四例代表场景的综合判断对照得分为单角色 **1/4**、四角色独立 **1/4**、四角色加复核 **2/4**。[留出复验及对照](competition/aios-multiagent/validation_20261129/run-cafdb77-01/REPORT.md)
 
+WSL2 的可复现实验与麒麟后端的真实取证共同覆盖两类验收。按环境、受测版本与评测口径查看[跨环境验证证据](competition/aios-multiagent/validation_20261129/CROSS_ENVIRONMENT.md)。
+
 ### 赛题对应
 
 Consilium 参与 2026 年全国大学生计算机系统能力大赛操作系统设计赛，中西部与华南区域赛功能挑战赛道，赛题为「智能体操作系统中的多智能体协作技术」。团队为**走到哪算哪**，来自陕西机电职业技术学院，成员为赵文凯、张恩予、刘孜璇。
