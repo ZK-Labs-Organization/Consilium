@@ -79,4 +79,8 @@ for _ in $(seq 1 50); do
   sleep 1
 done
 [[ -s "$out/kernel-status.json" ]]
-"$python" "$p/integration/live_workflow.py" --kernel http://127.0.0.1:8005 --workers 4 --output-dir "$out/workflow"
+if [[ "${KYLIN_LIVE_TIMING:-0}" == 1 ]]; then
+  "$python" "$p/validation_20261129/kylin-live/live_pair_timing.py" --kernel http://127.0.0.1:8005 --output-dir "$out/pairs"
+else
+  "$python" "$p/integration/live_workflow.py" --kernel http://127.0.0.1:8005 --workers 4 --output-dir "$out/workflow"
+fi
