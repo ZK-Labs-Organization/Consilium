@@ -85,7 +85,16 @@ for n in 01 02 03 04 05 06 07 08 09 10; do
   df -P "${disks[@]}"
   df -iP "${disks[@]}"
   printf 'E2\n'
-  journalctl -u "$unit.service" --no-pager -n 20 -o short-iso
+  journal=$(journalctl -u "$unit.service" --no-pager -n 20 -o short-iso)
+  case "$n" in
+    01|04) [[ "$journal" == *"Permission denied"* ]] ;;
+    03|05) [[ "$journal" == *"No such file or directory"* ]] ;;
+    07) [[ "$journal" == *"Not a directory"* ]] ;;
+    08) [[ "$journal" == *"Is a directory"* ]] ;;
+    09) [[ "$journal" == *"Permission denied"* && "$journal" == *"No such file or directory"* ]] ;;
+    10) [[ "$journal" == *"Permission denied"* && "$journal" == *"No space left on device"* ]] ;;
+  esac
+  printf '%s\n' "$journal"
   if [ "$n" = 06 ]; then
     journalctl -u "$prefix-extra.service" --no-pager -n 20 -o short-iso
   fi
@@ -129,5 +138,5 @@ for n in 01 02 03 04 05 06 07 08 09 10; do
       ;;
   esac
   runuser -u consiliume2e -- "${command[@]}" >/dev/null
-  printf 'VERIFIED r%s initial_exit=%s read_after_restore=0\n' "$n" "$observed"
+  printf 'VERIFIED r%s initial_exit=%s repeat_after_restore=0\n' "$n" "$observed"
 done

@@ -85,7 +85,7 @@ def collect(out, key, commit):
         label: dict(re.findall(r"^(E[1-4])\n(.*?)(?=^E[1-4]\n|\Z)", packet, re.M | re.S))
         for label, packet in re.findall(r"^PACKET (r\d\d)\n(.*?)^END PACKET$", transcript, re.M | re.S)
     }
-    verified = re.findall(r"^VERIFIED (r\d\d) initial_exit=(\d+) read_after_restore=0$", transcript, re.M)
+    verified = re.findall(r"^VERIFIED (r\d\d) initial_exit=(\d+) repeat_after_restore=0$", transcript, re.M)
     if tuple(packets) != CASES or tuple(label for label, _ in verified) != CASES:
         raise ValueError("incomplete guest observation or intervention verification")
     for label, packet in packets.items():
@@ -202,20 +202,29 @@ def assess(path, expected, refs):
         failure = "missing_support"
     else:
         failure = None
-    return {"hit": failure is None, "failure": failure, "prediction": result}
+    return {"hit": failure is None, "failure": failure, "prediction": result,
+            "status_and_roots_match": failure in (None, "missing_support")}
 
 
 def score(out, truth_path):
     truth = load(truth_path)
     if tuple(truth) != CASES:
         raise ValueError("incomplete frozen truth")
+    manifest = load(out / "input-manifest.json")
+    inputs = out / "inputs.json"
+    if sha(inputs.read_bytes()) != manifest["inputs_sha256"]:
+        raise ValueError("frozen evidence has changed")
     rows = []
-    for label, packet in load(out / "inputs.json").items():
+    for label, packet in load(inputs).items():
         base = re.search(r"(/var/tmp/consilium-eval-[A-Za-z0-9]+/\d\d)/cfg/worker\.conf", packet["E3"])[1]
         expected = sorted((error, base + "/" + suffix) for error, suffix in truth[label]["roots"])
         refs = set(truth[label].get("refs", ["E2", "E3", "E4"] if expected else ["E3"]))
         row = {"case": label, "expected": expected, "required_refs": sorted(refs)}
         for condition in CONDITIONS:
+            directory = out / label
+            request = load(directory / (condition + ".request.json"))
+            if json.loads(request["messages"][1]["content"])["evidence"] != packet:
+                raise ValueError(f"{label}/{condition}: final evidence differs")
             row[condition] = assess(out / label / (condition + ".response.json"),
                                     expected, refs)
         rows.append(row)
@@ -223,6 +232,9 @@ def score(out, truth_path):
         condition: {
             "fault_hits": sum(row[condition]["hit"] for row in rows if row["expected"]),
             "fault_cases": sum(bool(row["expected"]) for row in rows),
+            "faults_status_and_roots_match": sum(
+                row[condition].get("status_and_roots_match", False) for row in rows if row["expected"]
+            ),
             "healthy_hits": sum(row[condition]["hit"] for row in rows if not row["expected"]),
             "healthy_cases": sum(not row["expected"] for row in rows),
             "invalid": sum(row[condition]["failure"] == "invalid_or_incomplete_output" for row in rows),
