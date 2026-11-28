@@ -70,7 +70,8 @@ def collect(out, key, commit):
     if head != commit:
         raise ValueError("collector requires the frozen source commit")
     out.mkdir()
-    dump(out / "capture.json", {"source_commit": commit, "collector_sha256": sha(script)})
+    dump(out / "capture.json", {"source_commit": commit, "collector_sha256": sha(script),
+                                "truth_sha256": sha((HERE / "rca_truth.json").read_bytes())})
     result = subprocess.run(
         ["ssh.exe", "-p", "10023", "-i", str(key), "-o", "BatchMode=yes",
          "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=yes",
@@ -207,6 +208,9 @@ def assess(path, expected, refs):
 
 
 def score(out, truth_path):
+    truth_fingerprint = sha(truth_path.read_bytes())
+    if truth_fingerprint != load(out / "capture.json")["truth_sha256"]:
+        raise ValueError("truth differs from the frozen fixture contract")
     truth = load(truth_path)
     if tuple(truth) != CASES:
         raise ValueError("incomplete frozen truth")
@@ -241,7 +245,7 @@ def score(out, truth_path):
         }
         for condition in CONDITIONS
     }
-    dump(out / "score.json", {"truth_sha256": sha(truth_path.read_bytes()), "totals": totals, "rows": rows})
+    dump(out / "score.json", {"truth_sha256": truth_fingerprint, "totals": totals, "rows": rows})
     print(json.dumps(totals, ensure_ascii=False), flush=True)
 
 
