@@ -28,9 +28,11 @@
 
 [原始记录](validation_20261128/candidate-f0cb36c/live/public_dataset/public-dataset-evaluation.json)与[证据索引](validation_20261128/candidate-f0cb36c/evidence-index.json)记录本次评测结果和模型身份。
 
+从同一份归档取出每例已记录的检索首项，根因提交命中 **3/4**。真值在四例的检索短名单中都存在。这个事后对照说明本批的后续综合判断没有提高提交命中，具体原因仍需对照实验拆分。[逐例 SHA、排名与复算方式](validation_20261129/metric-audit/README.md#公开集检索基线)
+
 ## 评测边界
 
-RootCauseBench 的主标签是根因提交 SHA，而本项目自建实测的重点是 Linux 主机与 ThreshCore 后端的只读诊断。两项结果分别呈现：公开集检查跨证据根因定位，自建集检查实际工具取证、协作流程、答案正确率及并发提速。公开集的成绩不能替代真实后端故障注入，也不计入赛题自建场景主成绩。
+RootCauseBench 的主标签是根因提交 SHA，而本项目自建实测的重点是 Linux 主机与 ThreshCore 后端的只读诊断。两项结果分别呈现：公开集检查跨证据根因定位，自建集检查实际工具取证、协作流程、固定标签下的完整通过数及并发提速。公开集的成绩不能替代真实后端故障注入，也不计入赛题自建场景主成绩。
 
 使用当前 AIOS、模型与隔离后端一起运行：
 
