@@ -471,7 +471,7 @@ def main() -> int:
     parser.add_argument("--kernel-port", type=int, default=KERNEL_PORT,
                         help="unused loopback port for this validation run (8004-8007)")
     parser.add_argument("--model-endpoint",
-                        help="WSL-reachable local Ollama endpoint; defaults to the Windows host on port 11435")
+                        help="isolated WSL-reachable Ollama endpoint; defaults to the Windows host on port 11435")
     parser.add_argument("--include-public-dataset", action="store_true",
                         help="run the pinned four-case public RCA subset after the live Linux workflow")
     parser.add_argument("--refresh-stale-backend", action="store_true",
@@ -519,9 +519,9 @@ def main() -> int:
     model_endpoint = args.model_endpoint or f"http://{gateway}:11435"
     parsed_model = urlsplit(model_endpoint)
     if (parsed_model.scheme != "http" or parsed_model.hostname != gateway
-            or parsed_model.port not in {11434, 11435} or parsed_model.path not in {"", "/"}
+            or parsed_model.port != 11435 or parsed_model.path not in {"", "/"}
             or parsed_model.query or parsed_model.fragment or parsed_model.username):
-        raise RuntimeError("--model-endpoint must be the WSL host gateway on port 11434 or 11435")
+        raise RuntimeError("--model-endpoint must be the WSL host gateway on isolated port 11435")
     model_endpoint = f"http://{gateway}:{parsed_model.port}"
     tags = requests.get(model_endpoint + "/api/tags", timeout=5)
     tags.raise_for_status()
