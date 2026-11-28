@@ -1,70 +1,135 @@
 # Consilium
 
-**面向 Linux 主机故障诊断的 AIOS 多智能体协作系统**
+**基于 AIOS 的 Linux 主机多智能体诊断系统**
 
-Consilium 将复杂运维问题拆分为磁盘、日志、服务和安全策略四类子任务，由多个专业智能体并行取证、交叉复核，再生成可追溯的诊断报告。
+Consilium 用于分析需要多种证据才能判断的 Linux 主机故障。系统把事件拆成磁盘、日志、服务和安全策略四项取证任务，按能力自动分派给四个独立进程中的 Agent。取证完成后，各角色按依赖关系开展三组双向复核，最后生成带证据引用和调用记录的诊断报告。
 
-## 赛题对应
+这套流程适合回答「日志报错、磁盘告警和服务失败是否来自同一个原因」。例如，在双根因演练里，日志增长造成磁盘压力，配置文件权限又独立造成服务启动失败。系统分别核对挂载点、日志时间窗和服务错误，再把两条原因写进同一个报告。证据冲突、缺失或时间范围不一致时，报告会保留待人工复核项。
 
-- **赛题：** 智能体操作系统中的多智能体协作技术
-- **赛道：** 2026 年全国大学生计算机系统能力大赛·操作系统设计赛·中西部与华南区域赛·功能挑战赛道
-- **团队：** 走到哪算哪 · 陕西机电职业技术学院
-- **成员：** 赵文凯、张恩予、刘孜璇
+[系统架构](#系统架构) · [运行与复现](#运行与复现) · [验证结果](#验证结果) · [仓库与资料](#仓库与资料)
 
-## 四个智能体怎么协作
-
-| 角色 | 负责的证据 | 一起复核的角色 |
-| --- | --- | --- |
-| DiskAgent | 磁盘容量、挂载点 | LogAgent |
-| LogAgent | 日志事件、错误码和时间窗口 | DiskAgent、ServiceAgent |
-| ServiceAgent | systemd 状态和服务配置 | LogAgent、SafetyAgent |
-| SafetyAgent | 只读权限和审批边界 | ServiceAgent |
-
-每个角色在独立 OS 进程里保存自己的消息、任务状态和调用记录。三组复核交换问题与回复，汇总器将结论关联到原始证据。证据存在冲突或覆盖不足时，报告会保留待人工复核的项。
+## 系统架构
 
 ```mermaid
 flowchart LR
-    A[主机故障] --> B[Python 任务协调器]
-    B --> C[四个角色进程]
+    A[主机事件或固定场景] --> B[Consilium Python 协调器]
+    B --> C[磁盘 日志 服务 安全四个角色进程]
     C --> D[三组双向复核]
     D --> E[诊断报告与审计]
-    C --> F[AIOS Agent Factory]
-    F --> G[AIOS Kernel]
-    G --> H[Ollama]
-    G --> I[Linux ThreshCore 只读取证]
+    C --> F[AIOS Agent Factory 接口]
+    F --> G[项目适配的进程池]
+    G --> H[AIOS Kernel]
+    H --> I[Ollama 本地 7B 模型]
+    H --> J[只读适配器]
+    J --> K[Linux ThreshCore 后端]
 ```
 
-Consilium 的 Python 协调器负责业务依赖。角色通过 AIOS 的 Agent Factory 接口提交模型和工具工作项，项目适配的进程池执行工作项，AIOS Kernel 调度模型与工具调用。工具权限由 Kernel 根据角色检查。
+| 角色 | 负责的证据 | 参与复核 |
+| --- | --- | --- |
+| DiskAgent | 磁盘容量、挂载点及压力信号 | 与 LogAgent 核对日志是否发生在相关文件系统和时间窗 |
+| LogAgent | 日志事件、错误码、时间窗口和路径 | 与 DiskAgent、ServiceAgent 核对错误与主机状态的对应关系 |
+| ServiceAgent | systemd 单元状态、服务失败信息及相关配置证据 | 与 LogAgent 确认服务错误，与 SafetyAgent 核对诊断的处置边界 |
+| SafetyAgent | 工具权限、证据范围与审批状态 | 与 ServiceAgent 复核建议所需的权限和审批 |
 
-## 验证结果
+### 一次诊断如何完成
 
-复验绑定到 Consilium 提交 `f0cb36c`、Ubuntu 22.04 WSL2 和同一份 Qwen2.5 7B 模型。源码指纹、模型摘要、评测器和原始记录都在验收报告中。
+1. **分派取证。** Python 协调器根据任务所需能力选择角色。在真实后端模式下，磁盘、日志、服务和策略四项取证没有前置依赖，可以并行启动。每个角色进程保存自己的消息、任务历史和调用记录。
+2. **按依赖复核。** 三对角色分别发送问题和回复。协调器在相关证据就绪后提交复核任务。审计记录包含任务状态、时间和消息所引用的证据。
+3. **汇总与导出。** 系统校验模型输出并把结论关联到原始证据。工作台可查看原始工具结果、复核消息、模型校验和失败记录，并导出完整审计 JSON。
 
-| 验证 | 结果 |
+### AIOS 与业务协调的分工
+
+Consilium 的 Python 协调器管理业务任务图、角色分派和任务之间的依赖。角色进程通过 Cerebrum 构造模型和工具查询，提交到 AIOS 的 `/agents/submit`。项目适配的 Agent Factory 进程池接收四类允许的工作项，短生命周期查询 Agent 再经 AIOS Kernel 调度 LLM 和工具调用。内核按角色检查工具权限和请求范围，实际取证由只读适配器访问 Linux ThreshCore 后端。[AIOS 接入机制及进程证据](competition/aios-multiagent/integration/AIOS_NATIVE_AGENT_FACTORY.md)
+
+该工作流的业务操作限定为只读取证和诊断。在固定场景中，系统可展示处置提案和审批条件。校验证据源和账号时会产生正常的后台登录审计。ThreshCore 为本仓库的 Linux 取证后端，Consilium 工作台是当前可运行的交互入口。
+
+## 运行与复现
+
+### 准备环境
+
+| 组件 | 本次复验环境及准备方式 |
 | --- | --- |
-| 串行与四路并发 | 七个固定场景共 30 组配对，两种方式各 30/30 通过完整评分。双根因场景的配对中位耗时下降 36.84%。 |
-| 留出样本 | 一个服务权限场景做了五组配对，串行和并发各 5/5 通过。 |
-| 真实后端 | 四个角色进程完成四项 Linux 取证、三组双向复核和七次通过校验的模型输出。 |
-| RootCauseBench | 四例完成，根因提交命中 1/4，首故障服务命中 3/4。 |
+| Linux | Ubuntu 22.04 WSL2 x86_64 |
+| AIOS 与 Cerebrum | 按环境清单部署源码和 Python 虚拟环境，复验使用 Python 3.10.12 |
+| 本地模型 | Ollama 提供 `qwen2.5:7b`，本次复验为 Ollama 0.40.16。WSL 访问宿主机隔离端口 `11435` |
+| 取证后端 | 运行独立的 Linux ThreshCore 实例。为命令行复现准备一个已创建的普通测试账号（`role=0`），并配置可读日志和测试数据目录 |
 
-## 部署和运行
+先按[环境清单](competition/aios-multiagent/ENV_CHECKLIST.md)与[工作台手册](competition/aios-multiagent/DEMO_RUNBOOK.md)准备服务。环境清单中有历史机器参数，本次复验的实际环境与模型身份以[证据索引](competition/aios-multiagent/validation_20261128/candidate-f0cb36c/evidence-index.json)为准。
 
-### 命令行复现
+### 命令行运行
 
-1. 按[环境清单](competition/aios-multiagent/ENV_CHECKLIST.md)准备 WSL2、AIOS、Ollama 和 Linux ThreshCore 后端。
-2. 在仓库根目录运行 `bash competition/aios-multiagent/scripts/repro.sh --preflight` 检查环境。启动和演示步骤见[运行说明](competition/aios-multiagent/README.md)与[工作台手册](competition/aios-multiagent/DEMO_RUNBOOK.md)。
-3. 使用隔离后端的普通测试账号并配置凭据后，在同一终端运行 `bash competition/aios-multiagent/scripts/repro.sh run`，获取本次工作流与审计记录。
+在 WSL 中进入仓库根目录。以下命令假设 Ollama 在 WSL 宿主机的隔离端口监听。将后端地址、日志位置和数据目录通过 `THRESHCORE_INTEGRATION_BASE`、`THRESHCORE_LOG_PATH` 和 `THRESHCORE_FIXTURE_ROOT` 设置为自己的隔离环境。运行阶段从本地环境读取 `THRESHCORE_INTEGRATION_USERNAME` 和 `THRESHCORE_INTEGRATION_PASSWORD`。
+
+```bash
+project=competition/aios-multiagent
+gateway=$(ip route show default | awk 'NR==1 {print $3}')
+export AIOS_OLLAMA_HOST_OVERRIDE="http://${gateway}:11435"
+bash "$project/scripts/repro.sh" --preflight
+bash "$project/scripts/repro.sh" run
+```
+
+预检核对依赖、模型端点、后端健康和日志路径。依赖缺失时脚本可初始化固定版本的 AIOS、Cerebrum 与 Python 环境。正式运行会启动独立的只读 Kernel，使用已配置的测试账号执行诊断，退出时关闭本次启动的 Kernel。结果路径以命令输出为准。
 
 ### 网页工作台
 
-网页工作台展示四路取证、任务依赖、双向复核和审计记录，并支持导出本轮结果。按手册启动 Kernel 和工作台后，浏览器打开 `http://127.0.0.1:8766/`。[工作台启动步骤](competition/aios-multiagent/DEMO_RUNBOOK.md)
+按[工作台启动步骤](competition/aios-multiagent/DEMO_RUNBOOK.md#工作台进程未启动时)启动 Kernel 与工作台，在浏览器打开 `http://127.0.0.1:8766/`。
+
+- **Linux 现场取证**从本地隔离后端取证。选择「开始运行」后可以逐步查看任务分派、三组双向复核和模型输出校验。当前主机健康时，诊断可能只给观察结论。
+- **进阶双根因演练**使用固定证据，展示磁盘压力和配置权限两个独立分支，以及各自的处置提案。演示结束后可导出本轮完整审计。
+- **历史记录**可回看已归档的工作流。工作台内历史实验和本 README 引用的同版本复验分别对应各自的运行编号与版本。
+
+### 串并行基准
+
+下面的脚本对固定证据回放执行一 worker 串行与四 worker 并发配对，使用独立 Kernel。运行前准备 AIOS Python 环境和隔离模型端点，确保 `8005` 空闲，并使用尚不存在的输出目录。若 WSL 无法读取 Windows 工作树的提交，可在 PowerShell 取完整哈希作为第二个参数。
+
+```bash
+commit=$(git rev-parse HEAD)
+out="$HOME/consilium-benchmark-$(date +%Y%m%d-%H%M%S)"
+bash competition/aios-multiagent/validation_20261127/disk_log_review_followup/run.sh "$out" "$commit"
+```
+
+每个场景保存 `benchmark-summary.json` 和逐轮结果。串行与并发使用同一份输入和评分器，交替安排先后顺序，预热不计入统计。耗时降幅按每组 `(串行耗时 − 并发耗时) / 串行耗时` 计算，再取场景内的中位数。完整环境复验及公开集入口见[运行说明](competition/aios-multiagent/README.md#运行)。
+
+## 验证结果
+
+2026 年 11 月 28 日的同版本复验绑定受测提交 `f0cb36c`、Ubuntu 22.04 WSL2、相同的 `qwen2.5:7b` 模型摘要和 AIOS 源码快照。公开集使用独立评测器。结果与原始文件的 SHA-256 可从[复验报告](competition/aios-multiagent/validation_20261128/candidate-f0cb36c/REPORT.md)和[证据索引](competition/aios-multiagent/validation_20261128/candidate-f0cb36c/evidence-index.json)核对。
+
+| 验证 | 结果与范围 |
+| --- | --- |
+| 固定场景正确性 | 7 个场景、30 组配对。串行和四路并发完整通过各 **30/30**，最终根因标签正确各 **30/30**。 |
+| 固定场景性能 | 各场景配对中位耗时降幅为 **24.14%–43.68%**。双根因场景完成 10 组配对，串行中位 30.91 秒、并发中位 19.48 秒，配对中位耗时降幅 **36.84%**。 |
+| 权限留出场景 | 一个固定权限场景重复 5 组，串行和并发各 **5/5** 通过。 |
+| 真实 Linux 后端 | 四个独立角色进程完成四项只读取证、三组双向复核和七次通过校验的模型输出，可核对 Factory execution ID 和处理进程。 |
+| RootCauseBench | 四个公开样本全部完成，根因提交命中 **1/4**，首故障服务命中 **3/4**。 |
+
+配对性能和固定场景正确性对应固定证据回放。真实后端的结果验证工作流、工具取证和模型校验，公开子集用于观察跨来源根因定位表现。当前归档环境为 WSL2，原生 Linux 和麒麟仍待专项验收。
+
+### 赛题对应
+
+Consilium 参与 2026 年全国大学生计算机系统能力大赛操作系统设计赛，中西部与华南区域赛功能挑战赛道，赛题为「智能体操作系统中的多智能体协作技术」。团队为**走到哪算哪**，来自陕西机电职业技术学院，成员为赵文凯、张恩予、刘孜璇。
+
+| 赛题要求 | 复核入口 |
+| --- | --- |
+| 四类可协作 Agent 和四个可并行子任务 | [实跑工作流 JSON](competition/aios-multiagent/validation_20261128/candidate-f0cb36c/live/workflow/live-workflow-20261128-154147-6fe7bf.json)中的角色进程、任务分派与时间记录 |
+| 三组跨角色双向交互，遵守前置任务依赖 | 同一工作流的 `messages`、`states` 与 `events` |
+| 并发耗时下降不少于 20%，并正确完成任务 | [同版本复验报告](competition/aios-multiagent/validation_20261128/candidate-f0cb36c/REPORT.md)与各场景的串并行配对原始记录 |
 
 ## 仓库与资料
 
-- `competition/aios-multiagent/integration/` 存放角色进程、协作工作流、AIOS 适配与网页工作台。
-- `competition/aios-multiagent/tools/` 存放场景回放、配对基准和评分器。
-- 查看[同版本复验报告](competition/aios-multiagent/validation_20261128/candidate-f0cb36c/REPORT.md)、[AIOS 接入说明](competition/aios-multiagent/integration/AIOS_NATIVE_AGENT_FACTORY.md)、[公开集口径](competition/aios-multiagent/PUBLIC_DATASETS.md)或[技术说明与历史实验](competition/aios-multiagent/README_technical_2026-11-27.md)。
+| 路径 | 内容 |
+| --- | --- |
+| [`competition/aios-multiagent/integration/`](competition/aios-multiagent/integration/) | 角色进程、任务图、AIOS Kernel 与 Agent Factory 适配、工作台后端 |
+| [`competition/aios-multiagent/adapter/`](competition/aios-multiagent/adapter/) | ThreshCore 只读取证客户端 |
+| [`competition/aios-multiagent/web/`](competition/aios-multiagent/web/) | 诊断工作台页面 |
+| [`competition/aios-multiagent/fixtures_v2/`](competition/aios-multiagent/fixtures_v2/) 与 [`tools/`](competition/aios-multiagent/tools/) | 固定场景、回放、评分和基准工具 |
+| [`competition/aios-multiagent/public_data/`](competition/aios-multiagent/public_data/) | 固定的公开数据子集、来源与许可 |
+| [`src/`](src/) | Java 取证后端源码与测试 |
 
-## 许可
+- [技术说明与历史实验索引](competition/aios-multiagent/README_technical_2026-11-27.md)
+- [固定证据下的单角色与团队对照](competition/aios-multiagent/validation_20261127/same_evidence_comparison/REPORT.md)
+- [隔离 Linux 后端的 ENOSPC 故障注入记录](competition/aios-multiagent/validation_20261125/phase2_live_integration/答辩演示证据记录_2026-11-25.md)
+- [公开集来源、评测方式和范围](competition/aios-multiagent/PUBLIC_DATASETS.md)
 
-源代码采用 [Apache-2.0](LICENSE)，文档采用 [CC BY-SA 4.0](LICENSE-docs.md)。第三方组件见 [NOTICE](NOTICE)。
+## 许可与贡献
+
+源代码采用 [Apache-2.0](LICENSE)，文档采用 [CC BY-SA 4.0](LICENSE-docs.md)。第三方组件和再分发说明见 [NOTICE](NOTICE)。提交问题或改动时可参考[贡献说明](CONTRIBUTING.md)。
