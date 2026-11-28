@@ -25,7 +25,7 @@
 
 `fixtures_v2/dual_cause_pressure_001/scenario.json` 扩展了现有合成任务：批处理活动日志造成根分区压力，而业务服务在磁盘耗尽前因配置权限错误失败。系统必须区分两条故障链，不能用“清日志”解释服务故障；活动日志和审计日志保护规则也会限制候选方案。程序按三轮复核结果组装 proposal-only DAG，磁盘与配置处置分成独立分支，各自经过预览/审批门，服务重启依赖权限变更，恢复验证依赖两条分支完成。没有审批时不执行写操作。
 
-场景由 `tools/scenario_runner.py` 运行，`tools/score_scenarios.py` 检查两项根因、角色证据、三轮复核、任务依赖和写操作审批门。修复版 `fdcffc3` 在双根因样本上跑了 10 组配对，串行和四路并发均 10/10 正确，配对耗时中位减少 36.56%，95% bootstrap 区间为 32.75%–38.52%。[最新双根因基准](validation_20261127/disk_log_review_followup/verified_results/dual_cause/benchmark-summary.json)
+场景由 `tools/scenario_runner.py` 运行，`tools/score_scenarios.py` 检查两项根因、角色证据、三轮复核、任务依赖和写操作审批门。修复版 `fdcffc3` 在双根因样本上跑了 10 组配对，串行和四路并发均 10/10 正确，配对耗时中位减少 36.56%，95% bootstrap 区间为 32.75%–38.52%。[11 月 27 日双根因基准](validation_20261127/disk_log_review_followup/verified_results/dual_cause/benchmark-summary.json)
 
 2026-11-25 使用提交 `6b68e98` 在隔离 ThreshCore 后端复跑 T3。tmpfs 写满触发真实 ENOSPC，4 次后端工具取证、10 次模型调用、6 条双向消息，根因链四项检查全通过，`write_authorized=false`，夹具已清理。[真实后端证据](validation_20261125/phase2_live_integration/答辩演示证据记录_2026-11-25.md)
 随后在提交 bb71be5 上运行当前 Kernel 的 T4 ACL 对照：disk、log、service、safety 四种角色分别受 action 白名单限制，没有单一角色覆盖四类必需取证 action；合法控制成功，disk→log 和 safety→service 越权均返回 403，拒绝请求进入后端工具的次数为 0。该结果证明当前角色 ACL 下需要跨角色取证，不等同于证明一个拥有全部权限的通用 Agent 无法完成任务。原始审计见答辩证据报告中的当前候选版 T4 对照部分。
@@ -88,7 +88,7 @@ bash competition/aios-multiagent/scripts/repro.sh run
 
 ## 当前实验结果
 
-2026-11-27，修复版 `fdcffc3` 在 7 个固定或新增样本上完成 26 组配对。串行和并发各 26/26 通过完整评分。库存导出完整审计从 1/5 提高到 5/5，新增队列任务的 10 次运行均正确区分挂载冲突和时间窗缺失。[最新复验](validation_20261127/disk_log_review_followup/REPORT.md)
+2026-11-27，修复版 `fdcffc3` 在 7 个固定或新增样本上完成 26 组配对。串行和并发各 26/26 通过完整评分。库存导出完整审计从 1/5 提高到 5/5，新增队列任务的 10 次运行均正确区分挂载冲突和时间窗缺失。[11 月 27 日复验](validation_20261127/disk_log_review_followup/REPORT.md)。进程隔离版本见[11 月 28 日同版本复验](validation_20261128/candidate-f0cb36c/REPORT.md)。
 
 此前 `25b0745` 版完成 30 组配对，串行和并发各 30/30 通过，累计耗时减少 34.33%。该批次使用 5 个固定样本。[跨场景复验](validation_20261127/cross_scenario_df4da4e/REPORT.md)
 

@@ -1,4 +1,4 @@
-﻿# Consilium｜AIOS 多智能体协作
+# Consilium｜AIOS 多智能体协作
 
 Consilium 面向 Linux 主机运维诊断，将复杂事件拆分为磁盘、日志、服务状态和安全策略任务。四类专业 Agent 并行收集证据，通过三组双向复核检查结论边界，并生成包含证据引用与审计轨迹的诊断结果。
 
@@ -13,11 +13,13 @@ Consilium 面向 Linux 主机运维诊断，将复杂事件拆分为磁盘、日
 
 ## 当前复验
 
-候选版在 Ubuntu 22.04 WSL2 与本地 Qwen2.5 7B 完成真实后端联调。四个角色进程完成四项取证和三组双向复核，七次模型输出均通过校验。RootCauseBench 四例全部跑完，根因提交命中 1/4，首故障服务命中 3/4。
+Ubuntu 22.04 WSL2 上的受测提交为 `f0cb36c`。串行、四路并发、真实后端联调和公开集使用同一份 Qwen2.5 7B 模型和 AIOS 源码快照。
 
-进程隔离改造前，自建集七个场景共完成 26 组串并行配对，串行和四路并发各 26/26 通过完整评分。双根因场景 10 组配对中位耗时减少 36.56%。候选版的性能基准待复测。
+- 七个固定场景共 30 组配对，串行和并发均 30/30 通过完整评分。留出权限场景各重复 5 次，两种方式均 5/5 通过。
+- 真实后端完成四项只读取证、三组双向复核和七次通过校验的模型输出。
+- RootCauseBench 四例完成，根因提交命中 1/4，首故障服务命中 3/4。
 
-- [复验报告](validation_20261127/disk_log_review_followup/REPORT.md)
+- [同版本复验报告](validation_20261128/candidate-f0cb36c/REPORT.md)
 - [真实后端 ENOSPC 故障注入](validation_20261125/phase2_live_integration/答辩演示证据记录_2026-11-25.md)
 - [本地演示工作台说明](DEMO_RUNBOOK.md)
 - [AIOS Agent Factory 接入和验收边界](integration/AIOS_NATIVE_AGENT_FACTORY.md)

@@ -17,7 +17,7 @@
 
 ## 候选版结果
 
-2026-11-27 的 WSL2 实跑使用 Qwen2.5 7B 和评测器 `causal-retrieval-v3`。四例均完成，根因提交命中 **1/4**，首故障服务命中 **3/4**。
+2026-11-28 提交 `f0cb36c` 的 WSL2 实跑使用 Qwen2.5 7B 和评测器 `causal-retrieval-v3`。四例均完成，根因提交命中 **1/4**，首故障服务命中 **3/4**。
 
 | 场景 | 根因提交 | 首故障服务 |
 | --- | --- | --- |
@@ -26,7 +26,7 @@
 | 日志写满磁盘 | 未命中 | 未命中 |
 | Payment 服务崩溃 | 命中 | 命中 |
 
-运行编号为 `run-20261127-163134-97e74f`，位于 `validation_20261127/phase2_live_integration/`。
+[原始记录](validation_20261128/candidate-f0cb36c/live/public_dataset/public-dataset-evaluation.json)与[证据索引](validation_20261128/candidate-f0cb36c/evidence-index.json)记录本次评测结果和模型身份。
 
 ## 评测边界
 

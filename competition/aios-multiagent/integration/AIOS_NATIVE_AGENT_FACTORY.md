@@ -20,14 +20,6 @@ AIOS Agent Factory 负责接受并调度 Agent 工作项，AIOS 内核调度模�
 
 ## 当前联调记录
 
-2026-11-27 在 Ubuntu 22.04 WSL2 对当前工作树完成真实 AIOS + Linux ThreshCore 联调，记录位于 `validation_20261127/phase2_live_integration/run-20261127-163134-97e74f/`：
-
-- 4 个角色进程 PID 分别为 25661、25662、25663、25664；AIOS Factory execution ID 与 worker PID 记录在工作流 JSON 中；
-- 4 个实际后端取证任务通过 AIOS Tool syscall 完成，Kernel 记录 13 条工具事件和 8 条角色 ACL 事件；
-- 7 次 AIOS LLM 请求的输出均通过事实和结构校验；
-- 3 对 Agent 完成 6 条请求/回复消息，任务 DAG 全部成功；
-- 进程池状态、只读开关、模型端点和后端数据库身份写入环境清单。
-
-该轮工作流记录为 `workflow/live-workflow-20261127-163150-646064.json`。环境清单的源码哈希已与候选版工作树核对。下一轮验收覆盖同版本串并行基准和原生 Linux 或麒麟环境。
+2026-11-28 在 Ubuntu 22.04 WSL2 对提交 `f0cb36c` 完成真实 AIOS 与 Linux ThreshCore 联调。工作流记录四个独立角色进程，以及成功模型和工具调用的 Factory execution ID 与工作进程 PID。四项只读取证、六条复核消息和七次通过校验的模型输出均已归档。详细记录见[同版本复验](../validation_20261128/candidate-f0cb36c/REPORT.md)。
 
 为避免多个验证 Kernel 共用上游 `proc/` 目录，适配器把 AIOS execution 状态写到本次 `AIOS_RUN_DIR/aios-processes/`，每次运行分别保存。新运行数据不得覆盖历史基准目录。
