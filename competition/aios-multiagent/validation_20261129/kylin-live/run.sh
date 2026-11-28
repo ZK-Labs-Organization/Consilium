@@ -23,7 +23,7 @@ export AIOS_ROLE_REGISTRATION_TOKEN="$("$python" -c 'import secrets; print(secre
 export THRESHCORE_INTEGRATION_USERNAME=$("$python" -c 'import secrets; print("kylin_e2e_"+secrets.token_hex(5))')
 export THRESHCORE_INTEGRATION_PASSWORD="$("$python" -c 'import secrets; print(secrets.token_hex(24))')"
 "$python" - "$out" <<'PY'
-import hashlib, importlib.metadata, json, os, sys, platform, pathlib, requests
+import hashlib, json, os, sys, platform, pathlib, requests
 out=pathlib.Path(sys.argv[1])
 backend=os.environ["THRESHCORE_INTEGRATION_BASE"]
 endpoint=os.environ["AIOS_OLLAMA_HOST_OVERRIDE"]
@@ -43,13 +43,16 @@ version=http.get(endpoint+"/api/version",timeout=10)
 guest=(platform_api.json().get("data") or {}).get("platform") or {}
 model=next((row for row in tags.json().get("models",[]) if row.get("name")=="qwen2.5:7b"),{})
 aios=pathlib.Path(os.environ.get("AIOS_SOURCE_DIR") or pathlib.Path.home()/"aios-minimal/src/AIOS")
-source_hashes={name:hashlib.sha256((aios/name).read_bytes()).hexdigest() for name in (
+sdk=pathlib.Path(os.environ.get("CEREBRUM_SOURCE_DIR") or aios.parent/"Cerebrum")
+source_files={"aios/"+name:aios/name for name in (
     "runtime/launch.py","aios/scheduler/fifo_scheduler.py","aios/llm_core/adapter.py")}
+source_files.update({"cerebrum/"+name:sdk/name for name in (
+    "cerebrum/llm/apis.py","cerebrum/tool/apis.py")})
+source_hashes={name:hashlib.sha256(path.read_bytes()).hexdigest() for name,path in source_files.items()}
 write("preflight.json",{"backend":backend,"backend_health":health.json(),"guest_platform":guest,
                         "aios_host":platform.platform(),"model_endpoint":endpoint,"model_digest":model.get("digest"),
                         "ollama_version":version.json().get("version"),
-                        "aios_source_sha256":source_hashes,
-                        "cerebrum_version":importlib.metadata.version("cerebrum-aios"),
+                        "dependency_source_sha256":source_hashes,
                         "python":sys.version.split()[0]})
 require(health.status_code==200 and health.json().get("status")=="UP","Kylin backend health failed")
 require(guest.get("distributionId")=="kylin" and "loongarch64" in guest.get("osVersion",""),"target kernel is not Kylin LoongArch64")
