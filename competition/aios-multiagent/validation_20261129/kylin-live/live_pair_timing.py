@@ -19,11 +19,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kernel", required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--pairs", type=int, choices=(1, 2, 3, 4, 5), default=3)
+    parser.add_argument("--pairs", type=int, choices=range(1, 13), default=3)
+    parser.add_argument("--warmup", action="store_true")
     args = parser.parse_args()
     args.output_dir.mkdir()
     measurements = []
-    for pair in range(1, args.pairs + 1):
+    warmup = None
+    for pair in range(0 if args.warmup else 1, args.pairs + 1):
         order = (1, 4) if pair % 2 else (4, 1)
         grouped = {}
         for workers in order:
@@ -40,8 +42,12 @@ def main():
         serial, parallel = grouped[1], grouped[4]
         savings = (1 - parallel["seconds"] / serial["seconds"]
                    if all(row["status"] == "passed" and row["seconds"] for row in grouped.values()) else None)
-        measurements.append({"pair": pair, "order": order, "serial": serial, "parallel": parallel,
-                             "savings_fraction": savings})
+        measurement = {"pair": pair, "order": order, "serial": serial, "parallel": parallel,
+                       "savings_fraction": savings}
+        if pair == 0:
+            warmup = measurement
+        else:
+            measurements.append(measurement)
     successful = [row for row in measurements if row["savings_fraction"] is not None]
     summary = {
         "scope": "exploratory live observations; inputs sampled anew; elapsed time is not fixed-evidence performance",
@@ -49,10 +55,13 @@ def main():
         "serial_median_seconds": statistics.median(row["serial"]["seconds"] for row in successful) if successful else None,
         "parallel_median_seconds": statistics.median(row["parallel"]["seconds"] for row in successful) if successful else None,
         "median_paired_savings_fraction": statistics.median(row["savings_fraction"] for row in successful) if successful else None,
+        "passes_20_percent_gate": len(successful) == args.pairs
+        and statistics.median(row["savings_fraction"] for row in successful) >= 0.20,
+        "warmup": warmup,
         "measurements": measurements,
     }
     write(args.output_dir / "summary.json", summary)
-    print(json.dumps({key: val for key, val in summary.items() if key != "measurements"}), flush=True)
+    print(json.dumps({key: val for key, val in summary.items() if key not in ("measurements", "warmup")}), flush=True)
 
 
 if __name__ == "__main__":
