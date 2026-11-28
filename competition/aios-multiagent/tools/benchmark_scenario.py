@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import platform
 from pathlib import Path
 import random
@@ -20,6 +21,38 @@ from score_scenarios import score
 def percentile(values, fraction):
     ordered=sorted(values)
     return ordered[max(0, math.ceil(fraction*len(ordered))-1)] if ordered else None
+
+
+def source_head(project_root):
+    marker=project_root/'.git'
+    if marker.is_dir():
+        return subprocess.check_output(['git','-C',str(project_root),'rev-parse','HEAD'],
+                                        text=True,stderr=subprocess.DEVNULL).strip()
+    text=marker.read_text(encoding='utf-8').strip()
+    if not text.startswith('gitdir:'):
+        raise ValueError('malformed worktree gitdir pointer')
+    gitdir_text=text.split(':',1)[1].strip()
+    if os.name=='nt':
+        gitdir=Path(gitdir_text)
+    else:
+        gitdir=Path(subprocess.check_output(['wslpath','-u',gitdir_text],text=True).strip())
+    head=(gitdir/'HEAD').read_text(encoding='ascii').strip()
+    if not head.startswith('ref: '):
+        return head
+    ref=head[5:]
+    common_file=gitdir/'commondir'
+    common=(gitdir/common_file.read_text(encoding='ascii').strip()).resolve() if common_file.exists() else gitdir
+    for base in (gitdir,common):
+        ref_file=base/ref
+        if ref_file.is_file():
+            return ref_file.read_text(encoding='ascii').strip()
+    packed=common/'packed-refs'
+    if packed.is_file():
+        for line in packed.read_text(encoding='ascii',errors='replace').splitlines():
+            fields=line.split()
+            if len(fields)==2 and fields[1]==ref:
+                return fields[0]
+    raise ValueError('worktree HEAD reference could not be resolved')
 
 
 def execute(scenario, fixture_path, kernel, workers, output_dir, phase, pair=None):
@@ -62,9 +95,8 @@ def main():
     scenario=json.loads(fixture_path.read_text(encoding='utf-8'))
     project_root=Path(__file__).resolve().parents[3]
     try:
-        checked_out_commit=subprocess.check_output(
-            ['git','-C',str(project_root),'rev-parse','HEAD'],text=True,stderr=subprocess.DEVNULL).strip()
-    except (OSError,subprocess.CalledProcessError) as exc:
+        checked_out_commit=source_head(project_root)
+    except (OSError,subprocess.CalledProcessError,ValueError) as exc:
         parser.error('could not read the checked-out source commit: '+type(exc).__name__)
     if checked_out_commit != args.candidate_commit:
         parser.error('candidate commit does not match the checked-out HEAD')

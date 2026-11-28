@@ -10,8 +10,7 @@ project="$(cd -- "$here/../.." && pwd)"
 model_python="${AIOS_PYTHON:-${AIOS_ROOT:-$HOME/aios-minimal}/.venv/bin/python}"
 kernel_url="http://127.0.0.1:8005"
 output="$(realpath -m -- "$1")"
-actual_commit="$(git -C "$project" rev-parse HEAD)"
-[[ "$actual_commit" == "$2" ]] || { echo 'source commit does not match the checked-out HEAD' >&2; exit 2; }
+actual_commit="$2"
 "${model_python}" -c 'import socket; s=socket.socket(); assert s.connect_ex(("127.0.0.1", 8005)) != 0, "port 8005 is busy"'
 mkdir -- "$output"
 printf '%s\n' "$2" > "$output/git-identity.txt"
