@@ -9,6 +9,7 @@ import json
 import logging
 import os
 from pathlib import Path
+from queue import Empty
 import re
 import secrets
 import select
@@ -21,6 +22,7 @@ import time
 import uuid
 
 import requests
+from cerebrum.llm.apis import LLMResponse
 from cerebrum.tool.apis import ToolResponse
 from fastapi import Header, HTTPException
 
@@ -231,6 +233,38 @@ from native_factory import (use_process_factory, shutdown_process_factory,
                             process_factory_status, register_agent_task_payload)
 _aios_agent_hooks.useFactory = use_process_factory
 
+# The native FIFO path releases a model group only after its slowest call.
+# On the isolated, stateless Ollama endpoint, dequeue one request per worker
+# so completed agents can unblock dependent tasks immediately.
+LLM_QUEUE_WORKERS = 4 if os.environ.get("AIOS_INTEGRATION_LLM_WORKERS") == "4" else 1
+if LLM_QUEUE_WORKERS == 4:
+    if not os.environ.get("AIOS_OLLAMA_HOST_OVERRIDE") or config.get_llms_config().get("use_context_manager"):
+        raise RuntimeError("Concurrent LLM dispatch requires isolated Ollama and stateless AIOS")
+    from aios.scheduler.fifo_scheduler import FIFOScheduler
+
+    def process_llm_requests(self):
+        while self.active:
+            try:
+                syscall = self.get_llm_syscall()
+            except Empty:
+                continue
+            logging.info("LLM_WORKER_START agent=%s worker=%s", syscall.agent_name, threading.current_thread().name)
+            try:
+                self.llm.execute_llm_syscalls([syscall])
+                if not syscall.event.is_set():
+                    raise RuntimeError("AIOS returned without completing the LLM syscall")
+            except Exception:
+                logging.exception("AIOS LLM dispatch failed")
+                syscall.set_status("error")
+                syscall.set_response(LLMResponse(response_message=None, error="AIOS LLM dispatch failed",
+                                                 finished=True, status_code=500))
+                syscall.set_end_time(time.time())
+                syscall.event.set()
+            finally:
+                logging.info("LLM_WORKER_END agent=%s worker=%s", syscall.agent_name, threading.current_thread().name)
+
+    FIFOScheduler.process_llm_requests = process_llm_requests
+
 from runtime import launch
 
 app = launch.app
@@ -296,6 +330,15 @@ for _worker_index in range(1, 4):
     _scheduler.processing_threads[_worker_name] = _worker
     _worker.start()
 
+if LLM_QUEUE_WORKERS == 4:
+    if "qwen2.5:7b" not in _scheduler.llm.available_llm_names:
+        raise RuntimeError("Concurrent dispatch requires the preloaded qwen2.5:7b model route")
+    for _worker_index in range(1, LLM_QUEUE_WORKERS):
+        _worker_name = f"integration_llm_worker_{_worker_index}"
+        _worker = threading.Thread(target=_scheduler.process_llm_requests, name=_worker_name, daemon=True)
+        _scheduler.processing_threads[_worker_name] = _worker
+        _worker.start()
+
 # Upstream's tool branch constructs ToolQuery(params=..., operation_type=...),
 # inconsistent with installed Cerebrum ToolQuery(tool_calls=...). Keep the fix
 # isolated here; LLMQuery is forwarded intact to preserve temperature/token caps.
@@ -311,6 +354,8 @@ async def integration_status():
                 sorted(LINUX_ACTIONS) if LINUX_MODE else []),
             "backend": BASE, "model_endpoint": MODEL_ENDPOINT, "tool_queue_workers": 4,
             "tool_dispatch": "local read-only workers over AIOS tool queue",
+            "llm_queue_workers": LLM_QUEUE_WORKERS,
+            "llm_dispatch": "request-scoped native adapter" if LLM_QUEUE_WORKERS == 4 else "native grouped FIFO",
             "agent_factory": process_factory_status(), "write_enabled": False,
             "role_acl_enabled": bool(_role_registration_token),
             "role_action_allowlist": {role: sorted(actions) for role, actions in ROLE_ACTIONS.items()}}
@@ -346,6 +391,9 @@ async def query(request: launch.QueryRequest):
         access_event(kind="syscall_denied", agent_id=str(agent_id)[:80], role=None,
                      action=None, allowed=False, reason="unregistered_agent")
         raise HTTPException(403, "Unregistered Agent identity")
+    if request.query_type == "llm" and LLM_QUEUE_WORKERS == 4:
+        if request.query_data.llms != [{"name": "qwen2.5:7b", "backend": "ollama"}]:
+            raise HTTPException(403, "Concurrent dispatch requires the pinned validation model")
     if request.query_type == "tool":
         calls = request.query_data.tool_calls
         if len(calls) != 1 or calls[0].get("name") != "threshcore/read_only":
