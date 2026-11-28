@@ -11,6 +11,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 
 USER = "consiliume2e"
 FAMILIES = ("symlink_loop", "readonly_mount", "socket_collision", "existing_file",
@@ -174,9 +175,18 @@ def unit_capture(unit, program, operations):
     result = run("systemd-run", "--quiet", "--wait", f"--unit={unit}",
                  f"--property=User={USER}", "--setenv=LC_ALL=C", "/usr/bin/python3", program,
                  json.dumps(operations), check=False)
-    plain = run("journalctl", "-u", unit + ".service", "--no-pager", "-o", "cat").stdout
+    deadline = time.monotonic() + 5
+    while True:
+        plain = run("journalctl", "-u", unit + ".service", "--no-pager", "-o", "cat").stdout
+        try:
+            observed = observations(plain)
+            break
+        except ValueError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.15)
     details = run("journalctl", "-u", unit + ".service", "--no-pager", "-o", "short-iso").stdout
-    return result.returncode, observations(plain), details
+    return result.returncode, observed, details
 
 
 def verify_repairs(scenario, program):
