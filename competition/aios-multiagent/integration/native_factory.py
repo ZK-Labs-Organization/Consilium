@@ -11,7 +11,7 @@ from aios.hooks.stores import processes as ProcessStore
 from aios.hooks.types.agent import AgentSubmitDeclaration, FactoryParams
 from aios.hooks.utils.validate import validate
 
-from native_agents import run_registered_agent
+from native_agents import ROLE_NAMES, run_registered_agent
 
 
 _executor: ProcessPoolExecutor | None = None
@@ -39,7 +39,7 @@ def use_process_factory(params: FactoryParams):
     @validate(AgentSubmitDeclaration)
     def submit_agent(declaration_params: AgentSubmitDeclaration) -> int:
         name = declaration_params.agent_name
-        if name not in {"consilium/disk", "consilium/log", "consilium/service", "consilium/safety"}:
+        if name not in ROLE_NAMES:
             raise ValueError("Agent name is not registered in the local Consilium Agent Factory")
         task_input = declaration_params.task_input
         if not isinstance(task_input, dict) or set(task_input) != {"task_token"}:
@@ -76,8 +76,7 @@ def shutdown_process_factory():
 
 def process_factory_status():
     return {"enabled": _executor is not None, "executor": "ProcessPoolExecutor",
-            "max_workers": _max_workers, "registered_agents": [
-                "consilium/disk", "consilium/log", "consilium/service", "consilium/safety"]}
+            "max_workers": _max_workers, "registered_agents": list(ROLE_NAMES)}
 
 
 def register_agent_task_payload(agent_name: str, payload: dict) -> str:

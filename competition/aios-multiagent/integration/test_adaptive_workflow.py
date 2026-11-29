@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 from fastapi.testclient import TestClient
 
 from adaptive_workflow import DiagnosticRequest, run
-from agents import AGENT_SPECS, Agent
+from agents import AGENT_SPECS, Agent, create_agent_team
 from dashboard import create_app
 from model_resources import PRIMARY, SECONDARY, resource_snapshot
 from role_access import role_action_allowed, valid_service_unit
@@ -75,6 +75,19 @@ class AdaptiveWorkflowTests(TestCase):
               patch("adaptive_workflow.requests.get", side_effect=get)):
             result = run("http://localhost:8007", DiagnosticRequest.parse(request or {}))
         return result, tool_calls, model_calls, agents
+
+    def test_process_roles_can_start_alone_then_bind_a_new_peer(self):
+        team = create_agent_team(process_isolated=True, roles=("generalist",))
+        try:
+            self.assertEqual(["generalist"], list(team))
+            team.update(create_agent_team(process_isolated=True, roles=("service",)))
+            for agent in team.values():
+                agent.bind_peer_ids(team)
+            msg = team["generalist"].send_message(team["service"], "test", "question", ["E3"], {})
+            self.assertEqual(team["service"].agent_id, msg["to_agent_id"])
+        finally:
+            for agent in team.values():
+                agent.close()
 
     def test_l1_keeps_one_agent_and_model(self):
         report, tools, models, agents = self.execute()

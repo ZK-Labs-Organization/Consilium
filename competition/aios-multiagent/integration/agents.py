@@ -450,7 +450,8 @@ class ProcessAgentHandle:
                 return response.get("value")
 
     def bind_peer_ids(self, agents_by_role):
-        self.peer_agent_ids = {role: agents_by_role[role].agent_id for role in self.peer_roles}
+        self.peer_agent_ids = {role: agents_by_role[role].agent_id for role in self.peer_roles
+                               if role in agents_by_role}
         self._rpc("bind_peer_ids", self.peer_agent_ids)
 
     @property
