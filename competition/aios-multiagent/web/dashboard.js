@@ -500,12 +500,17 @@ function renderResult(snapshot, evidence, pairedReviews, callStats) {
   const causeStates = {supported: "证据支持以下候选原因", unresolved: "原因待查",
     not_applicable: "未观测到目标故障"};
   const candidates = safeArray(final.root_candidates);
+  const evidenceChain = safeArray(final.evidence_chain);
+  const chainHtml = evidenceChain.length ? '<ul class="root-cause-list">' + evidenceChain.map(item =>
+    '<li>' + escapeHtml("失败操作路径 " + item.operation_path + " · 致因对象 " + item.path) +
+    ' · ' + refs([...new Set([item.status_ref, item.operation_ref, item.path_ref].filter(Boolean))], "evidence") +
+    '</li>').join('') + '</ul>' : '';
   const conclusionHtml = target?.unit ? '<section class="result-description"><p>目标服务 ' +
     escapeHtml(target.unit) + ' · ' + escapeHtml(states[target.status] || states.unknown) + '</p><p>' +
     escapeHtml(causeStates[final.cause_status] || causeStates.unresolved) + '</p>' +
     (candidates.length ? '<ul class="root-cause-list">' + candidates.map(root =>
       '<li>' + escapeHtml(root.path) + (root.errno ? ' · ' + escapeHtml(root.errno) : '') +
-      ' · ' + escapeHtml(root.evidence_ref) + '</li>').join('') + '</ul>' : '') + '</section>' : '';
+      ' · ' + escapeHtml(root.evidence_ref) + '</li>').join('') + '</ul>' : '') + chainHtml + '</section>' : '';
   const html = '<div class="finding-label ' + (status === "passed" ? "needs-review" : "") + '">' + escapeHtml(label) + "</div>" +
     '<div class="result-label">' + escapeHtml(title) + "</div>" +
     conclusionHtml + '<p class="result-description">' +

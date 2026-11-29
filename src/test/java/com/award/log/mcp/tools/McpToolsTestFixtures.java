@@ -91,7 +91,8 @@ final class McpToolsTestFixtures {
     }
 
     static SystemdTool systemdTool(ExecutorService executor) {
-        return new SystemdTool(executor, objectMapper(), minPrivilegeExecutor(executor), serviceRestartTool(executor));
+        return new SystemdTool(executor, objectMapper(), minPrivilegeExecutor(executor), serviceRestartTool(executor),
+                opsPathPolicy());
     }
 
     static ServiceOpsTool serviceOpsTool(ExecutorService executor) {

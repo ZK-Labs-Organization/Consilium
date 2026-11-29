@@ -45,7 +45,20 @@ def _permission(component, user, bit):
     return by_group if by_group == by_other else None
 
 
+def requires_components(operation):
+    error = operation.get("errno")
+    return error in DIRECTORY_ERRORS or (error == errno.EPERM and operation.get("action") == "unlink")
+
+
 def observed_blocker(error, target, action, path_rows, user):
+    if error == errno.EPERM and action == "unlink":
+        by_path = {row["path"]: row for row in path_rows}
+        parent = by_path.get(str(PurePosixPath(target).parent), {})
+        leaf = by_path.get(target, {})
+        if (user and user != "root" and parent.get("mode", "").endswith(("t", "T"))
+                and "owner" in leaf and user not in (parent.get("owner"), leaf["owner"])):
+            return target
+        return None
     for component in path_rows:
         path = component["path"]
         leaf = path == target
@@ -68,29 +81,21 @@ def observed_blocker(error, target, action, path_rows, user):
 def path_chain(candidates, operations, metadata, user, status_ref, operation_ref, path_ref):
     """Return per-claim evidence only if every recorded failure has a matching claim."""
     failures = [op for op in operations if "errno" in op]
-    found = set()
     chain = []
-    for candidate in candidates:
-        match = None
-        for index, op in enumerate(failures):
-            if index in found or op["errno"] != candidate["errno"]:
+    verified = set()
+    for op in failures:
+        for target in op["paths"]:
+            component_rows = metadata.get(target, [])
+            object_path = (observed_blocker(op["errno"], target, op["action"], component_rows, user)
+                           if requires_components(op) else target)
+            key = (object_path, op["errno"])
+            if not any((row["path"], row["errno"]) == key for row in candidates):
                 continue
-            for target in op["paths"]:
-                component_rows = metadata.get(target, [])
-                if op["errno"] in DIRECTORY_ERRORS:
-                    object_path = observed_blocker(op["errno"], target, op["action"], component_rows, user)
-                else:
-                    object_path = target
-                if candidate["path"] == object_path:
-                    match = (index, target, bool(component_rows))
-                    break
-            if match:
-                break
-        if match is None:
+            verified.add(key)
+            chain.append({"path": object_path, "operation_path": target, "errno": op["errno"],
+                          "status_ref": status_ref, "operation_ref": operation_ref,
+                          **({"path_ref": path_ref} if component_rows else {})})
+            break
+        else:
             return []
-        index, target, has_metadata = match
-        found.add(index)
-        chain.append({"path": candidate["path"], "operation_path": target, "errno": candidate["errno"],
-                      "status_ref": status_ref, "operation_ref": operation_ref,
-                      **({"path_ref": path_ref} if has_metadata else {})})
-    return chain if len(found) == len(failures) else []
+    return chain if verified == {(row["path"], row["errno"]) for row in candidates} else []

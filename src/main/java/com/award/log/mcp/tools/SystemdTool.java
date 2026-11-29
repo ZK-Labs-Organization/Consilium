@@ -3,6 +3,7 @@ package com.award.log.mcp.tools;
 import com.award.log.mcp.AbstractCommandExecutor;
 import com.award.log.mcp.McpToolResponses;
 import com.award.log.mcp.MinPrivilegeExecutor;
+import com.award.log.security.OpsPathPolicy;
 import com.award.log.util.OsRuntime;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -32,17 +33,19 @@ public class SystemdTool extends AbstractCommandExecutor {
     private final ObjectMapper objectMapper;
     private final MinPrivilegeExecutor minPrivilegeExecutor;
     private final ServiceRestartTool serviceRestartTool;
+    private final OpsPathPolicy opsPathPolicy;
 
     @Autowired
     public SystemdTool(
             @Autowired(required = false) ExecutorService mcpToolExecutor,
             ObjectMapper objectMapper,
             MinPrivilegeExecutor minPrivilegeExecutor,
-            ServiceRestartTool serviceRestartTool) {
+            ServiceRestartTool serviceRestartTool, OpsPathPolicy opsPathPolicy) {
         super(mcpToolExecutor != null ? mcpToolExecutor : Executors.newCachedThreadPool());
         this.objectMapper = objectMapper;
         this.minPrivilegeExecutor = minPrivilegeExecutor;
         this.serviceRestartTool = serviceRestartTool;
+        this.opsPathPolicy = opsPathPolicy;
     }
 
     @Tool(name = "listFailedSystemdUnits",
@@ -119,6 +122,12 @@ public class SystemdTool extends AbstractCommandExecutor {
             out = out.substring(0, MAX_OUTPUT) + "\n...[truncated]";
         }
         body.put("output", out != null ? out : "");
+        if ("service-status".equals(tool) && !OsRuntime.isWindows()) {
+            var observations = ServicePathEvidence.fromStatus(out, opsPathPolicy::isAllowedLogReadPath);
+            if (!observations.isEmpty()) {
+                body.put("path_evidence", observations);
+            }
+        }
         if (!r.success() && r.error() != null) {
             body.put("stderr", r.error());
         }

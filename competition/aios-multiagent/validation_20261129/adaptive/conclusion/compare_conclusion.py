@@ -12,7 +12,7 @@ sys.path.insert(0, str(HERE.parent / "contrast"))
 from compare import ARMS, ReplayRun, load, predict, schema
 from adaptive_workflow import assessment_json, candidate_schema, diagnostic_conclusion
 from capture_batch import sha, write
-from path_evidence import DIRECTORY_ERRORS, path_chain, path_components
+from path_evidence import path_chain, path_components, requires_components
 
 MATCHED_ARMS = ("fixed_l1", "fixed_l2", "fixed_l4")
 
@@ -99,25 +99,34 @@ class PathReplay(ConclusionReplay):
                 " For a read failure caused by a missing path component, find the first missing entry in A3. "
                 "For ENOTDIR find the first non-directory ancestor. For EACCES check traverse permissions on "
                 "ancestors and read permission on the leaf against E3 effective_user. If such failure has no "
-                "usable A3, leave the cause unset. Use A3 as evidence for each path claim and cite E3 and A2 "
+                "usable A3, leave the cause unset. For a sticky-directory unlink denied with EPERM the affected "
+                "object is the entry whose ownership prevents removal. Check the metadata. "
+                "Use A3 as evidence for each path claim and cite E3 and A2 "
                 "for the target and failed operation. Always select the causal component yourself."
             )
 
+    def before_assessment(self):
+        if self.path_enabled and self.path_operations():
+            self.collect(("safety",), "directory_metadata_before_diagnosis")
+
+    def path_operations(self):
+        operations = super().visible_evidence().get("A2", {}).get("operation_results", [])
+        return [op for op in operations if requires_components(op)]
+
     def signals(self):
         more, conflict = super().signals()
-        if self.path_enabled:
-            visible = self.visible_evidence()
-            observations = visible.get("A2", {}).get("operation_results", [])
-            if any(op.get("errno") in DIRECTORY_ERRORS for op in observations) and "A3" not in visible:
-                # Fetch path metadata before generic neighboring logs compete for the follow-up.
-                more.insert(0, "safety")
+        if self.path_enabled and self.path_operations():
+            if "A3" not in super().visible_evidence():
+                return ["safety", *more], conflict
+            return [name for name in more if name != "log"], conflict
         return more, conflict
 
     def visible_evidence(self):
         visible = super().visible_evidence()
         if self.path_enabled and "A3" in visible:
+            failed_paths = {path for op in visible.get("A2", {}).get("operation_results", []) if "errno" in op for path in op["paths"]}
             visible["A3"] = [{"operation_path": entry["operation_path"], "components": path_components(entry)}
-                             for entry in visible["A3"]]
+                             for entry in visible["A3"] if entry["operation_path"] in failed_paths]
         return visible
 
     def conclusion(self, assessment):

@@ -12,6 +12,7 @@ import requests
 from agents import create_agent_team
 from live_workflow import ROLES, digest, observation
 from model_resources import PRIMARY, SECONDARY
+from path_evidence import path_chain
 from probe import checked
 from role_access import register_agent_team, valid_service_unit
 from workflow import Runtime, Task
@@ -68,6 +69,12 @@ def normalize_observation(domain, action, raw, unit):
     elif detailed_service:
         match = re.search(r"^\s*Active:\s*(\w+)", context.get("output", "").split("\n\n", 1)[0], re.M)
         facts["unit_state"] = match.group(1) if match else "unknown"
+        if facts["unit_state"] == "failed":
+            output = context.get("output", "")
+            facts["directory_failure_observed"] = bool(context.get("path_evidence") or re.search(
+                r":\s*(?:Not a directory|No such file or directory|Permission denied)\s*$", output, re.I | re.M))
+            if "path_evidence" in context:
+                context = {"path_evidence": context["path_evidence"], **context}
     elif domain == "service":
         names = []
         for line in context.get("output", "").splitlines():
@@ -331,7 +338,10 @@ class AdaptiveRun:
                        "For a failed unit, mark state sufficient only when evidence supports the causal explanation. "
                        "If a causal object has an absolute path, list it in root_candidates with its cited observation "
                        "and the observed numeric errno if present; use null for unknown errno. An error can occur at a child of the "
-                       "causal object. Leave root_candidates empty for routine healthy or unknown-target observations. "
+                       "causal object. Take path_evidence as literal path observations; distinguish the first missing "
+                       "or non-directory component from the reported failed operation path. Do not assert a cause from "
+                       "a path error without the relevant component evidence. "
+                       "Leave root_candidates empty for routine healthy or unknown-target observations. "
                        "Cite observed IDs and request only missing evidence. A routine status request with a known state "
                        "can be sufficient without proving a cause. Keep an unresolved incident provisional. "
                        "Use an empty followup array when no more observations are required. Keep the summary within "
@@ -370,7 +380,8 @@ class AdaptiveRun:
         failed = bool(service.get("failed_unit_ids") or service.get("failed_state_observed"))
         pressure = bool(disk.get("pressure_mounts"))
         noisy = log.get("anomaly_count", 0) > 0
-        more = ["log"] if failed or pressure else []
+        target_path_failure = service.get("directory_failure_observed") is True
+        more = ["log"] if pressure or (failed and not target_path_failure) else []
         if noisy and "E3" not in self.evidence:
             more.append("service")
         return more, (failed and pressure) or (noisy and "E3" in self.evidence and not failed)
@@ -393,6 +404,9 @@ class AdaptiveRun:
             self.limit(data.get("reason", "secondary_unavailable"))
         return data
 
+    def before_assessment(self):
+        """Allow a workflow to retrieve discriminating evidence before its first hypothesis."""
+
     def perform(self):
         response = requests.get(self.kernel + "/integration/status", timeout=10)
         response.raise_for_status()
@@ -406,6 +420,7 @@ class AdaptiveRun:
         self.collect(selected, "initial_task_dependencies")
         if not self.evidence:
             return
+        self.before_assessment()
         assessment = self.assess(PRIMARY, "initial_assessment")
         wave = 0
         while wave < FOLLOWUP_LIMIT:
@@ -448,16 +463,28 @@ class AdaptiveRun:
         return any(ACTIONS[name][1] not in collected for name in (assessment or {}).get("followup", []))
 
     def conclusion(self, assessment):
-        final = diagnostic_conclusion(self.unit, self.evidence.get("E3"), assessment,
+        service = self.evidence.get("E3", {})
+        final = diagnostic_conclusion(self.unit, service, assessment,
                                       self.pending_evidence(assessment), self.evidence)
-        if final["cause_status"] == "supported":
-            for candidate in final["root_candidates"]:
-                cited = self.evidence[candidate["evidence_ref"]]["model_input"]
-                rendered = json.dumps(cited, ensure_ascii=False)[:3200]
-                pattern = r"(?<![\w/-])" + re.escape(candidate["path"]) + r"(?=$|[^\w.-])"
-                if not re.search(pattern, rendered):
-                    final["cause_status"] = "unresolved"
-                    break
+        if final["cause_status"] != "supported":
+            return final
+        if service.get("facts", {}).get("directory_failure_observed"):
+            rows = service["model_input"].get("path_evidence", [])
+            operations = [{"paths": [row["operation_path"]], "errno": row["errno"], "action": "unknown"}
+                          for row in rows]
+            final["evidence_chain"] = path_chain(
+                final["root_candidates"], operations, {row["operation_path"]: row["components"] for row in rows},
+                None, "E3", "E3", "E3")
+            if not final["evidence_chain"]:
+                final["cause_status"] = "unresolved"
+            return final
+        for candidate in final["root_candidates"]:
+            cited = self.evidence[candidate["evidence_ref"]]["model_input"]
+            rendered = json.dumps(cited, ensure_ascii=False)[:3200]
+            pattern = r"(?<![\w/-])" + re.escape(candidate["path"]) + r"(?=$|[^\w.-])"
+            if not re.search(pattern, rendered):
+                final["cause_status"] = "unresolved"
+                break
         return final
 
     def report(self):
