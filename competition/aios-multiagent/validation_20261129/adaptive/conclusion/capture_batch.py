@@ -1,0 +1,148 @@
+"""Freeze real Kylin service traces and their separately recorded truth."""
+import argparse
+from collections import Counter
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+
+OLD = Path(__file__).resolve().parents[2] / "kylin-live/paper_guest_cases.py"
+FAMILIES = ("ancestor_file", "missing_ancestor", "denied_ancestor", "sticky_owner",
+            "ancestor_and_sticky", "missing_and_denied", "healthy_clean", "healthy_neighbor_error")
+VARIANTS = 5
+EXTENSION = r"""
+FAMILIES = ("ancestor_file", "missing_ancestor", "denied_ancestor", "sticky_owner",
+            "ancestor_and_sticky", "missing_and_denied", "healthy_clean", "healthy_neighbor_error")
+VARIANTS = 5
+ParentScenario = Scenario
+capture_full = make_case
+PROBE = PROBE.replace('        elif action == "rmdir":',
+                     '        elif action == "unlink":\n            os.unlink(paths[0])\n        elif action == "rmdir":')
+
+class Scenario(ParentScenario):
+    def ancestor_file(self):
+        parent = self.root / ("export" if self.variant % 2 else "stage")
+        target = parent / "release.conf"
+        self.add("read", target)
+        def on():
+            if parent.is_dir():
+                target.unlink()
+                parent.rmdir()
+            parent.write_text("not a directory\n")
+        def off():
+            parent.unlink()
+            parent.mkdir()
+            target.write_text("ready\n")
+        self.fault(errno.ENOTDIR, parent, on, off)
+
+    def missing_ancestor(self):
+        parent = self.root / ("generated" if self.variant % 2 else "snapshots")
+        target = parent / "manifest.json"
+        self.add("read", target)
+        def on():
+            if parent.exists():
+                target.unlink()
+                parent.rmdir()
+        def off():
+            parent.mkdir()
+            target.write_text("{}\n")
+        self.fault(errno.ENOENT, parent, on, off)
+
+    def denied_ancestor(self):
+        parent = self.root / ("restricted" if self.variant % 2 else "secrets")
+        parent.mkdir()
+        target = parent / "config"
+        target.write_text("fixture\n")
+        self.add("read", target)
+        self.fault(errno.EACCES, parent, lambda: parent.chmod(0o700), lambda: parent.chmod(0o755))
+
+    def sticky_owner(self):
+        parent = self.root / ("exchange" if self.variant % 2 else "leases")
+        parent.mkdir()
+        target = parent / "lease"
+        self.add("unlink", target)
+        def on():
+            target.write_text("held\n")
+            parent.chmod(0o1777)
+        def off():
+            parent.chmod(0o777)
+        self.fault(errno.EPERM, target, on, off)
+
+    def arrange(self, family):
+        pairs = {"ancestor_and_sticky": (self.ancestor_file, self.sticky_owner),
+                 "missing_and_denied": (self.missing_ancestor, self.denied_ancestor)}
+        if family in pairs:
+            methods = pairs[family]
+            for method in reversed(methods) if self.variant % 2 else methods:
+                method()
+            if self.variant >= 2:
+                self.healthy()
+        else:
+            super().arrange(family)
+
+
+def make_case(case, family, variant, base, program):
+    evidence, truth, repairs = capture_full(case, family, variant, base, program)
+    truth["observation_class"] = "healthy" if not truth["roots"] else "diagnosable"
+    if truth["roots"] and variant == 4:
+        # Keep the target exit and the real neighbor window. This replay simulates
+        # telemetry retention that captured no operation-level or path observations.
+        truth["observation_class"] = "insufficient"
+        service = evidence["initial"]["E3"]
+        service.pop("operations")
+        service["operation_details_available"] = False
+        evidence["initial"]["E2"].pop("target_window_excerpt")
+        evidence["followup"].update(A1=[], A3=[], A2={"unit": service["unit"],
+                                      "journal_available": False, "operation_results": []})
+    return evidence, truth, repairs
+"""
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def write(path, value):
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--key", type=Path, required=True)
+    args = parser.parse_args()
+    guest = OLD.read_text(encoding="utf-8").rsplit('if __name__ == "__main__":', 1)[0]
+    guest = guest.replace('            disk.append({"operation_path": path,',
+                          '            while not device_path.exists():\n'
+                          '                device_path = device_path.parent\n'
+                          '            disk.append({"operation_path": path,')
+    guest = (guest.replace("{group}:{variant}:2026", "{group}:{variant}:conclusion-v1")
+             + EXTENSION + "\nmain()\n").encode()
+    args.out.mkdir()
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    write(args.out / "capture.json", {"commit": commit, "guest_sha256": sha(guest)})
+    child = subprocess.run(["ssh.exe", "-p", "10023", "-i", str(args.key), "-o", "BatchMode=yes",
+                            "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=yes",
+                            "root@127.0.0.1", "/usr/bin/python3", "-"],
+                           input=guest, capture_output=True, timeout=900)
+    (args.out / "capture.stderr.txt").write_bytes(child.stderr.replace(b"\r\n", b"\n"))
+    if child.returncode:
+        (args.out / "capture.partial.txt").write_bytes(child.stdout)
+        child.check_returncode()
+    data = json.loads(child.stdout)
+    counts = Counter(item["group"] for item in data["truth"].values())
+    classes = Counter(item["observation_class"] for item in data["truth"].values())
+    if (counts != dict.fromkeys(FAMILIES, VARIANTS) or classes != {"healthy": 10, "diagnosable": 24, "insufficient": 6}
+            or not data["inputs"].keys() == data["truth"].keys() == data["interventions"].keys()):
+        raise ValueError("capture differs from the frozen sample plan")
+    for field in ("inputs", "truth", "interventions"):
+        write(args.out / f"{field}.json", data[field])
+    write(args.out / "manifest.json", {"capture": commit, "platform": data["platform"], "cases": len(data["inputs"]),
+          "families": counts, "observation_classes": classes,
+          **{field + "_sha256": sha((args.out / f"{field}.json").read_bytes())
+             for field in ("inputs", "truth", "interventions")}})
+    print(f"Frozen {len(data['inputs'])} cases with verified interventions.")
+
+
+if __name__ == "__main__":
+    main()
