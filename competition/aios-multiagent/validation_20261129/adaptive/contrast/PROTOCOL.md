@@ -20,5 +20,5 @@
 
 ```bash
 base=competition/aios-multiagent/validation_20261129/adaptive/contrast
-bash "$base/run.sh" "$base/holdout-20261129" "$base/result-next"
+bash "$base/run.sh" "$base/holdout" "$base/result-next"
 ```

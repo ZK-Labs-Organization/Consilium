@@ -56,11 +56,13 @@ class Scenario(OriginalScenario):
         def on():
             with socket.socket(socket.AF_UNIX) as sock:
                 sock.bind(str(path))
+            path.chmod(0o777)
         def off():
             path.unlink()
             self.listener = socket.socket(socket.AF_UNIX)
             self.listener.bind(str(path))
             self.listener.listen(1)
+            path.chmod(0o777)
         self.fault(errno.ECONNREFUSED, path, on, off)
 
     def rmdir_link(self):
@@ -122,6 +124,7 @@ def main():
     args = parser.parse_args()
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     guest = OLD.read_text(encoding="utf-8").rsplit('if __name__ == "__main__":', 1)[0]
+    guest = guest.replace("{group}:{variant}:2026", "{group}:{variant}:adaptive-v1")
     guest = (guest + EXTENSION + "\nmain()\n").encode()
     args.out.mkdir()
     write(args.out / "capture.json", {"commit": head, "guest_sha256": digest(guest)})
