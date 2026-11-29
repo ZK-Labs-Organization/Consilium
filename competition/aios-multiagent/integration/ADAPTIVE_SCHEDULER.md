@@ -13,6 +13,24 @@
 
 第二模型只有在配置生效、模型已安装，且完整驻留合适的 GPU 或测得足够的显存余量时才可调度。遥测未知、模型失败或预算不足时，审计写入原因，结论保留人工复核。默认预算为最多 5 次模型调用、1,920 个生成 token 的分配额度、8 次工具调度、2 批追加取证，120 秒后停止接纳新工作。已开始的调用使用原有请求超时。所有执行链继续通过 AIOS Native Agent Factory、Cerebrum 和只读 ThreshCore 适配器。
 
+```mermaid
+flowchart TD
+    A["读取任务范围、风险和预算"] --> B{"需要跨域取证？"}
+    B -->|否| C["L1 主诊断读取证据"]
+    B -->|是| D["L2 专员并行取证"]
+    C --> E["Qwen 初判与证据检查"]
+    D --> E
+    E --> F{"仍需复核且模型资源可用？"}
+    E -->|发现新取证依赖| B
+    F -->|是，单 Agent| G["L3 Llama 复核"]
+    F -->|是，多个 Agent| H["L4 Llama 复核"]
+    G --> I{"复核要求追加证据？"}
+    H --> I
+    I -->|是| B
+    I -->|否| J["Qwen 定稿与审计"]
+    F -->|否| K["生成报告或标记人工复核"]
+```
+
 ## 启用双模型
 
 让 AIOS 可以访问本机隔离 Ollama 的 11436 端口，其中预装 `qwen2.5:7b` 和 `llama3.1:8b`。Windows 宿主与 WSL2 分开时使用专用虚拟网卡转发。Kernel 启动环境增加以下设置。独立 Ollama 的双模型驻留可使用 `OLLAMA_MAX_LOADED_MODELS=2`。
@@ -51,3 +69,5 @@ python competition/aios-multiagent/integration/adaptive_workflow.py \
 ```
 
 审计的 `strategy.history` 记录模式和变化原因，时间线记录 `STRATEGY`、`RESOURCE_DECISION` 和 `MODEL_ROUTE`。高风险、复核不足和未解决的证据请求保留 `needs_human_review`。现场输出可给出模型分析，确认根因与写操作权限继续由证据和审批边界保护。
+
+[功能验证和审计记录](../validation_20261129/adaptive/REPORT.md)
