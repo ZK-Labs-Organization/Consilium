@@ -85,6 +85,10 @@ def decode(message, refs):
 
 
 class ReplayRun(AdaptiveRun):
+    prompt = PROMPT
+    response_schema = staticmethod(schema)
+    decode_response = staticmethod(decode)
+
     def __init__(self, kernel, packet, arm):
         target = packet["initial"]["E3"]["unit"]
         super().__init__(kernel, DiagnosticRequest.parse({"target_unit": target}))
@@ -148,22 +152,26 @@ class ReplayRun(AdaptiveRun):
             self.emit("EVIDENCE", task=task, evidence=row)
         return True
 
+    def visible_evidence(self):
+        visible = {}
+        for item in self.evidence.values():
+            visible.update(item["model_input"])
+        return visible
+
     def assess(self, model, phase, prior=None):
         if not self.can_infer():
             self.limit("inference_or_time_budget")
             return None
         self.model_count += 1
         domains = sorted(self.evidence)
-        visible = {}
-        for item in self.evidence.values():
-            visible.update(item["model_input"])
+        visible = self.visible_evidence()
         refs = sorted(visible)
         query = LLMQuery(
             llms=[{"name": model, "backend": "ollama"}], temperature=0, max_new_tokens=OUTPUT_LIMIT,
             action_type="chat_with_json_output", message_return_type="json",
             response_format={"type": "json_schema", "json_schema": {
-                "name": "holdout_diagnosis", "strict": True, "schema": schema(refs)}},
-            messages=[{"role": "system", "content": PROMPT},
+                "name": "holdout_diagnosis", "strict": True, "schema": self.response_schema(refs)}},
+            messages=[{"role": "system", "content": self.prompt},
                       {"role": "user", "content": json.dumps({"target_unit": self.unit, "stage": phase,
                           "evidence": visible, "previous": prior}, ensure_ascii=False)}])
         row = {"model": model, "phase": phase, "evidence": refs, "request": query.model_dump()}
@@ -173,7 +181,7 @@ class ReplayRun(AdaptiveRun):
             try:
                 content = checked(agent.call_model_query(phase, domains, row["request"], self.kernel))
                 row["response"] = content
-                report = decode(content, refs)
+                report = self.decode_response(content, refs)
             except Exception as error:
                 row["failure"] = type(error).__name__
                 agent.record_model_validation(phase, False, type(error).__name__)
@@ -221,8 +229,8 @@ class ReplayRun(AdaptiveRun):
             "limitations": self.limits}
 
 
-def run_one(kernel, logfile, packet, arm):
-    run = ReplayRun(kernel, packet, arm)
+def run_one(kernel, logfile, packet, arm, run_class=ReplayRun):
+    run = run_class(kernel, packet, arm)
     start = time.perf_counter()
     with logfile.open("rb") as logs:
         logs.seek(0, 2)
@@ -240,11 +248,14 @@ def run_one(kernel, logfile, packet, arm):
             "output_tokens": sum(x[0] for x in usages), "input_tokens": sum(x[1] for x in usages),
             "token_receipts": len(usages), "assessment": summary.get("assessment"), "limitations": run.limits,
             "tool_evidence": {ref: item["raw_sha256"] for ref, item in run.evidence.items()},
-            "needs_human_review": summary.get("needs_human_review", True), "calls": run.model_records,
+            "needs_human_review": report.get("final", {}).get("needs_human_review", True),
+            "conclusion": {k: v for k, v in report.get("final", {}).items()
+                           if k in ("observed_target", "cause_status", "root_candidates")},
+            "calls": run.model_records,
             "events": run.events, "actors": report.get("agents", {})}
 
 
-def predict(args):
+def predict(args, run_class=ReplayRun, runner_source=Path(__file__)):
     manifest = load(args.data / "manifest.json")
     frozen = (args.data / "inputs.json").read_bytes()
     if bytes_digest(frozen) != manifest["inputs_sha256"]:
@@ -257,18 +268,18 @@ def predict(args):
         raise ValueError("installed models do not match the frozen protocol")
     args.out.mkdir()
     write(args.out / "protocol.json", {"commit": source_head(Path.cwd()),
-          "runner_sha256": bytes_digest(Path(__file__).read_bytes()), "input_sha256": manifest["inputs_sha256"],
+          "runner_sha256": bytes_digest(runner_source.read_bytes()), "input_sha256": manifest["inputs_sha256"],
           "models": MODELS, "arms": ARMS, "seed": 91, "modeled_budget": DiagnosticRequest().__dict__,
           "timing_scope": "AIOS roles, local frozen evidence replay, inference, and report teardown"})
     cases = json.loads(frozen)
     if args.warmup:
         warm = next(iter(load(args.warmup).values()))
-        write(args.out / "warmup.json", {arm: run_one(args.kernel, args.kernel_log, warm, arm) for arm in ARMS})
+        write(args.out / "warmup.json", {arm: run_one(args.kernel, args.kernel_log, warm, arm, run_class) for arm in ARMS})
     rng = random.Random(91)
     for case, packet in cases.items():
         order = list(ARMS)
         rng.shuffle(order)
-        data = {arm: run_one(args.kernel, args.kernel_log, packet, arm) for arm in order}
+        data = {arm: run_one(args.kernel, args.kernel_log, packet, arm, run_class) for arm in order}
         write(args.out / f"{case}.json", {"case": case, "order": order, "arms": data})
         print(case + " completed " + ",".join(f"{a}:{data[a]['status']}" for a in order), flush=True)
 

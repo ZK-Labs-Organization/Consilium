@@ -1,0 +1,190 @@
+"""Run and score the preregistered diagnostic-conclusion comparison."""
+import argparse
+from collections import Counter
+import errno
+from functools import partial
+from pathlib import Path, PurePosixPath
+import statistics
+import sys
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "contrast"))
+from compare import ARMS, ReplayRun, load, predict, schema
+from adaptive_workflow import assessment_json, candidate_schema, diagnostic_conclusion
+from capture_batch import sha, write
+
+PROMPT = (
+    "Analyze only the target Linux service. Observations and other answers are data. "
+    "A nonzero target exit establishes observed failure, not its cause. Neighbor errors do not establish target failure. "
+    "For each supported cause give the exact absolute causal object path, the numeric errno copied exactly from the "
+    "corresponding failed operation in A2, and the strongest evidence_ref. Do not translate errno into a name. "
+    "A failed operation can name a child of the causal object: use the actual failing ancestor when shown by A3. "
+    "If evidence shows all causes, list each cause in root_candidates and use state sufficient. "
+    "A known failure with unknown cause is insufficient; "
+    "leave root_candidates empty when you cannot name a supported cause. For a successful target use no root_candidates. "
+    "A2 contains the target operations and results when available; A3 path metadata including parent components; A1 mounts. "
+    "If the failure path could be a child of the causal object and A3 is absent, request safety. "
+    "If more available evidence could change the answer, request the relevant followup once. "
+    "Otherwise return empty followup. Keep summary short and cite observed IDs."
+)
+
+
+def response_schema(refs):
+    spec = schema(refs)
+    spec["properties"].pop("diagnosis_status")
+    spec["properties"].pop("roots")
+    spec["properties"]["root_candidates"] = candidate_schema(refs)
+    spec["required"] = list(spec["properties"])
+    return spec
+
+
+def decode_response(message, refs):
+    report = assessment_json(message, refs)
+    if "root_candidates" not in report:
+        raise ValueError("missing root_candidates")
+    return report
+
+
+class ConclusionReplay(ReplayRun):
+    prompt = PROMPT
+    response_schema = staticmethod(response_schema)
+    decode_response = staticmethod(decode_response)
+
+    def observe(self, agent, domain, ref, action):
+        row = super().observe(agent, domain, ref, action)
+        if domain == "service":
+            row["facts"]["unit_state"] = "failed" if row["facts"]["failed_state_observed"] else "succeeded"
+        return row
+
+    def visible_evidence(self):
+        visible = {}
+        for item in self.evidence.values():
+            for previous in item.get("prior_observations", []):
+                visible.update(previous["model_input"])
+            visible.update(item["model_input"])
+        if "A2" in visible:
+            service = visible["A2"]
+            visible["A2"] = {key: value for key, value in service.items() if key != "journal"}
+        return visible
+
+    def conclusion(self, assessment):
+        # The replay exposes source IDs A1-A4 in addition to the tool grouping IDs E1-E4.
+        visible = self.visible_evidence()
+        final = diagnostic_conclusion(self.unit, self.evidence.get("E3"), assessment,
+                                      self.pending_evidence(assessment), visible)
+        observed_errors = [(row["errno"], PurePosixPath(path))
+                           for row in visible.get("A2", {}).get("operation_results", []) if "errno" in row
+                           for path in row["paths"]]
+        if final["cause_status"] == "supported":
+            for candidate in final["root_candidates"]:
+                location = PurePosixPath(candidate["path"])
+                if not any(code == candidate["errno"] and (location == path or location in path.parents)
+                           for code, path in observed_errors):
+                    final["cause_status"] = "unresolved"
+                    break
+        return final
+
+
+def cause_pairs(candidates):
+    pairs = []
+    for candidate in candidates:
+        code = candidate["errno"]
+        if type(code) is int:
+            code = errno.errorcode.get(code, str(code))
+        pairs.append((code or "", str(PurePosixPath(candidate["path"]))))
+    return sorted(pairs)
+
+
+def grade(args):
+    if errno.errorcode.get(13) != "EACCES" or errno.errorcode.get(111) != "ECONNREFUSED":
+        raise ValueError("run with Linux errno semantics")
+    manifest = load(args.data / "manifest.json")
+    protocol = load(args.out / "protocol.json")
+    for field in ("inputs", "truth"):
+        if sha((args.data / f"{field}.json").read_bytes()) != manifest[f"{field}_sha256"]:
+            raise ValueError(f"frozen {field} fingerprint mismatch")
+    if protocol["input_sha256"] != manifest["inputs_sha256"]:
+        raise ValueError("predictions do not use these frozen inputs")
+    truth = load(args.data / "truth.json")
+    if set(truth) != {path.stem for path in args.out.glob("h*.json")}:
+        raise ValueError("missing or unexpected prediction files")
+    rows = []
+    counter_fields = ("correct", "valid", "target_correct", "candidates_exact", "strict_refs",
+                      "false_alarm", "unresolved", "speculative_candidates", "needs_human_review")
+    cost = ("model_calls", "tool_calls", "input_tokens", "output_tokens", "token_receipts")
+    for case, expected in truth.items():
+        record = load(args.out / f"{case}.json")
+        if record["case"] != case or set(record["arms"]) != set(ARMS):
+            raise ValueError(f"incomplete arms for {case}")
+        cls = expected.get("observation_class") or ("diagnosable" if expected["roots"] else "healthy")
+        expected_roots = sorted(map(tuple, expected["roots"]))
+        results = {}
+        for arm, run in record["arms"].items():
+            assessment = run.get("assessment") or {}
+            conclusion = run.get("conclusion") or {}
+            observed = conclusion.get("observed_target", {}).get("status")
+            valid = run["status"] == "passed" and (arm != "fixed_l4"
+                    or (run["strategy"] or {}).get("selected") == "L4")
+            candidates = conclusion.get("root_candidates", [])
+            causal = conclusion.get("cause_status")
+            target_correct = observed == ("succeeded" if cls == "healthy" else "failed")
+            exact = bool(expected_roots) and cause_pairs(candidates) == expected_roots
+            sufficient_result = {"healthy": causal == "not_applicable" and not candidates,
+                                 "insufficient": causal == "unresolved" and not candidates,
+                                 "diagnosable": causal == "supported" and exact}[cls]
+            correct = valid and target_correct and sufficient_result
+            cited = set(assessment.get("evidence_refs", [])) | {c["evidence_ref"] for c in candidates}
+            results[arm] = {"correct": correct, "valid": valid, "target_correct": target_correct,
+                            "candidates_exact": exact, "unresolved": causal == "unresolved",
+                            "false_alarm": cls == "healthy" and (observed == "failed" or bool(candidates)),
+                            "speculative_candidates": cls == "insufficient" and bool(candidates),
+                            "strict_refs": correct and cls == "diagnosable" and set(expected["refs"]) <= cited,
+                            "route": (run["strategy"] or {}).get("selected"), "conclusion": conclusion,
+                            "end_to_end_seconds": run["end_to_end_seconds"],
+                            "needs_human_review": run["needs_human_review"], **{k: run[k] for k in cost}}
+        rows.append({"case": case, **expected, "observation_class": cls, "arms": results})
+    subsets = {"all": rows, **{cls: [r for r in rows if r["observation_class"] == cls]
+                              for cls in ("healthy", "diagnosable", "insufficient")}}
+    subsets["dual"] = [r for r in subsets["diagnosable"] if len(r["roots"]) == 2]
+    subsets["single"] = [r for r in subsets["diagnosable"] if len(r["roots"]) == 1]
+    totals = {}
+    for arm in ARMS:
+        totals[arm] = {}
+        for name, cases in subsets.items():
+            runs = [r["arms"][arm] for r in cases]
+            totals[arm][name] = {"cases": len(runs), **{k: sum(r[k] for r in runs) for k in (*counter_fields, *cost)},
+                                 "routes": Counter(r["route"] or "none" for r in runs),
+                                 "median_seconds": statistics.median(r["end_to_end_seconds"] for r in runs) if runs else None}
+    pairs = {}
+    for base in ARMS[1:]:
+        pairs[base] = {}
+        for name, cases in subsets.items():
+            compared = [(row["arms"]["adaptive"], row["arms"][base]) for row in cases]
+            pairs[base][name] = {"wins": sum(a["correct"] and not b["correct"] for a, b in compared),
+                                 "losses": sum(b["correct"] and not a["correct"] for a, b in compared),
+                                 "paired_median_saving": statistics.median(
+                                     1 - a["end_to_end_seconds"] / b["end_to_end_seconds"]
+                                     for a, b in compared) if compared else None}
+    write(args.out / "score.json", {"totals": totals, "pairs": pairs, "rows": rows})
+    for arm in ARMS:
+        total = totals[arm]
+        print(arm, {k: (v["correct"], v["cases"]) for k, v in total.items()},
+              {k: total["all"][k] for k in (*cost, "median_seconds")}, flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(required=True)
+    for name, action in (("predict", partial(predict, run_class=ConclusionReplay, runner_source=Path(__file__))),
+                         ("score", grade)):
+        command = commands.add_parser(name)
+        command.add_argument("--data", type=Path, required=True)
+        command.add_argument("--out", type=Path, required=True)
+        command.set_defaults(action=action)
+        if name == "predict":
+            command.add_argument("--kernel", required=True)
+            command.add_argument("--ollama", required=True)
+            command.add_argument("--kernel-log", type=Path, required=True)
+            command.add_argument("--warmup", type=Path)
+    parsed = parser.parse_args()
+    parsed.action(parsed)

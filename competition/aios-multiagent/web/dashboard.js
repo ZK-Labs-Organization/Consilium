@@ -443,11 +443,12 @@ function renderResult(snapshot, evidence, pairedReviews, callStats) {
   const report = snapshot.report || {};
   const final = report.final || {};
   const status = snapshot.status;
+  const target = final.observed_target;
   const chain = final.fixture_root_cause_chain;
   const confirmed = final.confirmed_root_cause;
   const roots = safeArray(final.confirmed_root_causes).length
     ? safeArray(final.confirmed_root_causes) : confirmed ? [confirmed] : [];
-  const title = roots.length > 1 ? "识别出 " + roots.length + " 项独立根因"
+  const title = target?.unit ? "目标服务诊断" : roots.length > 1 ? "识别出 " + roots.length + " 项独立根因"
     : roots.length === 1 ? (rootCauseLabels[roots[0]] || roots[0])
       : chain?.status === "supported" ? chain.candidate : "未证实根因";
   const score = report.scenario_score || {};
@@ -494,9 +495,21 @@ function renderResult(snapshot, evidence, pairedReviews, callStats) {
     (budget ? ' · 模型 ' + escapeHtml(budget.model_calls + "/" + budget.model_limit) +
       ' · 取证 ' + escapeHtml(budget.tool_calls + "/" + budget.tool_limit) : "") +
     (final.needs_human_review ? ' · 待人工复核' : "") + '</p>' : "";
+  const states = {active: "运行中", inactive: "未运行", activating: "启动中",
+    deactivating: "停止中", failed: "已观测到失败", succeeded: "成功退出", unknown: "状态未知"};
+  const causeStates = {supported: "证据支持以下候选原因", unresolved: "原因待查",
+    not_applicable: "未观测到目标故障"};
+  const candidates = safeArray(final.root_candidates);
+  const conclusionHtml = target?.unit ? '<section class="result-description"><p>目标服务 ' +
+    escapeHtml(target.unit) + ' · ' + escapeHtml(states[target.status] || states.unknown) + '</p><p>' +
+    escapeHtml(causeStates[final.cause_status] || causeStates.unresolved) + '</p>' +
+    (candidates.length ? '<ul class="root-cause-list">' + candidates.map(root =>
+      '<li>' + escapeHtml(root.path) + (root.errno ? ' · ' + escapeHtml(root.errno) : '') +
+      ' · ' + escapeHtml(root.evidence_ref) + '</li>').join('') + '</ul>' : '') + '</section>' : '';
   const html = '<div class="finding-label ' + (status === "passed" ? "needs-review" : "") + '">' + escapeHtml(label) + "</div>" +
     '<div class="result-label">' + escapeHtml(title) + "</div>" +
-    '<p class="result-description">' + escapeHtml(explanation) + "</p>" +
+    conclusionHtml + '<p class="result-description">' +
+    escapeHtml(target?.unit && final.summary ? "模型分析：" + explanation : explanation) + "</p>" +
     strategyHtml + rootsHtml + planHtml + scenarioAudit +
     '<div class="result-facts">' + facts + "</div>" +
     '<div class="result-links">' + refs(evidenceLinks, "evidence") + refs(messageIds, "message") + "</div>" +

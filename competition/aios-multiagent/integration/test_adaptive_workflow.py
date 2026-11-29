@@ -76,6 +76,36 @@ class AdaptiveWorkflowTests(TestCase):
             result = run("http://localhost:8007", DiagnosticRequest.parse(request or {}))
         return result, tool_calls, model_calls, agents
 
+    def test_failed_target_is_distinct_from_an_unresolved_cause(self):
+        report, _, _, _ = self.execute({"target_unit": "demo.service"}, failed=True)
+        self.assertEqual({"unit": "demo.service", "status": "failed", "evidence_ref": "E3"},
+                         report["final"]["observed_target"])
+        self.assertEqual("unresolved", report["final"]["cause_status"])
+        self.assertTrue(report["final"]["needs_human_review"])
+        self.assertIsNone(report["final"]["confirmed_root_cause"])
+
+    def test_only_cited_candidates_with_sufficient_evidence_get_supported_status(self):
+        from adaptive_workflow import assessment_json, diagnostic_conclusion
+
+        candidate = {"path": "/probe/config", "errno": 13, "evidence_ref": "E3"}
+        answer = {"summary": "Configuration access failed.", "state": "sufficient",
+                  "evidence_refs": ["E3"], "followup": [], "root_candidates": [candidate]}
+        assessment = assessment_json(json.dumps(answer), ["E3"])
+        observed = {"id": "E3", "facts": {"unit_state": "failed"}}
+        for state, pending, expected in (("sufficient", False, "supported"),
+                                         ("insufficient", False, "unresolved"),
+                                         ("sufficient", True, "unresolved")):
+            with self.subTest(state=state, pending=pending):
+                result = diagnostic_conclusion("demo.service", observed, {**assessment, "state": state}, pending)
+                self.assertEqual(expected, result["cause_status"])
+                self.assertEqual([candidate], result["root_candidates"])
+        result = diagnostic_conclusion("demo.service", {"id": "E3", "facts": {"unit_state": "active"}},
+                                       assessment, False)
+        self.assertEqual("active", result["observed_target"]["status"])
+        self.assertEqual("unresolved", result["cause_status"])
+        with self.assertRaises(ValueError):
+            assessment_json(json.dumps(answer), ["E2"])
+
     def test_process_roles_can_start_alone_then_bind_a_new_peer(self):
         team = create_agent_team(process_isolated=True, roles=("generalist",))
         try:
