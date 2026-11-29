@@ -8,6 +8,8 @@ here="$(dirname -- "$0")"
 project=competition/aios-multiagent
 runner="${CONSILIUM_BENCHMARK_RUNNER:-$here/compare.py}"
 warmup="${CONSILIUM_BENCHMARK_WARMUP:-$project/validation_20261129/kylin-live/paper-holdout-input-05/inputs.json}"
+design=()
+if [[ "${CONSILIUM_BENCHMARK_MATCHED:-0}" == 1 ]]; then design+=(--matched); fi
 python="${AIOS_PYTHON:-$HOME/aios-minimal/.venv/bin/python}"
 gateway="$(ip route show default | awk 'NR==1 {print $3}')"
 export NO_PROXY="127.0.0.1,localhost,$gateway" no_proxy="127.0.0.1,localhost,$gateway"
@@ -61,7 +63,7 @@ for _ in $(seq 1 90); do
   sleep 1
 done
 [[ -s "$out/kernel-status.json" ]]
-"$python" "$runner" predict --data "$data" --out "$out/comparison" \
+"$python" "$runner" predict "${design[@]}" --data "$data" --out "$out/comparison" \
   --kernel http://127.0.0.1:8005 --ollama "$AIOS_OLLAMA_HOST_OVERRIDE" --kernel-log "$out/kernel/kernel.log" \
   --warmup "$warmup"
-"$python" "$runner" score --data "$data" --out "$out/comparison"
+"$python" "$runner" score "${design[@]}" --data "$data" --out "$out/comparison"

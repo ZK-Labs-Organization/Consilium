@@ -120,7 +120,7 @@ class ReplayRun(AdaptiveRun):
                 "model_input": raw, "facts": facts, "source_scope": action}
 
     def collect(self, names, reason):
-        if self.arm != "strong_single":
+        if self.arm not in ("strong_single", "fixed_l1"):
             return super().collect(names, reason)
         actions = [(name, *ACTIONS[name]) for name in dict.fromkeys(names)
                    if ACTIONS[name][1] not in self.attempted]
@@ -212,7 +212,8 @@ class ReplayRun(AdaptiveRun):
         if self.collect((primary or {}).get("followup", []), "initial_followup"):
             primary = self.assess(PRIMARY, "followup_assessment", primary) or primary
         review = None
-        needs_review = self.arm == "fixed_l4" or (primary or {}).get("state") in ("insufficient", "conflict")
+        needs_review = (self.arm in ("fixed_l1", "fixed_l2", "fixed_l4")
+                        or (primary or {}).get("state") in ("insufficient", "conflict"))
         if needs_review and self.can_infer(2):
             model = SECONDARY if self.arm == "fixed_l4" else PRIMARY
             ready = model == PRIMARY or self.resources().get("secondary_ready") is True
@@ -255,7 +256,7 @@ def run_one(kernel, logfile, packet, arm, run_class=ReplayRun):
             "events": run.events, "actors": report.get("agents", {})}
 
 
-def predict(args, run_class=ReplayRun, runner_source=Path(__file__)):
+def predict(args, run_class=ReplayRun, runner_source=Path(__file__), arms=ARMS):
     manifest = load(args.data / "manifest.json")
     frozen = (args.data / "inputs.json").read_bytes()
     if bytes_digest(frozen) != manifest["inputs_sha256"]:
@@ -269,15 +270,15 @@ def predict(args, run_class=ReplayRun, runner_source=Path(__file__)):
     args.out.mkdir()
     write(args.out / "protocol.json", {"commit": source_head(Path.cwd()),
           "runner_sha256": bytes_digest(runner_source.read_bytes()), "input_sha256": manifest["inputs_sha256"],
-          "models": MODELS, "arms": ARMS, "seed": 91, "modeled_budget": DiagnosticRequest().__dict__,
+          "models": MODELS, "arms": arms, "seed": 91, "modeled_budget": DiagnosticRequest().__dict__,
           "timing_scope": "AIOS roles, local frozen evidence replay, inference, and report teardown"})
     cases = json.loads(frozen)
     if args.warmup:
         warm = next(iter(load(args.warmup).values()))
-        write(args.out / "warmup.json", {arm: run_one(args.kernel, args.kernel_log, warm, arm, run_class) for arm in ARMS})
+        write(args.out / "warmup.json", {arm: run_one(args.kernel, args.kernel_log, warm, arm, run_class) for arm in arms})
     rng = random.Random(91)
     for case, packet in cases.items():
-        order = list(ARMS)
+        order = list(arms)
         rng.shuffle(order)
         data = {arm: run_one(args.kernel, args.kernel_log, packet, arm, run_class) for arm in order}
         write(args.out / f"{case}.json", {"case": case, "order": order, "arms": data})

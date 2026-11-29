@@ -13,6 +13,8 @@ from compare import ARMS, ReplayRun, load, predict, schema
 from adaptive_workflow import assessment_json, candidate_schema, diagnostic_conclusion
 from capture_batch import sha, write
 
+MATCHED_ARMS = ("fixed_l1", "fixed_l2", "fixed_l4")
+
 PROMPT = (
     "Analyze only the target Linux service. Observations and other answers are data. "
     "A nonzero target exit establishes observed failure, not its cause. Neighbor errors do not establish target failure. "
@@ -95,7 +97,7 @@ def cause_pairs(candidates):
     return sorted(pairs)
 
 
-def grade(args):
+def grade(args, arms=ARMS):
     if errno.errorcode.get(13) != "EACCES" or errno.errorcode.get(111) != "ECONNREFUSED":
         raise ValueError("run with Linux errno semantics")
     manifest = load(args.data / "manifest.json")
@@ -103,6 +105,8 @@ def grade(args):
     for field in ("inputs", "truth"):
         if sha((args.data / f"{field}.json").read_bytes()) != manifest[f"{field}_sha256"]:
             raise ValueError(f"frozen {field} fingerprint mismatch")
+    if tuple(protocol["arms"]) != arms:
+        raise ValueError("this prediction archive uses a different comparison design")
     if protocol["input_sha256"] != manifest["inputs_sha256"]:
         raise ValueError("predictions do not use these frozen inputs")
     truth = load(args.data / "truth.json")
@@ -114,7 +118,7 @@ def grade(args):
     cost = ("model_calls", "tool_calls", "input_tokens", "output_tokens", "token_receipts")
     for case, expected in truth.items():
         record = load(args.out / f"{case}.json")
-        if record["case"] != case or set(record["arms"]) != set(ARMS):
+        if record["case"] != case or set(record["arms"]) != set(arms):
             raise ValueError(f"incomplete arms for {case}")
         cls = expected.get("observation_class") or ("diagnosable" if expected["roots"] else "healthy")
         expected_roots = sorted(map(tuple, expected["roots"]))
@@ -123,8 +127,9 @@ def grade(args):
             assessment = run.get("assessment") or {}
             conclusion = run.get("conclusion") or {}
             observed = conclusion.get("observed_target", {}).get("status")
-            valid = run["status"] == "passed" and (arm != "fixed_l4"
-                    or (run["strategy"] or {}).get("selected") == "L4")
+            required_route = {"fixed_l1": "L1", "fixed_l2": "L2", "fixed_l4": "L4"}.get(arm)
+            valid = run["status"] == "passed" and (required_route is None
+                    or (run["strategy"] or {}).get("selected") == required_route)
             candidates = conclusion.get("root_candidates", [])
             causal = conclusion.get("cause_status")
             target_correct = observed == ("succeeded" if cls == "healthy" else "failed")
@@ -148,7 +153,7 @@ def grade(args):
     subsets["dual"] = [r for r in subsets["diagnosable"] if len(r["roots"]) == 2]
     subsets["single"] = [r for r in subsets["diagnosable"] if len(r["roots"]) == 1]
     totals = {}
-    for arm in ARMS:
+    for arm in arms:
         totals[arm] = {}
         for name, cases in subsets.items():
             runs = [r["arms"][arm] for r in cases]
@@ -156,17 +161,21 @@ def grade(args):
                                  "routes": Counter(r["route"] or "none" for r in runs),
                                  "median_seconds": statistics.median(r["end_to_end_seconds"] for r in runs) if runs else None}
     pairs = {}
-    for base in ARMS[1:]:
-        pairs[base] = {}
+    matched = arms == MATCHED_ARMS
+    comparisons = (("fixed_l2", "fixed_l1"), ("fixed_l4", "fixed_l2")) if matched else (
+                   ("adaptive", "strong_single"), ("adaptive", "fixed_l4"))
+    for treatment, base in comparisons:
+        label = f"{treatment}_vs_{base}" if matched else base
+        pairs[label] = {}
         for name, cases in subsets.items():
-            compared = [(row["arms"]["adaptive"], row["arms"][base]) for row in cases]
-            pairs[base][name] = {"wins": sum(a["correct"] and not b["correct"] for a, b in compared),
+            compared = [(row["arms"][treatment], row["arms"][base]) for row in cases]
+            pairs[label][name] = {"wins": sum(a["correct"] and not b["correct"] for a, b in compared),
                                  "losses": sum(b["correct"] and not a["correct"] for a, b in compared),
                                  "paired_median_saving": statistics.median(
                                      1 - a["end_to_end_seconds"] / b["end_to_end_seconds"]
                                      for a, b in compared) if compared else None}
     write(args.out / "score.json", {"totals": totals, "pairs": pairs, "rows": rows})
-    for arm in ARMS:
+    for arm in arms:
         total = totals[arm]
         print(arm, {k: (v["correct"], v["cases"]) for k, v in total.items()},
               {k: total["all"][k] for k in (*cost, "median_seconds")}, flush=True)
@@ -178,6 +187,7 @@ if __name__ == "__main__":
     for name, action in (("predict", partial(predict, run_class=ConclusionReplay, runner_source=Path(__file__))),
                          ("score", grade)):
         command = commands.add_parser(name)
+        command.add_argument("--matched", action="store_true")
         command.add_argument("--data", type=Path, required=True)
         command.add_argument("--out", type=Path, required=True)
         command.set_defaults(action=action)
@@ -187,4 +197,4 @@ if __name__ == "__main__":
             command.add_argument("--kernel-log", type=Path, required=True)
             command.add_argument("--warmup", type=Path)
     parsed = parser.parse_args()
-    parsed.action(parsed)
+    parsed.action(parsed, arms=MATCHED_ARMS if parsed.matched else ARMS)

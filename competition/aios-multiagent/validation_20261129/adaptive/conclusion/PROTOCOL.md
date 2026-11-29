@@ -18,3 +18,15 @@ base=competition/aios-multiagent/validation_20261129/adaptive
 CONSILIUM_BENCHMARK_RUNNER="$base/conclusion/compare_conclusion.py" \
   bash "$base/contrast/run.sh" "$base/conclusion/holdout" "$base/conclusion/result-next"
 ```
+
+## 双根因匹配对照
+
+主对照结束后，从已冻结的 40 例中取全部 8 个可诊断双根因，独立跑固定 L1、L2、L4。三组均从同一批四域观测起步，采用初判、复核和定稿流程，按同一规则允许追加取证。固定 L1 由通才并行取证并用 Qwen 复核，固定 L2 由四专员并行取证并用 Qwen 复核，固定 L4 只将固定 L2 的复核模型换为 Llama。若需要补查，可因模型请求不同而收集不同观测。固定模式未实际达到要求的路由按失败保留。
+
+分别报告固定 L2 对固定 L1、固定 L4 对固定 L2 的配对结果。专员在该对照负责取证，根因初判统一由通才发起。该批样本含两个双根因机制，不估计一般化增益。
+
+```bash
+base=competition/aios-multiagent/validation_20261129/adaptive
+CONSILIUM_BENCHMARK_MATCHED=1 CONSILIUM_BENCHMARK_RUNNER="$base/conclusion/compare_conclusion.py" \
+  bash "$base/contrast/run.sh" "$base/conclusion/matched/holdout" "$base/conclusion/matched/result-next"
+```
