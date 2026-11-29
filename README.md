@@ -8,7 +8,16 @@ Consilium 是面向 Linux 主机的只读诊断系统。现场入口按任务范
 
 ## 系统架构
 
-现场运行采用自适应调度。Consilium 根据取证范围分派角色，证据回流后可追加只读取证。获得第二模型许可还需要足够的推理预算和 GPU 资源，结果不足时保留人工复核。详细策略、预算、启动和 API 示例见[自适应调度说明](competition/aios-multiagent/integration/ADAPTIVE_SCHEDULER.md)。
+### 现场自适应调度
+
+| 策略 | 执行方式 | 典型触发条件 |
+| --- | --- | --- |
+| L1 | Qwen2.5 7B 与单 Agent | 单一证据域的低风险查询 |
+| L2 | Qwen2.5 7B 与多个专员 Agent | 任务需要跨域取证，按能力分派可并行的工作 |
+| L3 | Qwen2.5 7B、Llama 3.1 8B 与单 Agent | 单一证据域出现冲突、证据不足或风险需要复核 |
+| L4 | 两个模型与多个专员 Agent | 跨域取证同时需要独立模型复核 |
+
+Consilium 的 Python 协调器根据任务范围选择起点，结合已观测的证据、风险和资源重新判断。初判和复核都可申请追加只读取证，协调器按工具权限和剩余预算分派。第二个模型受驻留状态、显存和推理预算约束；条件不足时保留当前可执行策略及人工复核状态。AIOS 与 Cerebrum 提供 Agent Factory、模型和工具调用及角色权限检查，证据来自 Linux ThreshCore 后端。[调度逻辑、资源门槛与 API](competition/aios-multiagent/integration/ADAPTIVE_SCHEDULER.md)
 
 ### 固定验收流程
 
@@ -35,15 +44,15 @@ flowchart LR
 | ServiceAgent | systemd 单元状态、服务失败信息及相关配置证据 | 与 LogAgent 确认服务错误，与 SafetyAgent 核对诊断的处置边界 |
 | SafetyAgent | 工具权限、证据范围与审批状态 | 与 ServiceAgent 复核建议所需的权限和审批 |
 
-### 一次诊断如何完成
+### 固定验收如何完成
 
-1. **分派取证。** Python 协调器根据任务所需能力选择角色。在真实后端模式下，磁盘、日志、服务和策略四项取证没有前置依赖，可以并行启动。每个角色进程保存自己的消息、任务历史和调用记录。
+1. **分派取证。** Python 协调器根据任务所需能力选择角色。固定验收的真实后端流程中，磁盘、日志、服务和策略四项取证没有前置依赖，可以并行启动。每个角色进程保存自己的消息、任务历史和调用记录。
 2. **按依赖复核。** 三对角色分别发送问题和回复。协调器在相关证据就绪后提交复核任务。审计记录包含任务状态、时间和消息所引用的证据。
 3. **汇总与导出。** 系统校验模型输出并把结论关联到原始证据。工作台可查看原始工具结果、复核消息、模型校验和失败记录，并导出完整审计 JSON。
 
 ### AIOS 与业务协调的分工
 
-Consilium 的 Python 协调器管理业务任务图、角色分派和任务之间的依赖。角色进程通过 Cerebrum 构造模型和工具查询，提交到 AIOS 的 `/agents/submit`。项目适配的 Agent Factory 进程池接收四类允许的工作项，短生命周期查询 Agent 再经 AIOS Kernel 调度 LLM 和工具调用。内核按角色检查工具权限和请求范围，实际取证由只读适配器访问 Linux ThreshCore 后端。[AIOS 接入机制及进程证据](competition/aios-multiagent/integration/AIOS_NATIVE_AGENT_FACTORY.md)
+Consilium 的 Python 协调器管理业务任务图、角色分派和任务之间的依赖。角色进程通过 Cerebrum 构造模型和工具查询，提交到 AIOS 的 `/agents/submit`。项目适配的 Agent Factory 进程池接收主诊断和四类专员的授权工作项，短生命周期查询 Agent 再经 AIOS Kernel 调度 LLM 和工具调用。内核按角色检查工具权限和请求范围，实际取证由只读适配器访问 Linux ThreshCore 后端。[AIOS 接入机制及进程证据](competition/aios-multiagent/integration/AIOS_NATIVE_AGENT_FACTORY.md)
 
 该工作流的业务操作限定为只读取证和诊断。在固定场景中，系统可展示处置提案和审批条件。校验证据源和账号时会产生正常的后台登录审计。ThreshCore 为本仓库的 Linux 取证后端，Consilium 工作台是当前可运行的交互入口。
 
@@ -55,12 +64,12 @@ Consilium 的 Python 协调器管理业务任务图、角色分派和任务之�
 | --- | --- |
 | Linux | Ubuntu 22.04 WSL2 x86_64 |
 | AIOS 与 Cerebrum | 按环境清单部署源码和 Python 虚拟环境，复验使用 Python 3.10.12 |
-| 本地模型 | Ollama 提供 `qwen2.5:7b`，本次复验为 Ollama 0.40.16。WSL 访问宿主机隔离端口 `11435` |
+| 本地模型 | Ollama 提供 `qwen2.5:7b`，双模型策略另需 `llama3.1:8b`。历史固定流程使用隔离端口 `11435`，双模型验收使用 `11436` |
 | 取证后端 | 运行独立的 Linux ThreshCore 实例。为命令行复现准备一个已创建的普通测试账号（`role=0`），并配置可读日志和测试数据目录 |
 
 先按[环境清单](competition/aios-multiagent/ENV_CHECKLIST.md)与[工作台手册](competition/aios-multiagent/DEMO_RUNBOOK.md)准备服务。环境清单中有历史机器参数，本次复验的实际环境与模型身份以[证据索引](competition/aios-multiagent/validation_20261128/candidate-f0cb36c/evidence-index.json)为准。
 
-### 命令行运行
+### 固定流程命令行复现
 
 在 WSL 中进入仓库根目录。以下命令假设 Ollama 在 WSL 宿主机的隔离端口监听。将后端地址、日志位置和数据目录通过 `THRESHCORE_INTEGRATION_BASE`、`THRESHCORE_LOG_PATH` 和 `THRESHCORE_FIXTURE_ROOT` 设置为自己的隔离环境。运行阶段从本地环境读取 `THRESHCORE_INTEGRATION_USERNAME` 和 `THRESHCORE_INTEGRATION_PASSWORD`。
 
@@ -78,7 +87,7 @@ bash "$project/scripts/repro.sh" run
 
 按[工作台启动步骤](competition/aios-multiagent/DEMO_RUNBOOK.md#工作台进程未启动时)启动 Kernel 与工作台，在浏览器打开 `http://127.0.0.1:8766/`。
 
-- **Linux 现场取证**从本地隔离后端取证。选择「开始运行」后可以逐步查看任务分派、三组双向复核和模型输出校验。当前主机健康时，诊断可能只给观察结论。
+- **Linux 自适应诊断**连接隔离后端，支持「服务巡检」和「跨域取证」两个起点。工作台展示实际执行策略、切换原因、协作回执、调用预算和报告。双模型策略需要在 Kernel 启用 `llama3.1:8b` 并指向隔离 Ollama 的 `11436` 端口。[双模型配置及 CLI 示例](competition/aios-multiagent/integration/ADAPTIVE_SCHEDULER.md#启用双模型)
 - **进阶双根因演练**使用固定证据，展示磁盘压力和配置权限两个独立分支，以及各自的处置提案。演示结束后可导出本轮完整审计。
 - **历史记录**可回看已归档的工作流。工作台内历史实验和本 README 引用的同版本复验分别对应各自的运行编号与版本。
 
@@ -95,6 +104,18 @@ bash competition/aios-multiagent/validation_20261127/disk_log_review_followup/ru
 每个场景保存 `benchmark-summary.json` 和逐轮结果。串行与并发使用同一份输入和评分器，交替安排先后顺序，预热不计入统计。耗时降幅按每组 `(串行耗时 − 并发耗时) / 串行耗时` 计算，再取场景内的中位数。完整环境复验及公开集入口见[运行说明](competition/aios-multiagent/README.md#运行)。
 
 ## 验证结果
+
+### 自适应入口功能验收
+
+| 验证 | 最新结果 |
+| --- | --- |
+| 真实后端与工作台 | WSL2 和银河麒麟 V11 LoongArch64 后端各通过 L1、L2、L1 → L3、L2 → L4，共 8 条现场路径 |
+| 双模型链路 | L3、L4 通过 AIOS 完成 Qwen 初判、Llama 复核、Qwen 定稿，审计记录显示写授权为 false |
+| 自动化与构建 | Java 1,283 项（1,277 通过、6 跳过、零失败），Python 37 项与前端 9 项全部通过，前端生产构建通过 |
+
+麒麟链路中，Java 和数据库运行于 QEMU 麒麟来宾，AIOS 运行于 WSL2，两个模型运行于 Windows。当前入口的验收覆盖功能、权限、预算与调用；以下历史测试分别对应各自的版本及任务范围。[最新验收报告与八条审计](competition/aios-multiagent/validation_20261129/adaptive/REPORT.md)
+
+### 固定流程与诊断实验
 
 2026 年 11 月 28 日的同版本复验绑定受测提交 `f0cb36c`、Ubuntu 22.04 WSL2、相同的 `qwen2.5:7b` 模型摘要和 AIOS 源码快照。公开集使用独立评测器。结果与原始文件的 SHA-256 可从[复验报告](competition/aios-multiagent/validation_20261128/candidate-f0cb36c/REPORT.md)和[证据索引](competition/aios-multiagent/validation_20261128/candidate-f0cb36c/evidence-index.json)核对。
 
