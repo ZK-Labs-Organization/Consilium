@@ -98,6 +98,40 @@ def make_case(case, family, variant, base, program):
 """
 
 
+PATH_FAMILIES = ("ancestor_file", "missing_ancestor", "denied_ancestor", "leaf_missing", "leaf_denied",
+                 "missing_and_denied", "healthy_clean", "healthy_neighbor_error")
+PATH_EXTENSION = r"""
+FAMILIES = ("ancestor_file", "missing_ancestor", "denied_ancestor", "leaf_missing", "leaf_denied",
+            "missing_and_denied", "healthy_clean", "healthy_neighbor_error")
+VARIANTS = 2
+PreviousScenario = Scenario
+collect_path_case = make_case
+
+class Scenario(PreviousScenario):
+    def leaf_missing(self):
+        parent = self.root / ("active" if self.variant else "runtime")
+        parent.mkdir()
+        target = parent / ("config.json" if self.variant else "bootstrap.ini")
+        self.add("read", target)
+        self.fault(errno.ENOENT, target, lambda: target.unlink(missing_ok=True), lambda: target.write_text("ready"))
+
+    def leaf_denied(self):
+        parent = self.root / ("run" if self.variant else "settings")
+        parent.mkdir()
+        target = parent / "worker.conf"
+        target.write_text("ready")
+        self.add("read", target)
+        self.fault(errno.EACCES, target, lambda: target.chmod(0o600), lambda: target.chmod(0o644))
+
+def make_case(case, family, variant, base, program):
+    packet, truth, repairs = collect_path_case(case, family, variant, base, program)
+    if (family, variant) in (("denied_ancestor", 1), ("leaf_missing", 1)):
+        truth["observation_class"] = "insufficient"
+        packet["followup"]["A3"] = []
+    return packet, truth, repairs
+"""
+
+
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -110,14 +144,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--key", type=Path, required=True)
+    parser.add_argument("--path-holdout", action="store_true", help="collect the fresh path-evidence suite")
     args = parser.parse_args()
     guest = OLD.read_text(encoding="utf-8").rsplit('if __name__ == "__main__":', 1)[0]
     guest = guest.replace('            disk.append({"operation_path": path,',
                           '            while not device_path.exists():\n'
                           '                device_path = device_path.parent\n'
                           '            disk.append({"operation_path": path,')
-    guest = (guest.replace("{group}:{variant}:2026", "{group}:{variant}:conclusion-v1")
-             + EXTENSION + "\nmain()\n").encode()
+    nonce = "path-evidence-v1" if args.path_holdout else "conclusion-v1"
+    guest = (guest.replace("{group}:{variant}:2026", "{group}:{variant}:" + nonce)
+             + EXTENSION + (PATH_EXTENSION if args.path_holdout else "") + "\nmain()\n").encode()
     args.out.mkdir()
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     write(args.out / "capture.json", {"commit": commit, "guest_sha256": sha(guest)})
@@ -132,7 +168,10 @@ def main():
     data = json.loads(child.stdout)
     counts = Counter(item["group"] for item in data["truth"].values())
     classes = Counter(item["observation_class"] for item in data["truth"].values())
-    if (counts != dict.fromkeys(FAMILIES, VARIANTS) or classes != {"healthy": 10, "diagnosable": 24, "insufficient": 6}
+    expected_families = dict.fromkeys(PATH_FAMILIES, 2) if args.path_holdout else dict.fromkeys(FAMILIES, VARIANTS)
+    expected_classes = ({"healthy": 4, "diagnosable": 10, "insufficient": 2} if args.path_holdout
+                        else {"healthy": 10, "diagnosable": 24, "insufficient": 6})
+    if (counts != expected_families or classes != expected_classes
             or not data["inputs"].keys() == data["truth"].keys() == data["interventions"].keys()):
         raise ValueError("capture differs from the frozen sample plan")
     for field in ("inputs", "truth", "interventions"):
