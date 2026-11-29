@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $# == 2 ]] || { echo "usage: run.sh FROZEN_DATA NEW_OUTPUT" >&2; exit 2; }
+data="$(realpath "$1")"
+out="$(realpath -m "$2")"
+mkdir "$out"
+here="$(dirname -- "$0")"
+project=competition/aios-multiagent
+python="${AIOS_PYTHON:-$HOME/aios-minimal/.venv/bin/python}"
+gateway="$(ip route show default | awk 'NR==1 {print $3}')"
+export NO_PROXY="127.0.0.1,localhost,$gateway" no_proxy="127.0.0.1,localhost,$gateway"
+export AIOS_OLLAMA_HOST_OVERRIDE="http://$gateway:11436" AIOS_CONSILIUM_SECONDARY_MODEL=llama3.1:8b
+# The replay broker reads frozen packets. The live tool endpoint is never invoked in this run.
+export THRESHCORE_INTEGRATION_BASE=http://127.0.0.1:8098/award-log THRESHCORE_LINUX_MODE=1
+export AIOS_INTEGRATION_PORT=8005 AIOS_RUN_DIR="$out/kernel"
+export AIOS_ROLE_REGISTRATION_TOKEN="$("$python" -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export LITELLM_LOCAL_MODEL_COST_MAP=True
+"$python" - "$out/preflight.json" <<'PY'
+import json, os, platform, socket, sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import requests
+
+address=os.environ["AIOS_OLLAMA_HOST_OVERRIDE"]
+with socket.socket() as sock:
+    sock.settimeout(1)
+    if sock.connect_ex(("127.0.0.1", 8005)) == 0:
+        raise RuntimeError("port 8005 is already in use")
+def warm(model):
+    r=requests.post(address+"/api/generate", json={"model":model, "keep_alive":"30m",
+                    "options":{"num_ctx":4096}},timeout=120)
+    r.raise_for_status()
+with ThreadPoolExecutor(max_workers=2) as pool:
+    list(pool.map(warm, ("qwen2.5:7b","llama3.1:8b")))
+r=requests.get(address+"/api/ps",timeout=10)
+r.raise_for_status()
+models={m["name"]:{"digest":m["digest"],"size":m["size"],"size_vram":m["size_vram"],
+                     "context_length":m["context_length"]} for m in r.json()["models"]}
+expected={"qwen2.5:7b","llama3.1:8b"}
+if not expected <= models.keys() or any(models[m]["size_vram"] != models[m]["size"] for m in expected):
+    raise RuntimeError("both pinned models must be GPU resident before running this comparison")
+Path(sys.argv[1]).write_text(json.dumps({"platform":platform.platform(),"python":platform.python_version(),
+                                         "gpu_models":models},indent=2)+"\n")
+PY
+bash "$project/integration/start_kernel_validation.sh" > "$out/kernel-launch.log" 2>&1 &
+pid=$!
+cleanup(){ kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; }
+trap cleanup EXIT
+for _ in $(seq 1 90); do
+  kill -0 "$pid"
+  if curl -fsS --max-time 2 http://127.0.0.1:8005/integration/status > "$out/kernel-status.json" 2>/dev/null; then break; fi
+  sleep 1
+done
+[[ -s "$out/kernel-status.json" ]]
+"$python" "$here/compare.py" predict --data "$data" --out "$out/comparison" \
+  --kernel http://127.0.0.1:8005 --ollama "$AIOS_OLLAMA_HOST_OVERRIDE" --kernel-log "$out/kernel/kernel.log" \
+  --warmup "$project/validation_20261129/kylin-live/paper-holdout-input-05/inputs.json"
+"$python" "$here/compare.py" score --data "$data" --out "$out/comparison"
