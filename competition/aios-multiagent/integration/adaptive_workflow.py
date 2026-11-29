@@ -479,9 +479,14 @@ class AdaptiveRun:
                 final["cause_status"] = "unresolved"
             return final
         for candidate in final["root_candidates"]:
-            cited = self.evidence[candidate["evidence_ref"]]["model_input"]
-            rendered = json.dumps(cited, ensure_ascii=False)[:3200]
+            observation = self.evidence[candidate["evidence_ref"]]
+            rendered = json.dumps(observation["model_input"], ensure_ascii=False)[:3200]
             pattern = r"(?<![\w/-])" + re.escape(candidate["path"]) + r"(?=$|[^\w.-])"
+            if observation["source_scope"] == "service_detail":
+                # The service header can list ExecStart paths even when the cause is unobserved.
+                _, _, rendered = observation["model_input"].get("output", "").partition("\n\n")
+            elif not (self.unit and self.unit in rendered):
+                rendered = ""
             if not re.search(pattern, rendered):
                 final["cause_status"] = "unresolved"
                 break

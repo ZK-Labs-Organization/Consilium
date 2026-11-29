@@ -2,6 +2,8 @@ import errno
 from pathlib import PurePosixPath
 import unittest
 
+from adaptive_workflow import AdaptiveRun, DiagnosticRequest
+from dashboard import public_report
 from path_evidence import path_chain, path_components
 
 
@@ -41,3 +43,26 @@ drwxr-xr-x root root work
                     {"paths": ["/work/second"], "action": "unlink", "errno": errno.EPERM}]
         self.assertFalse(path_chain([{"path": "/work/first", "errno": errno.EPERM}],
                                     observed, {}, "app", "E3", "A2", "A3"))
+
+
+    def test_live_report_requires_actual_path_evidence_and_exports_verified_references(self):
+        target = "example.service"
+        run = AdaptiveRun("http://127.0.0.1:8005", DiagnosticRequest(target_unit=target))
+        symptom = "/work/container/config.json"
+        parent = "/work/container"
+        service = {"id": "E3", "source_scope": "service_detail", "facts": {"unit_state": "failed"},
+                   "model_input": {"output": f"Active: failed\nExecStart=/usr/bin/cat {symptom}"}}
+        run.evidence["E3"] = service
+        assessment = {"state": "sufficient", "root_candidates":
+                      [{"path": symptom, "errno": errno.ENOTDIR, "evidence_ref": "E3"}]}
+        self.assertEqual("unresolved", run.conclusion(assessment)["cause_status"])
+        service["facts"]["directory_failure_observed"] = True
+        service["model_input"]["path_evidence"] = [
+            {"operation_path": symptom, "errno": errno.ENOTDIR,
+             "components": [{"path": parent, "mode": "-rw-r--r--", "owner": "app"}]}]
+        self.assertEqual("unresolved", run.conclusion(assessment)["cause_status"])
+        assessment["root_candidates"][0]["path"] = parent
+        final = run.conclusion(assessment)
+        self.assertEqual("supported", final["cause_status"])
+        self.assertEqual(symptom, final["evidence_chain"][0]["operation_path"])
+        self.assertEqual(final["evidence_chain"], public_report({"final": final})["final"]["evidence_chain"])

@@ -115,6 +115,10 @@ bash competition/aios-multiagent/validation_20261127/disk_log_review_followup/ru
 
 麒麟链路中，Java 和数据库运行于 QEMU 麒麟来宾，AIOS 运行于 WSL2，两个模型运行于 Windows。当前入口的验收覆盖功能、权限、预算与调用；以下历史测试分别对应各自的版本及任务范围。[最新验收报告与八条审计](competition/aios-multiagent/validation_20261129/adaptive/REPORT.md)
 
+### 根因路径与证据引用修复
+
+遇到目录路径类失败时，先取路径组件证据，再判断致因对象。报告分别记录失败操作路径、致因对象和实际证据引用。16 例独立留出配对中，修复前后总体严格通过 **8/16 → 10/16**，可诊断故障 **4/10 → 5/10**，错误标为「证据支持」**5 例 → 0 例**。新版答对且模型原答引用完整 **3/10**，答对且最终验证证据链完整 **5/10**。端到端配对中位降幅 **25.76%**，计时覆盖 AIOS 和实采证据回放。旧 24 例回归另报 **9/24 → 14/24**。[独立留出、回归与麒麟现场边界](competition/aios-multiagent/validation_20261129/adaptive/conclusion/PATH_REPORT.md)
+
 ### 诊断结论与 40 例留出
 
 诊断报告、CLI 和工作台分开显示**工具观测到的目标状态、原因判断、带证据引用的候选及人工复核要求**。服务已失败时可以如实报告失败，同时保留原因待查。[诊断字段](competition/aios-multiagent/integration/ADAPTIVE_SCHEDULER.md#读取诊断结论)
