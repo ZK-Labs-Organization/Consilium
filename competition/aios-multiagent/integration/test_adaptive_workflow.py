@@ -127,6 +127,14 @@ class AdaptiveWorkflowTests(TestCase):
         self.assertEqual("initial_assessment", report["final"]["summary"])
         self.assertTrue(report["final"]["needs_human_review"])
 
+    def test_high_risk_retains_policy_check_and_defers_when_budget_ends(self):
+        report, tools, models, _ = self.execute({"risk": "high", "tool_calls": 1, "output_tokens": 300})
+        self.assertEqual([("generalist", "policy", None)], tools)
+        self.assertFalse(models)
+        self.assertEqual("failed", report["status"])
+        self.assertTrue(report["final"]["needs_human_review"])
+        self.assertIn("tool_budget", report["results"]["summary"]["limitations"])
+
     def test_role_and_arguments_never_authorize_write_or_fixture_access(self):
         self.assertTrue(role_action_allowed("generalist", "service_detail"))
         self.assertFalse(role_action_allowed("generalist", "service_fixture"))

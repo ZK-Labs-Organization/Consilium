@@ -381,7 +381,7 @@ class AdaptiveRun:
             self.perform()
             summary = self.results.get("summary", {})
             assessment = summary.get("assessment") or {}
-            return {"status": "passed" if self.evidence else "failed", "source": "live",
+            return {"status": "passed" if self.evidence and assessment else "failed", "source": "live",
                     "started_at": self.started, "finished_at": time.time(), "workers": self.workers,
                     "states": self.states, "events": self.events, "messages": self.messages,
                     "evidence": self.evidence, "results": self.results, "kernel_identity": self.identity,
