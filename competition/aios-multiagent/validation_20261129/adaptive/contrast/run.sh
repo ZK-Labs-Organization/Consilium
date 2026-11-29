@@ -16,7 +16,7 @@ export AIOS_INTEGRATION_PORT=8005 AIOS_RUN_DIR="$out/kernel"
 export AIOS_ROLE_REGISTRATION_TOKEN="$("$python" -c 'import secrets; print(secrets.token_urlsafe(32))')"
 export LITELLM_LOCAL_MODEL_COST_MAP=True
 "$python" - "$out/preflight.json" <<'PY'
-import json, os, platform, socket, sys
+import hashlib, json, os, platform, socket, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import requests
@@ -39,8 +39,15 @@ models={m["name"]:{"digest":m["digest"],"size":m["size"],"size_vram":m["size_vra
 expected={"qwen2.5:7b","llama3.1:8b"}
 if not expected <= models.keys() or any(models[m]["size_vram"] != models[m]["size"] for m in expected):
     raise RuntimeError("both pinned models must be GPU resident before running this comparison")
+source=Path(os.environ.get("AIOS_SOURCE_DIR") or Path.home()/"aios-minimal/src/AIOS")
+sdk=Path(os.environ.get("CEREBRUM_SOURCE_DIR") or source.parent/"Cerebrum")
+fingerprints={label:hashlib.sha256(file.read_bytes()).hexdigest() for label,file in {
+    "aios-launch":source/"runtime/launch.py", "aios-fifo":source/"aios/scheduler/fifo_scheduler.py",
+    "aios-model-adapter":source/"aios/llm_core/adapter.py", "cerebrum-llm":sdk/"cerebrum/llm/apis.py"}.items()}
+v=requests.get(address+"/api/version",timeout=10)
+v.raise_for_status()
 Path(sys.argv[1]).write_text(json.dumps({"platform":platform.platform(),"python":platform.python_version(),
-                                         "gpu_models":models},indent=2)+"\n")
+    "gpu_models":models, "ollama_version":v.json()["version"], "source_sha256":fingerprints},indent=2)+"\n")
 PY
 bash "$project/integration/start_kernel_validation.sh" > "$out/kernel-launch.log" 2>&1 &
 pid=$!

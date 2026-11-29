@@ -325,7 +325,7 @@ def grade(args):
             "routes": Counter(r["route"] or "none" for r in all_),
             **{k: sum(r[k] for r in all_) for k in ("model_calls", "tool_calls", "input_tokens",
                                                   "output_tokens", "token_receipts")},
-            **{f"median_{k}_seconds": statistics.median(r["end_to_end_seconds"] for r in subset)
+            **{f"median_{k}_seconds": statistics.median(r["end_to_end_seconds"] for r in subset) if subset else None
                for k, subset in (("all", all_), ("fault", faults), ("healthy", healthy))}
         }
     pairs = {}
