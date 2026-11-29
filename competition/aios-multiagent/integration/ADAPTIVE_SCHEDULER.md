@@ -70,4 +70,17 @@ python competition/aios-multiagent/integration/adaptive_workflow.py \
 
 审计的 `strategy.history` 记录模式和变化原因，时间线记录 `STRATEGY`、`RESOURCE_DECISION` 和 `MODEL_ROUTE`。高风险、复核不足和未解决的证据请求保留 `needs_human_review`。现场输出可给出模型分析，确认根因与写操作权限继续由证据和审批边界保护。
 
+## 读取诊断结论
+
+CLI、工作台和审计的 `final` 提供以下字段。
+
+| 字段 | 含义 |
+| --- | --- |
+| `observed_target` | 工具观测到的目标单元、状态和证据 ID。缺少可信状态时为 `unknown`。 |
+| `cause_status` | `supported` 表示当前证据支持候选原因，`unresolved` 表示原因待查，`not_applicable` 表示本轮观测未记录目标故障。 |
+| `root_candidates` | 模型提出的绝对路径、可选数值 errno 及每项证据引用。候选可以随复核变化。 |
+| `needs_human_review` | 读者仍需复核的标记，包括失败原因未明、补查未完成或风险升级。 |
+
+工作流完成状态用于表示流程可返回报告。服务失败或原因待查仍可形成有效报告。写授权和根因人工确认继续由报告外的受控流程处理。
+
 [功能验证和审计记录](../validation_20261129/adaptive/REPORT.md)
