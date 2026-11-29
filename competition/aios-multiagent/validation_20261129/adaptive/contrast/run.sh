@@ -10,6 +10,8 @@ runner="${CONSILIUM_BENCHMARK_RUNNER:-$here/compare.py}"
 warmup="${CONSILIUM_BENCHMARK_WARMUP:-$project/validation_20261129/kylin-live/paper-holdout-input-05/inputs.json}"
 design=()
 if [[ "${CONSILIUM_BENCHMARK_MATCHED:-0}" == 1 ]]; then design+=(--matched); fi
+if [[ "${CONSILIUM_PATH_STUDY:-0}" == 1 ]]; then design+=(--path-study); fi
+if [[ "${CONSILIUM_PATH_REGRESSION:-0}" == 1 ]]; then design+=(--path-regression); fi
 python="${AIOS_PYTHON:-$HOME/aios-minimal/.venv/bin/python}"
 gateway="$(ip route show default | awk 'NR==1 {print $3}')"
 export NO_PROXY="127.0.0.1,localhost,$gateway" no_proxy="127.0.0.1,localhost,$gateway"

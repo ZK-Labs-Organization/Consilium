@@ -12,6 +12,7 @@ sys.path.insert(0, str(HERE.parent / "contrast"))
 from compare import ARMS, ReplayRun, load, predict, schema
 from adaptive_workflow import assessment_json, candidate_schema, diagnostic_conclusion
 from capture_batch import sha, write
+from path_evidence import DIRECTORY_ERRORS, path_chain, path_components
 
 MATCHED_ARMS = ("fixed_l1", "fixed_l2", "fixed_l4")
 
@@ -87,6 +88,52 @@ class ConclusionReplay(ReplayRun):
         return final
 
 
+PATH_ARMS = ("adaptive_new", "adaptive_old")
+
+class PathReplay(ConclusionReplay):
+    def __init__(self, kernel, packet, arm):
+        super().__init__(kernel, packet, "adaptive")
+        self.path_enabled = arm == "adaptive_new"
+        if self.path_enabled:
+            self.prompt = PROMPT + (
+                " For a read failure caused by a missing path component, find the first missing entry in A3. "
+                "For ENOTDIR find the first non-directory ancestor. For EACCES check traverse permissions on "
+                "ancestors and read permission on the leaf against E3 effective_user. If such failure has no "
+                "usable A3, leave the cause unset. Use A3 as evidence for each path claim and cite E3 and A2 "
+                "for the target and failed operation. Always select the causal component yourself."
+            )
+
+    def signals(self):
+        more, conflict = super().signals()
+        if self.path_enabled:
+            visible = self.visible_evidence()
+            observations = visible.get("A2", {}).get("operation_results", [])
+            if any(op.get("errno") in DIRECTORY_ERRORS for op in observations) and "A3" not in visible:
+                # Fetch path metadata before generic neighboring logs compete for the follow-up.
+                more.insert(0, "safety")
+        return more, conflict
+
+    def visible_evidence(self):
+        visible = super().visible_evidence()
+        if self.path_enabled and "A3" in visible:
+            visible["A3"] = [{"operation_path": entry["operation_path"], "components": path_components(entry)}
+                             for entry in visible["A3"]]
+        return visible
+
+    def conclusion(self, assessment):
+        final = super().conclusion(assessment)
+        if not self.path_enabled or final["cause_status"] != "supported":
+            return final
+        evidence = self.visible_evidence()
+        final["evidence_chain"] = path_chain(
+            final["root_candidates"], evidence.get("A2", {}).get("operation_results", []),
+            {entry["operation_path"]: entry["components"] for entry in evidence.get("A3", [])},
+            evidence["E3"].get("effective_user"), "E3", "A2", "A3")
+        if not final["evidence_chain"]:
+            final["cause_status"] = "unresolved"
+        return final
+
+
 def cause_pairs(candidates):
     pairs = []
     for candidate in candidates:
@@ -115,6 +162,9 @@ def grade(args, arms=ARMS):
     rows = []
     counter_fields = ("correct", "valid", "target_correct", "candidates_exact", "strict_refs",
                       "false_alarm", "unresolved", "speculative_candidates", "needs_human_review")
+    path_study = "adaptive_new" in arms
+    if path_study:
+        counter_fields += ("validated_refs", "supported_wrong", "safe_unresolved")
     cost = ("model_calls", "tool_calls", "input_tokens", "output_tokens", "token_receipts")
     for case, expected in truth.items():
         record = load(args.out / f"{case}.json")
@@ -147,6 +197,12 @@ def grade(args, arms=ARMS):
                             "route": (run["strategy"] or {}).get("selected"), "conclusion": conclusion,
                             "end_to_end_seconds": run["end_to_end_seconds"],
                             "needs_human_review": run["needs_human_review"], **{k: run[k] for k in cost}}
+            if path_study:
+                linked = {item[key] for item in conclusion.get("evidence_chain", [])
+                          for key in ("status_ref", "operation_ref", "path_ref") if key in item}
+                results[arm].update(validated_refs=correct and cls == "diagnosable" and set(expected["refs"]) <= linked,
+                                    supported_wrong=cls == "diagnosable" and causal == "supported" and not correct,
+                                    safe_unresolved=cls == "insufficient" and valid and target_correct and causal == "unresolved")
         rows.append({"case": case, **expected, "observation_class": cls, "arms": results})
     subsets = {"all": rows, **{cls: [r for r in rows if r["observation_class"] == cls]
                               for cls in ("healthy", "diagnosable", "insufficient")}}
@@ -164,6 +220,8 @@ def grade(args, arms=ARMS):
     matched = arms == MATCHED_ARMS
     comparisons = (("fixed_l2", "fixed_l1"), ("fixed_l4", "fixed_l2")) if matched else (
                    ("adaptive", "strong_single"), ("adaptive", "fixed_l4"))
+    if path_study:
+        comparisons = (PATH_ARMS,) if arms == PATH_ARMS else ()
     for treatment, base in comparisons:
         label = f"{treatment}_vs_{base}" if matched else base
         pairs[label] = {}
@@ -187,7 +245,10 @@ if __name__ == "__main__":
     for name, action in (("predict", partial(predict, run_class=ConclusionReplay, runner_source=Path(__file__))),
                          ("score", grade)):
         command = commands.add_parser(name)
-        command.add_argument("--matched", action="store_true")
+        design = command.add_mutually_exclusive_group()
+        design.add_argument("--matched", action="store_true")
+        design.add_argument("--path-study", action="store_true")
+        design.add_argument("--path-regression", action="store_true")
         command.add_argument("--data", type=Path, required=True)
         command.add_argument("--out", type=Path, required=True)
         command.set_defaults(action=action)
@@ -197,4 +258,11 @@ if __name__ == "__main__":
             command.add_argument("--kernel-log", type=Path, required=True)
             command.add_argument("--warmup", type=Path)
     parsed = parser.parse_args()
-    parsed.action(parsed, arms=MATCHED_ARMS if parsed.matched else ARMS)
+    if parsed.path_study or parsed.path_regression:
+        arms = PATH_ARMS if parsed.path_study else PATH_ARMS[:1]
+        if hasattr(parsed, "kernel"):
+            predict(parsed, run_class=PathReplay, runner_source=Path(__file__), arms=arms)
+        else:
+            grade(parsed, arms=arms)
+    else:
+        parsed.action(parsed, arms=MATCHED_ARMS if parsed.matched else ARMS)

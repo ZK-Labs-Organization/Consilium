@@ -251,7 +251,7 @@ def run_one(kernel, logfile, packet, arm, run_class=ReplayRun):
             "tool_evidence": {ref: item["raw_sha256"] for ref, item in run.evidence.items()},
             "needs_human_review": report.get("final", {}).get("needs_human_review", True),
             "conclusion": {k: v for k, v in report.get("final", {}).items()
-                           if k in ("observed_target", "cause_status", "root_candidates")},
+                           if k in ("observed_target", "cause_status", "root_candidates", "evidence_chain")},
             "calls": run.model_records,
             "events": run.events, "actors": report.get("agents", {})}
 
