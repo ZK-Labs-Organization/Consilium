@@ -115,6 +115,12 @@ bash competition/aios-multiagent/validation_20261127/disk_log_review_followup/ru
 
 麒麟链路中，Java 和数据库运行于 QEMU 麒麟来宾，AIOS 运行于 WSL2，两个模型运行于 Windows。当前入口的验收覆盖功能、权限、预算与调用；以下历史测试分别对应各自的版本及任务范围。[最新验收报告与八条审计](competition/aios-multiagent/validation_20261129/adaptive/REPORT.md)
 
+### 动态调度、强单 Agent 和固定 L4 对照
+
+在同一批 16 个新采集的麒麟来宾 systemd 场景中，三组共完成 48 次计分运行，使用同一证据回放、模型摘要、预算与评分器。严格正确分别为动态调度 **4/16**、强单 Agent **3/16**、固定 L4 **3/16**。故障严格正确分别为 **0/12、1/12、0/12**，健康误报分别为 **0/4、0/4、1/4**。动态组候选根因字段与故障真值一致 **12/12**，同时全部标为未解决，故障确诊按原口径记 **0/12**。
+
+动态组使用 **34** 次工具调用和 **50** 次模型调用，对应强单 Agent 的 **71/49** 次和固定 L4 的 **70/54** 次。三组端到端中位耗时为 **11.75、12.06、12.26 秒**，动态组相对两组的配对中位降幅为 **10.62%** 和 **19.40%**，收益主要集中在健康样本。计时覆盖真实 AIOS 和本地推理、使用麒麟实采证据回放，现场采集耗时另计。[完整协议、分层结果和原始记录](competition/aios-multiagent/validation_20261129/adaptive/contrast/REPORT.md)
+
 ### 固定流程与诊断实验
 
 2026 年 11 月 28 日的同版本复验绑定受测提交 `f0cb36c`、Ubuntu 22.04 WSL2、相同的 `qwen2.5:7b` 模型摘要和 AIOS 源码快照。公开集使用独立评测器。结果与原始文件的 SHA-256 可从[复验报告](competition/aios-multiagent/validation_20261128/candidate-f0cb36c/REPORT.md)和[证据索引](competition/aios-multiagent/validation_20261128/candidate-f0cb36c/evidence-index.json)核对。
