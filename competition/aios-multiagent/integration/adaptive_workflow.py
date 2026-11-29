@@ -3,6 +3,7 @@ import argparse
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import re
 import time
 
 from cerebrum.llm.apis import LLMQuery
@@ -64,7 +65,10 @@ def normalize_observation(domain, action, raw, unit):
         rows = raw["data"]["businessData"]
         facts["pressure_mounts"] = [r["mountedOn"] for r in rows if int(r["usePercent"].rstrip("%")) >= 90]
         context = {"filesystems": rows}
-    elif domain == "service" and not detailed_service:
+    elif detailed_service:
+        match = re.search(r"^\s*Active:\s*(\w+)", context.get("output", ""), re.M)
+        facts["unit_state"] = match.group(1) if match else "unknown"
+    elif domain == "service":
         names = []
         for line in context.get("output", "").splitlines():
             columns = line.lstrip(" \t\u25cf").split()
@@ -130,7 +134,7 @@ class AdaptiveRun:
         for agent in agents.values():
             try:
                 agent.close()
-            except (OSError, RuntimeError):
+            except (OSError, EOFError, RuntimeError):
                 continue
 
     def ensure_agents(self, roles):
@@ -264,7 +268,8 @@ class AdaptiveRun:
                        "Verify the target unit and causal scope. Do not claim confirmed causes or write authority. "
                        "Return JSON containing summary, state (sufficient, insufficient or conflict), evidence_refs, "
                        "and followup (only disk, log, service, safety, log_detail, service_detail). "
-                       "Cite observed IDs and request only missing evidence."},
+                       "Cite observed IDs and request only missing evidence. A routine status request with a known state "
+                       "can be sufficient without proving a cause. Keep an unresolved incident provisional."},
                       {"role": "user", "content": json.dumps({"target_unit": self.unit,
                           "requested_domains": self.request.domains, "risk": self.request.risk,
                           "stage": phase, "evidence": data, "prior": prior}, ensure_ascii=False)}])
@@ -331,7 +336,7 @@ class AdaptiveRun:
             raise ValueError("Kernel lacks the adaptive read-only contract")
         selected = ["service_detail" if self.unit and r == "service" else r for r in self.request.domains]
         if self.request.risk == "high":
-            selected.append("safety")
+            selected = ["safety", *selected]
         self.collect(selected, "initial_task_dependencies")
         if not self.evidence:
             return
