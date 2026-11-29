@@ -8,7 +8,8 @@ from agents import send_aios_query
 
 
 ROLE_NAMES = {"consilium/disk": "disk", "consilium/log": "log",
-              "consilium/service": "service", "consilium/safety": "safety"}
+              "consilium/service": "service", "consilium/safety": "safety",
+              "consilium/generalist": "generalist"}
 
 
 class NativeQueryAgent:

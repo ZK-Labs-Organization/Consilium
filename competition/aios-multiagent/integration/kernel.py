@@ -33,7 +33,7 @@ RUNS.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from adapter.client import AdapterConfig, AdapterError, ThreshCoreClient
-from role_access import ROLE_ACTIONS, agent_role_from_id, role_action_allowed
+from role_access import ROLE_ACTIONS, agent_role_from_id, role_action_allowed, valid_service_unit
 
 GATEWAY = next(line.split()[2] for line in subprocess.check_output(
     ["ip", "route"], text=True).splitlines() if line.startswith("default "))
@@ -41,7 +41,8 @@ BASE = os.environ.get("THRESHCORE_INTEGRATION_BASE", "http://127.0.0.1:18088/awa
 LINUX_MODE = os.environ.get("THRESHCORE_LINUX_MODE") == "1" or BASE == "http://127.0.0.1:8088/award-log"
 LOG_PATH = os.environ.get("THRESHCORE_LOG_PATH", "/tmp/threshcore-g0/fixtures/logs/demo.log")
 FIXTURES = Path(os.environ.get("THRESHCORE_FIXTURE_ROOT", "/tmp/threshcore-g0/fixtures"))
-LINUX_ACTIONS = {"log", "service", "service_fixture", "policy", "log_anomaly", "log_healthy"}
+LINUX_ACTIONS = {"log", "log_detail", "service", "service_detail", "service_fixture", "policy",
+                 "log_anomaly", "log_healthy"}
 
 
 class Relay(socketserver.BaseRequestHandler):
@@ -139,11 +140,11 @@ def perform_read(c, action, allowed, params):
                 for item in c.list_tools()]
     if action == "disk":
         return c.invoke_read("DiskTool", {}, user_message="AIOS first read-only integration")
-    if action in {"log", "log_anomaly", "log_healthy"}:
-        path = LOG_PATH if action == "log" else str(FIXTURES/"logs"/(
+    if action in {"log", "log_detail", "log_anomaly", "log_healthy"}:
+        path = LOG_PATH if action in {"log", "log_detail"} else str(FIXTURES/"logs"/(
             "anomaly.log" if action == "log_anomaly" else "healthy.log"))
         result = c.invoke_read("LogAnalysisTool", {
-            "operation": "evidence", "logPath": path, "lines": 40}, operation="evidence")
+            "operation": "evidence", "logPath": path, "lines": 120 if action == "log_detail" else 40}, operation="evidence")
         business = result.get("businessData", {})
         if business.get("diagnosisMode") != "EVIDENCE_ONLY" or business.get("modelInvocationAllowed") is not False:
             raise RuntimeError("Backend lacks the required evidence-only log contract")
@@ -159,9 +160,11 @@ def perform_read(c, action, allowed, params):
             "integration_actions": sorted(allowed), "policy_scope": "integration allowlist and public tool contract; not administrator path policy",
             "tools": [{k: d.get(k) for k in ["name", "status", "operationPermissions", "platformSupport"]}
                       for d in descriptors if d["name"] in {"DiskTool", "LogAnalysisTool", "SystemdTool"}]}
-    if action == "service_fixture":
+    if action in {"service_fixture", "service_detail"}:
         unit = params.get("unit", "")
-        if not re.fullmatch(r"tc_t3_[0-9a-f]{12}\.service", unit):
+        if not valid_service_unit(unit):
+            raise ValueError("service status requires a literal systemd service unit name")
+        if action == "service_fixture" and not re.fullmatch(r"tc_t3_[0-9a-f]{12}\.service", unit):
             raise ValueError("service_fixture accepts only a T3-owned transient unit name")
         return c.invoke_read("SystemdTool", {"operation": "status", "serviceName": unit},
                              operation="status")
@@ -175,7 +178,7 @@ class ThreshCoreReadOnly:
         allowed = {"catalog", "disk"}
         if LINUX_MODE:
             allowed |= LINUX_ACTIONS
-        expected_params = {"action", "unit"} if action == "service_fixture" else {"action"}
+        expected_params = {"action", "unit"} if action in {"service_fixture", "service_detail"} else {"action"}
         if set(params) != expected_params or action not in allowed:
             event(kind="tool_denied", action=str(action)[:80])
             return json.dumps({"ok": False, "error": "READ_ONLY_ALLOWLIST_DENIED"})
@@ -212,20 +215,33 @@ class ThreshCoreReadOnly:
             event(kind="tool_leave", action=action, inflight=count)
 
 
+from model_resources import PRIMARY, SECONDARY, resource_snapshot
 from aios.config.config_manager import config
 config.config["storage"]["root_dir"] = os.path.join(os.environ.get("AIOS_ROOT") or os.path.expanduser("~/aios-minimal"),
                                                     "integration-storage-" + os.environ.get("AIOS_INTEGRATION_PORT", "8001"))
 MODEL_ENDPOINT = os.environ.get("AIOS_OLLAMA_HOST_OVERRIDE", "").strip()
 if MODEL_ENDPOINT:
     # The matrix uses a separate Ollama server on the Windows WSL gateway, never the user's 11434 service.
-    if MODEL_ENDPOINT not in {f"http://{GATEWAY}:11435", "http://127.0.0.1:11435"}:
-        raise RuntimeError("Benchmark Ollama override must use the isolated local port 11435")
+    allowed_model_endpoints = {f"http://{host}:{port}" for host in (GATEWAY, "127.0.0.1")
+                               for port in (11435, 11436)}
+    if MODEL_ENDPOINT not in allowed_model_endpoints:
+        raise RuntimeError("Ollama override must use isolated local port 11435 or 11436")
     for model in config.config["llms"]["models"]:
         if model.get("backend") == "ollama" and model.get("name") == "qwen2.5:7b":
             model["hostname"] = MODEL_ENDPOINT
 else:
     MODEL_ENDPOINT = next(model.get("hostname") for model in config.config["llms"]["models"]
                           if model.get("backend") == "ollama" and model.get("name") == "qwen2.5:7b")
+SECONDARY_ENABLED = os.environ.get("AIOS_CONSILIUM_SECONDARY_MODEL", "") == SECONDARY
+if SECONDARY_ENABLED:
+    if not os.environ.get("AIOS_OLLAMA_HOST_OVERRIDE", "").endswith(":11436"):
+        raise RuntimeError("The secondary model requires the dual-model endpoint on port 11436")
+    models = config.config["llms"]["models"]
+    if not any(model.get("name") == PRIMARY and model.get("backend") == "ollama" for model in models):
+        raise RuntimeError("The adaptive scheduler requires the primary Ollama route")
+    models[:] = [model for model in models if model.get("name") != SECONDARY]
+    models.append({"name": SECONDARY, "backend": "ollama", "hostname": MODEL_ENDPOINT})
+ALLOWED_MODELS = {PRIMARY, SECONDARY} if SECONDARY_ENABLED else {PRIMARY}
 # Keep AIOS's native /agents/submit and status routes, but replace its upstream
 # same-process ThreadPool factory with the local process-isolated Agent registry.
 import aios.hooks.modules.agent as _aios_agent_hooks
@@ -361,6 +377,11 @@ async def integration_status():
             "role_action_allowlist": {role: sorted(actions) for role, actions in ROLE_ACTIONS.items()}}
 
 
+@app.get("/integration/resources")
+def integration_resources():
+    return resource_snapshot(MODEL_ENDPOINT, SECONDARY_ENABLED)
+
+
 @app.post("/integration/agents/register")
 async def register_agent(payload: dict, x_agent_role_token: str = Header(default="")):
     agent_id = payload.get("agent_id") if isinstance(payload, dict) else None
@@ -391,9 +412,11 @@ async def query(request: launch.QueryRequest):
         access_event(kind="syscall_denied", agent_id=str(agent_id)[:80], role=None,
                      action=None, allowed=False, reason="unregistered_agent")
         raise HTTPException(403, "Unregistered Agent identity")
-    if request.query_type == "llm" and LLM_QUEUE_WORKERS == 4:
-        if request.query_data.llms != [{"name": "qwen2.5:7b", "backend": "ollama"}]:
-            raise HTTPException(403, "Concurrent dispatch requires the pinned validation model")
+    if request.query_type == "llm" and (LLM_QUEUE_WORKERS == 4 or registered_role == "generalist"):
+        routes = request.query_data.llms
+        if not isinstance(routes, list) or len(routes) != 1 or not any(
+                routes == [{"name": model, "backend": "ollama"}] for model in ALLOWED_MODELS):
+            raise HTTPException(403, "This integration requires a single configured local model")
     if request.query_type == "tool":
         calls = request.query_data.tool_calls
         if len(calls) != 1 or calls[0].get("name") != "threshcore/read_only":

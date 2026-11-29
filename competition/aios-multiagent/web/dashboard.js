@@ -5,6 +5,7 @@ const roleInfo = {
   log: {label: "日志分析", short: "志", capability: "日志与异常"},
   service: {label: "服务诊断", short: "服", capability: "服务健康"},
   safety: {label: "安全审查", short: "安", capability: "策略与权限"},
+  generalist: {label: "主诊断", short: "诊", capability: "证据汇总与复核"},
 };
 const taskLabels = {
   disk: "磁盘取证", log: "日志取证", service: "服务取证", safety: "策略取证",
@@ -13,6 +14,7 @@ const taskLabels = {
 };
 const eventLabels = {
   RUN_STARTED: "提交运行", ROUTE: "任务分派", START: "开始执行",
+  STRATEGY: "选择诊断策略", STRATEGY_LIMIT: "资源或证据限制", MODEL_ROUTE: "选择模型", RESOURCE_DECISION: "检查模型资源",
   SUCCEEDED: "子任务完成", FAILED: "子任务失败", BLOCKED: "依赖未满足",
   EVIDENCE: "采集证据", MESSAGE: "智能体会诊",
   MODEL_REQUEST: "请求本地模型", MODEL_RESPONSE: "模型响应",
@@ -158,6 +160,9 @@ function eventCategory(event) {
 }
 
 function eventDescription(event) {
+  if (event.event === "STRATEGY") return [event.mode, event.reason].filter(Boolean).join(" · ");
+  if (event.event === "MODEL_ROUTE") return event.model || "";
+  if (event.event === "RESOURCE_DECISION") return event.resources?.reason || "";
   if (event.event === "ROUTE") {
     const candidate = safeArray(event.candidates).find((item) => item.agent_id === event.selected);
     const assignment = "能力 " + (event.capability || "—") + " → " + (event.selected || "待分配");
@@ -274,16 +279,22 @@ function renderTimeline(events, start) {
 
 function renderAgents(report, events) {
   const roleStatus = {...(report?.states || {})};
+  const adaptive = report?.strategy || events.some(event => event.event === "STRATEGY");
+  const activeRoles = new Set(Object.keys(report?.calls || {}));
+  const taskRoles = new Map();
   events.forEach((event) => {
-    if (!event.task || !roleInfo[event.task]) return;
-    if (event.event === "START") roleStatus[event.task] = "RUNNING";
-    if (event.event === "SUCCEEDED") roleStatus[event.task] = "SUCCEEDED";
-    if (event.event === "FAILED") roleStatus[event.task] = "FAILED";
+    if (event.event === "START" && roleInfo[event.agent]) taskRoles.set(event.task, event.agent);
+    const role = adaptive ? taskRoles.get(event.task) : event.task;
+    if (!roleInfo[role]) return;
+    activeRoles.add(role);
+    if (event.event === "START") roleStatus[role] = "RUNNING";
+    if (event.event === "SUCCEEDED") roleStatus[role] = "SUCCEEDED";
+    if (event.event === "FAILED") roleStatus[role] = "FAILED";
   });
   const evidence = events.filter((event) => event.evidence).map((event) => event.evidence);
-  const html = Object.entries(roleInfo).map(([role, info]) => {
+  const html = Object.entries(roleInfo).filter(([role]) => adaptive ? activeRoles.has(role) : role !== "generalist").map(([role, info]) => {
     const state = roleStatus[role] || "PENDING";
-    const analysis = report?.analyses?.[role]?.summary;
+    const analysis = role === "generalist" ? report?.final?.summary : report?.analyses?.[role]?.summary;
     const evidenceItem = evidence.find((item) => item.role === role);
     const summary = analysis || (evidenceItem
       ? "已完成 " + evidenceItem.id + " 取证，等待汇总分析。"
@@ -451,12 +462,12 @@ function renderResult(snapshot, evidence, pairedReviews, callStats) {
       escapeHtml(item.id + " · " + roleLabel(item.role) + (firstFact ? " · " + (factLabels[firstFact[0]] || firstFact[0]) : "")) + "</span></div>";
   }).join("");
   const limitations = safeArray(report.summary?.limitations);
-  const explanation = roots.length
+  const explanation = final.summary || (roots.length
     ? (final.evidence_quality === "sufficient_for_two_independent_faults"
         ? "两条证据链分别支持磁盘压力根因和服务权限根因；该场景的处置提案尚未执行。"
         : chain?.scope || "结论来源于本次协作诊断记录。")
     : chain?.status === "supported" ? (chain?.scope || "结论来源于本次协作诊断记录。")
-    : "当前观测支持展示已采集事实，但不足以确认根因；请结合时间序列和现场复核判断。";
+    : "当前观测支持展示已采集事实，但不足以确认根因；请结合时间序列和现场复核判断。");
   const rootsHtml = roots.length ? '<ul class="root-cause-list">' + roots.map((root) =>
     "<li>" + escapeHtml(rootCauseLabels[root] || root) + "</li>").join("") + "</ul>" : "";
   const plan = final.proposed_plan || {};
@@ -476,10 +487,17 @@ function renderResult(snapshot, evidence, pairedReviews, callStats) {
   const digest = report.kernel?.code_sha256;
   const fixtureDigest = report.fixture_sha256;
   const elapsed = Number(report.finished_at) - Number(report.started_at);
+  const strategy = report.strategy;
+  const budget = strategy?.budget;
+  const strategyHtml = strategy?.selected ? '<p class="result-description">执行策略 ' +
+    escapeHtml(strategy.selected) + ' · ' + escapeHtml(safeArray(strategy.history).map(step => step.mode).join(" → ")) +
+    (budget ? ' · 模型 ' + escapeHtml(budget.model_calls + "/" + budget.model_limit) +
+      ' · 取证 ' + escapeHtml(budget.tool_calls + "/" + budget.tool_limit) : "") +
+    (final.needs_human_review ? ' · 待人工复核' : "") + '</p>' : "";
   const html = '<div class="finding-label ' + (status === "passed" ? "needs-review" : "") + '">' + escapeHtml(label) + "</div>" +
     '<div class="result-label">' + escapeHtml(title) + "</div>" +
     '<p class="result-description">' + escapeHtml(explanation) + "</p>" +
-    rootsHtml + planHtml + scenarioAudit +
+    strategyHtml + rootsHtml + planHtml + scenarioAudit +
     '<div class="result-facts">' + facts + "</div>" +
     '<div class="result-links">' + refs(evidenceLinks, "evidence") + refs(messageIds, "message") + "</div>" +
     '<p class="result-description">只读模式 · 写操作授权：' + (final.write_authorized ? "已授权" : "未授权") +
@@ -523,8 +541,12 @@ function render(snapshot) {
   const done = Object.keys(roleInfo).filter((role) => report.states?.[role] === "SUCCEEDED").length;
   const elapsed = Number(report.finished_at || Date.now() / 1000) - start;
   $("stat-duration").textContent = seconds(elapsed);
-  $("stat-agents").textContent = done + " / 4";
-  $("stat-reviews").textContent = messages.filter((message) => message.type === "reply").length + " / 3";
+  const currentStrategy = report.strategy?.selected || events.filter(event => event.event === "STRATEGY").at(-1)?.mode;
+  const replies = messages.filter((message) => message.type === "reply").length;
+  $("stat-agents").textContent = currentStrategy || (done + " / 4");
+  $("stat-agents").nextElementSibling.textContent = currentStrategy ? "执行策略" : "智能体完成";
+  $("stat-reviews").textContent = currentStrategy ? String(replies) : replies + " / 3";
+  $("stat-reviews").nextElementSibling.textContent = currentStrategy ? "协作回执" : "双向会诊";
   $("stat-events").textContent = events.length;
   const kernel = report.kernel || {};
   $("kernel-status").textContent = kernel.kernel || (snapshot.status === "running" ? "运行中" : "审计已载入");
@@ -610,7 +632,10 @@ $("start").addEventListener("click", async () => {
     let run;
     try {
       run = await api("/api/runs", {method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({scenario_id: $("scenario-select").value})});
+        body: JSON.stringify({scenario_id: $("scenario-select").value,
+          ...($("scenario-select").value === "live" ? {diagnosis: {
+            domains: $("diagnosis-scope").value === "cross" ? ["disk", "log", "service", "safety"] : ["service"]
+          }} : {})})});
     } catch (error) {
       if (!error.active) throw error;
       run = {run_id: error.active};

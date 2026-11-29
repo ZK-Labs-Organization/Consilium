@@ -7,10 +7,15 @@ import requests
 
 ROLE_ACTIONS = {
     "disk": frozenset({"disk"}),
-    "log": frozenset({"log", "log_anomaly", "log_healthy"}),
-    "service": frozenset({"service", "service_fixture"}),
+    "log": frozenset({"log", "log_detail", "log_anomaly", "log_healthy"}),
+    "service": frozenset({"service", "service_detail", "service_fixture"}),
     "safety": frozenset({"policy"}),
+    "generalist": frozenset({"disk", "log", "log_detail", "service", "service_detail", "policy"}),
 }
+
+
+def valid_service_unit(value):
+    return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9@._-]{0,118}\.service", value) is not None
 
 
 def agent_role_from_id(agent_id: str) -> str | None:

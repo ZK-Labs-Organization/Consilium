@@ -1,0 +1,53 @@
+# Consilium 自适应调度
+
+现场工作台的「Linux 自适应诊断」以及 CLI `integration/adaptive_workflow.py` 使用同一个调度器。固定场景、历史回放和原有基准入口继续使用各自的固定任务图。
+
+| 策略 | 实际执行 |
+| --- | --- |
+| L1 单模型、单 Agent | 主诊断 Agent 读取一个范围的证据，由 Qwen2.5 7B 给出初判。 |
+| L2 单模型、多 Agent | 协调器把需要多种证据的任务按能力派发给对应的磁盘、日志、服务或安全 Agent。专员回传只读证据，主诊断使用 Qwen 汇总。 |
+| L3 双模型、单 Agent | 单一范围还需要复核时，主诊断 Agent 通过 AIOS 调用 Llama 复核，再由 Qwen 定稿。 |
+| L4 双模型、多 Agent | 跨域取证且需要第二模型复核。复核提出的新证据需求由协调器交给有相应权限的专员，取证完成后再定稿。 |
+
+调度器根据请求的取证范围做第一次选择。失败服务会触发日志取证，日志异常且没有服务证据会触发服务查询。初判或复核可从同一只读工具目录提出补查。高挂载占用与服务失败并存、日志异常但目标服务未失败、模型报冲突或证据不足，以及显式升高的风险，都可能触发第二模型检查。具体服务状态只允许请求中指定的字面 `.service` 名称，或从失败列表得到的唯一服务。日志读取使用运维配置的路径和有限行数。
+
+第二模型只有在配置生效、模型已安装，且完整驻留合适的 GPU 或测得足够的显存余量时才可调度。遥测未知、模型失败或预算不足时，审计写入原因，结论保留人工复核。默认预算为最多 5 次模型调用、1,920 个生成 token 的分配额度、8 次工具调度、2 批追加取证，120 秒后停止接纳新工作。已开始的调用使用原有请求超时。所有执行链继续通过 AIOS Native Agent Factory、Cerebrum 和只读 ThreshCore 适配器。
+
+## 启用双模型
+
+让 AIOS 可以访问本机隔离 Ollama 的 11436 端口，其中预装 `qwen2.5:7b` 和 `llama3.1:8b`。Windows 宿主与 WSL2 分开时使用专用虚拟网卡转发。Kernel 启动环境增加以下设置。独立 Ollama 的双模型驻留可使用 `OLLAMA_MAX_LOADED_MODELS=2`。
+
+```bash
+export AIOS_OLLAMA_HOST_OVERRIDE="http://${gateway}:11436"
+export AIOS_CONSILIUM_SECONDARY_MODEL=llama3.1:8b
+```
+
+`gateway` 取 Windows 的 WSL 虚拟网卡地址。在模型与 Kernel 同一环境下，也可使用 `http://127.0.0.1:11436`。使用原单模型隔离端口时，现场调度仍可执行 L1、L2。
+
+## 启动请求
+
+工作台提供服务巡检和跨域取证两个起点。API 可以另外指定目标、风险和预算，例如向 `POST /api/runs` 提交以下 JSON。
+
+```json
+{
+  "scenario_id": "live",
+  "diagnosis": {
+    "target_unit": "nginx.service",
+    "domains": ["service", "log"],
+    "risk": "elevated",
+    "model_calls": 5,
+    "output_tokens": 1920,
+    "tool_calls": 8,
+    "time_seconds": 120
+  }
+}
+```
+
+CLI 的请求文件写 `diagnosis` 对象本身。
+
+```bash
+python competition/aios-multiagent/integration/adaptive_workflow.py \
+  --kernel http://127.0.0.1:8007 --request diagnosis.json --output run.json
+```
+
+审计的 `strategy.history` 记录模式和变化原因，时间线记录 `STRATEGY`、`RESOURCE_DECISION` 和 `MODEL_ROUTE`。高风险、复核不足和未解决的证据请求保留 `needs_human_review`。现场输出可给出模型分析，确认根因与写操作权限继续由证据和审批边界保护。

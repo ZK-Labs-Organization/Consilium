@@ -34,7 +34,7 @@ def public_event(event):
     row = fields(event, "time", "event", "task", "agent", "agent_id", "phase",
                  "call_id", "role", "success", "duration_seconds", "error_type",
                  "validation_status", "reconstructed", "capability", "evidence_refs", "dependencies",
-                 "selected", "candidates", "reason", "error")
+                 "selected", "candidates", "reason", "error", "mode", "model", "resources")
     if "evidence" in event:
         row["evidence"] = fields(event["evidence"], "id", "role", "collected_from",
                                  "collected_until", "raw_sha256", "facts", "source_scope")
@@ -58,11 +58,11 @@ def public_report(report):
     agents = report.get("agents") or report.get("agent_runtime", {})
     return {
         **fields(report, "status", "workflow_status", "started_at", "finished_at", "workers", "states",
-                 "source", "scenario_id", "fixture_sha256"),
+                 "source", "scenario_id", "fixture_sha256", "strategy"),
         "kernel": fields(identity, "kernel", "code_sha256", "write_enabled", "role_acl_enabled"),
         "final": fields(final, "mode", "decision", "evidence_refs", "confirmed_root_cause",
                         "confirmed_root_causes", "evidence_quality", "write_authorized",
-                        "fixture_root_cause_chain", "proposed_plan"),
+                        "fixture_root_cause_chain", "proposed_plan", "summary", "needs_human_review"),
         "scenario_score": fields(score, "scenario_pass", "overall_fact_accuracy", "agent_fact_accuracy",
                                   "agents", "review_scores", "final_root_cause_correct",
                                   "plan_dependencies_correct", "plan_write_gates_correct",
@@ -158,7 +158,7 @@ def create_app():
         with (directory / "events.jsonl").open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
 
-    def execute(run_id, directory, scenario_id):
+    def execute(run_id, directory, scenario_id, diagnosis):
         nonlocal active
         sequence = 0
 
@@ -171,8 +171,8 @@ def create_app():
         try:
             try:
                 if scenario_id == "live":
-                    from live_workflow import run
-                    raw_report = run(kernel, workers=4, on_event=record)
+                    from adaptive_workflow import run
+                    raw_report = run(kernel, request=diagnosis, workers=4, on_event=record)
                 else:
                     from scenario_runner import run as run_scenario
                     from score_scenarios import score
@@ -213,6 +213,13 @@ def create_app():
         scenario_id = payload.get("scenario_id", "live")
         if scenario_id not in {"live", "dual_cause_pressure_001"}:
             raise HTTPException(422, "Unknown diagnostic scenario")
+        diagnosis = None
+        if scenario_id == "live":
+            from adaptive_workflow import DiagnosticRequest
+            try:
+                diagnosis = DiagnosticRequest.parse(payload.get("diagnosis", {}))
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
         with lock:
             if active is not None:
                 raise HTTPException(409, {"active_run_id": active})
@@ -223,7 +230,7 @@ def create_app():
             directory.mkdir()
             append_event(directory, {"seq": 0, "time": time.time(), "event": "RUN_STARTED"})
             active = run_id
-            threading.Thread(target=execute, args=(run_id, directory, scenario_id), daemon=True).start()
+            threading.Thread(target=execute, args=(run_id, directory, scenario_id, diagnosis), daemon=True).start()
         return {"run_id": run_id}
 
     def snapshot(run_id):

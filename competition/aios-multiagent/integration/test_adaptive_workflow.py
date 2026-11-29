@@ -1,0 +1,173 @@
+"""Regression coverage for the four adaptive execution paths and their gates."""
+import json
+import tempfile
+import time
+from unittest import TestCase
+from unittest.mock import Mock, patch
+
+from fastapi.testclient import TestClient
+
+from adaptive_workflow import DiagnosticRequest, run
+from agents import AGENT_SPECS, Agent
+from dashboard import create_app
+from model_resources import PRIMARY, SECONDARY, resource_snapshot
+from role_access import role_action_allowed, valid_service_unit
+
+
+class AdaptiveWorkflowTests(TestCase):
+    def execute(self, request=None, *, failed=False, ready=True, review_followup=(),
+                model_failure=False, unhealthy_log=False):
+        tool_calls, model_calls, agents = [], [], []
+        fixture = {"ok": True, "provenance": {"kernel_sha256": "source"}}
+
+        class TestAgent(Agent):
+            def close(self):
+                pass
+
+            def call_tool_query(self, tool, params, kernel):
+                action = params["action"]
+                tool_calls.append((self.role, action, params.get("unit")))
+                if action == "policy":
+                    return json.dumps({**fixture, "data": {"platform": {"osName": "Linux"},
+                        "integration_write_enabled": False, "tools": [
+                            {"status": "online", "platformSupport": {"available": True}}] * 3}})
+                if action == "disk":
+                    business = [{"mountedOn": "/", "usePercent": "39%"}]
+                elif action in ("log", "log_detail"):
+                    business = {"diagnosisMode": "EVIDENCE_ONLY", "modelInvocationAllowed": False,
+                                "linesAnalyzed": 1, "errorCount": int(unhealthy_log),
+                                "sourceEvidence": {"sampleSha256": "log"}}
+                elif action == "service_detail":
+                    business = {"tool": "service-status", "success": True,
+                                "output": f"{params['unit']}\nActive: {'failed' if failed else 'active'}"}
+                else:
+                    business = {"tool": "systemd-failed", "success": True,
+                                "output": "\u25cf demo.service loaded failed failed demo" if failed else ""}
+                return json.dumps({**fixture, "data": {"success": True, "status": "SUCCESS",
+                    "platformSupport": {"currentPlatform": "linux"}, "businessData": business}})
+
+            def call_model_query(self, phase, refs, payload, kernel):
+                model = payload["llms"][0]["name"]
+                model_calls.append((self.role, phase, model))
+                def invoke(_):
+                    if model_failure and model == SECONDARY:
+                        raise RuntimeError("secondary unavailable after reading telemetry")
+                    return json.dumps({"summary": phase, "state": "sufficient", "evidence_refs": refs,
+                                       "followup": list(review_followup) if model == SECONDARY else []})
+                return self.call_model(phase, refs, invoke)
+
+        def factory(namespace, process_isolated, roles):
+            result = {role: TestAgent(f"adaptive_{role}", **AGENT_SPECS[role]) for role in roles}
+            agents.extend(result)
+            return result
+
+        def get(url, timeout):
+            response = Mock()
+            response.json.return_value = (
+                {"write_enabled": False, "code_sha256": "source", "role_acl_enabled": True,
+                 "role_action_allowlist": {"generalist": []}} if url.endswith("/status") else
+                {"secondary_model": SECONDARY, "secondary_ready": ready,
+                 "reason": "vram_budget" if not ready else "secondary_on_gpu"})
+            return response
+
+        with (patch("adaptive_workflow.create_agent_team", side_effect=factory),
+              patch("adaptive_workflow.register_agent_team"), patch("adaptive_workflow.checked", side_effect=lambda x: x),
+              patch("adaptive_workflow.requests.get", side_effect=get)):
+            result = run("http://localhost:8007", DiagnosticRequest.parse(request or {}))
+        return result, tool_calls, model_calls, agents
+
+    def test_l1_keeps_one_agent_and_model(self):
+        report, tools, models, agents = self.execute()
+        self.assertEqual("L1", report["strategy"]["selected"])
+        self.assertEqual(["generalist"], agents)
+        self.assertEqual([("generalist", "service", None)], tools)
+        self.assertEqual([("generalist", "initial_assessment", PRIMARY)], models)
+        self.assertFalse(report["final"]["write_authorized"])
+
+    def test_l2_uses_specialists_and_two_way_receipts(self):
+        report, tools, models, agents = self.execute({"domains": ["disk", "log", "service", "safety"]})
+        self.assertEqual("L2", report["strategy"]["selected"])
+        self.assertCountEqual(["generalist", "disk", "log", "service", "safety"], agents)
+        self.assertCountEqual(["disk", "log", "service", "safety"], [r[0] for r in tools])
+        self.assertEqual(4, sum(m["type"] == "reply" and bool(m["reply_to"]) for m in report["messages"]))
+        self.assertEqual([PRIMARY], [r[2] for r in models])
+
+    def test_l3_uses_two_models_in_same_agent(self):
+        report, _, models, agents = self.execute({"risk": "elevated", "target_unit": "demo.service"})
+        self.assertEqual(["L1", "L3"], [row["mode"] for row in report["strategy"]["history"]])
+        self.assertEqual(["generalist"], agents)
+        self.assertEqual([PRIMARY, SECONDARY, PRIMARY], [r[2] for r in models])
+
+    def test_l4_is_reachable_by_evidence_or_review(self):
+        report, tools, _, _ = self.execute({"risk": "elevated"}, failed=True, review_followup=("service_detail",))
+        self.assertEqual(["L1", "L2", "L4"], [row["mode"] for row in report["strategy"]["history"]])
+        self.assertIn(("service", "service_detail", "demo.service"), tools)
+        self.assertIn("prior_observations", report["evidence"]["E3"])
+        report, _, _, _ = self.execute({"risk": "elevated"}, review_followup=("disk",))
+        self.assertEqual(["L1", "L3", "L4"], [row["mode"] for row in report["strategy"]["history"]])
+
+    def test_real_signals_can_escalate_without_requested_risk(self):
+        report, _, _, _ = self.execute({"domains": ["log"]}, unhealthy_log=True)
+        self.assertEqual(["L1", "L2", "L4"], [row["mode"] for row in report["strategy"]["history"]])
+
+    def test_budget_and_vram_keep_existing_path_and_require_review(self):
+        for changes, ready, reason in (({"model_calls": 2}, True, "review_budget"),
+                                       ({"output_tokens": 768}, True, "review_budget"),
+                                       ({}, False, "vram_budget")):
+            with self.subTest(reason=reason, changes=changes):
+                report, _, models, _ = self.execute({"risk": "elevated", **changes}, ready=ready)
+                self.assertEqual("L1", report["strategy"]["selected"])
+                self.assertEqual([PRIMARY], [row[2] for row in models])
+                self.assertTrue(report["final"]["needs_human_review"])
+                self.assertIn(reason, report["results"]["summary"]["limitations"])
+
+    def test_failed_secondary_keeps_provisional_primary(self):
+        report, _, _, _ = self.execute({"risk": "elevated"}, model_failure=True)
+        self.assertEqual("L1", report["strategy"]["selected"])
+        self.assertEqual("initial_assessment", report["final"]["summary"])
+        self.assertTrue(report["final"]["needs_human_review"])
+
+    def test_role_and_arguments_never_authorize_write_or_fixture_access(self):
+        self.assertTrue(role_action_allowed("generalist", "service_detail"))
+        self.assertFalse(role_action_allowed("generalist", "service_fixture"))
+        self.assertFalse(role_action_allowed("disk", "service_detail"))
+        self.assertFalse(role_action_allowed("generalist", "restart"))
+        for value in ("--help.service", "foo;bar.service", "../demo.service", "demo.service\n"):
+            self.assertFalse(valid_service_unit(value))
+        for request in ({"domains": ["disk", "disk"]}, {"tool_calls": True}, {"target_unit": "-x.service"}):
+            with self.assertRaises(ValueError):
+                DiagnosticRequest.parse(request)
+
+    def test_dashboard_validates_and_uses_adaptive_entry_and_exports_route(self):
+        report, _, _, _ = self.execute({"risk": "elevated"})
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.dict("os.environ", {"CONSILIUM_AUDIT_DIR": directory,
+                                           "AIOS_ROLE_REGISTRATION_TOKEN": "test-only"}):
+                with patch("adaptive_workflow.run", return_value=report) as run_mock:
+                    with TestClient(create_app(), base_url="http://localhost") as client:
+                        invalid = client.post("/api/runs", json={"diagnosis": {"risk": "unknown"}})
+                        self.assertEqual(422, invalid.status_code)
+                        response = client.post("/api/runs", json={"diagnosis": {"risk": "elevated"}})
+                        self.assertEqual(202, response.status_code)
+                        endpoint = "/api/runs/" + response.json()["run_id"]
+                        for _ in range(100):
+                            archived = client.get(endpoint).json()
+                            if archived.get("report"):
+                                break
+                            time.sleep(0.01)
+                        self.assertEqual("L3", archived["report"]["strategy"]["selected"])
+                        self.assertFalse(archived["report"]["final"]["write_authorized"])
+                        self.assertEqual("elevated", run_mock.call_args.kwargs["request"].risk)
+
+    def test_resource_probe_requires_resident_or_free_memory(self):
+        tag, ps = Mock(), Mock()
+        tag.json.return_value = {"models": [{"name": SECONDARY}]}
+        with patch("model_resources.requests.Session") as session:
+            get = session.return_value.__enter__.return_value.get
+            for models, free, is_ready in (
+                    ([{"name": SECONDARY, "size": 1, "size_vram": 1}], None, True),
+                    ([], 6200, True), ([], None, False), ([], 100, False)):
+                ps.json.return_value = {"models": models}
+                get.side_effect = [tag, ps]
+                with patch("model_resources.gpu_free_mib", return_value=free):
+                    self.assertEqual(is_ready, resource_snapshot("http://localhost:11436", True)["secondary_ready"])

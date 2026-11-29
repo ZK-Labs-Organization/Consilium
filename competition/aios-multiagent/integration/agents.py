@@ -272,7 +272,7 @@ class Agent:
     def bind_peer_ids(self, agents_by_role):
         peers = {role: (agents_by_role[role].agent_id
                         if hasattr(agents_by_role[role], "agent_id")
-                        else agents_by_role[role]) for role in self.peer_roles}
+                        else agents_by_role[role]) for role in self.peer_roles if role in agents_by_role}
         with self._lock:
             self.peer_agent_ids = peers
 
@@ -339,6 +339,16 @@ AGENT_SPECS = {
 }
 
 
+SPECIALIST_ROLES = tuple(AGENT_SPECS)
+for spec in AGENT_SPECS.values():
+    spec["peer_roles"].add("generalist")
+AGENT_SPECS["generalist"] = {
+    "role": "generalist", "capabilities": {"capacity", "logs", "health", "policy", "diagnosis"},
+    "evidence_refs": {"E1", "E2", "E3", "E4"}, "peer_roles": set(SPECIALIST_ROLES),
+    "system_prompt": "Analyze bounded read-only evidence and propose only registered observations.",
+}
+
+
 class DiskAgent(Agent):
     def __init__(self, agent_id):
         super().__init__(agent_id, **AGENT_SPECS["disk"])
@@ -359,8 +369,13 @@ class SafetyAgent(Agent):
         super().__init__(agent_id, **AGENT_SPECS["safety"])
 
 
+class GeneralistAgent(Agent):
+    def __init__(self, agent_id):
+        super().__init__(agent_id, **AGENT_SPECS["generalist"])
+
+
 AGENT_TYPES = {"disk": DiskAgent, "log": LogAgent,
-               "service": ServiceAgent, "safety": SafetyAgent}
+               "service": ServiceAgent, "safety": SafetyAgent, "generalist": GeneralistAgent}
 
 
 def _agent_process_main(role, agent_id, connection):
@@ -506,16 +521,19 @@ class ProcessAgentHandle:
         self._connection.close()
 
 
-def create_agent_team(namespace="workflow", process_isolated=False):
+def create_agent_team(namespace="workflow", process_isolated=False, roles=SPECIALIST_ROLES):
     """Create four role Agents; production workflows may isolate each in its own process."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,20}", namespace):
         raise ValueError("invalid agent namespace")
+    roles = tuple(roles)
+    if len(set(roles)) != len(roles) or not set(roles) <= AGENT_TYPES.keys():
+        raise ValueError("invalid agent roles")
     run_id = uuid.uuid4().hex[:12]
     if process_isolated:
         context = multiprocessing.get_context("spawn")
         agents = {}
         try:
-            for role in AGENT_TYPES:
+            for role in roles:
                 agents[role] = ProcessAgentHandle(f"{namespace}_{run_id}_{role}", role,
                                                    AGENT_SPECS[role], context)
             for agent in agents.values():
@@ -525,8 +543,7 @@ def create_agent_team(namespace="workflow", process_isolated=False):
                 agent.close()
             raise
     else:
-        agents = {role: agent_type(f"{namespace}_{run_id}_{role}")
-                  for role, agent_type in AGENT_TYPES.items()}
+        agents = {role: AGENT_TYPES[role](f"{namespace}_{run_id}_{role}") for role in roles}
         for agent in agents.values():
             agent.bind_peer_ids(agents)
     return agents
