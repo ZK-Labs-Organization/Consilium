@@ -1,10 +1,39 @@
+import json
 import unittest
+from unittest.mock import Mock, patch
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from agents import create_agent_team
 from workflow import Runtime, Task
 from adapter.client import AdapterConfig, AdapterError, ThreshCoreClient
+
+
+class LiveModelRetryContracts(unittest.TestCase):
+    def test_transient_provider_failure_gets_one_attempt_within_existing_budget(self):
+        from live_workflow import ask
+
+        failure = {"response": {"status_code": 502, "finished": True, "error": "fixture"}}
+        expected = {"role": "disk", "decision": "analysis_only", "evidence_refs": ["E1"],
+                    "facts": {}, "summary": "observed", "confirmed_root_cause": None}
+        success = {"response": {"status_code": 200, "finished": True, "response_message": json.dumps(expected)}}
+        agent = Mock(agent_id="fixture_disk", role="disk", system_prompt="fixture")
+        agent.context_snapshot.return_value = {}
+        agent.call_model.side_effect = [failure, success]
+        with patch("live_workflow.time.sleep"):
+            actual = ask("http://127.0.0.1:8005", agent, ["E1"], {}, {})
+        self.assertEqual(2, actual["validation_attempts"])
+        self.assertEqual(2, agent.call_model.call_count)
+        agent.record_model_response_failure.assert_called_once()
+
+        for code, attempts in ((403, 1), (502, 2)):
+            with self.subTest(code=code):
+                agent.call_model.reset_mock()
+                agent.call_model.side_effect = None
+                agent.call_model.return_value = {"response": {"status_code": code, "error": "fixture"}}
+                with patch("live_workflow.time.sleep"), self.assertRaises(RuntimeError):
+                    ask("http://127.0.0.1:8005", agent, ["E1"], {}, {})
+                self.assertEqual(attempts, agent.call_model.call_count)
 
 
 class RuntimeContracts(unittest.TestCase):

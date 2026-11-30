@@ -115,6 +115,10 @@ def ask(kernel, agent, refs, facts, context, reply_to=None, phase="analysis"):
             message = checked(raw)
         except Exception as exc:
             agent.record_model_response_failure(phase, type(exc).__name__ + ": " + str(exc)[:300])
+            response = raw.get("response") if isinstance(raw, dict) else None
+            if attempt == 0 and isinstance(response, dict) and response.get("status_code") in (502, 503, 504):
+                time.sleep(0.25)
+                continue
             raise
         try:
             if not isinstance(message, str):
