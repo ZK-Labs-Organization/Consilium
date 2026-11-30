@@ -200,7 +200,7 @@ def operation_evidence(evidence):
         for item in evidence.get("A1", []):
             if item["operation_path"] not in paths:
                 continue
-            fields = item["mount"].split(maxsplit=3)
+            fields = item["mount"].strip().split(maxsplit=3)
             if len(fields) == 4:
                 mount, source, fs_type, options = fields
                 mounts.append({"source_ref": "A1", "operation_path": item["operation_path"],
