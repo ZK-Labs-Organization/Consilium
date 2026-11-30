@@ -148,6 +148,24 @@ class Scenario(PathScenario):
             setup()
 """
 
+REVIEW_FAMILIES = RELEASE_FAMILIES + ("denied_and_mount", "missing_parent_and_mount")
+REVIEW_EXTENSION = r"""
+FAMILIES += ("denied_and_mount", "missing_parent_and_mount")
+ReleaseScenario = Scenario
+
+class Scenario(ReleaseScenario):
+    def arrange(self, family):
+        combinations = {"denied_and_mount": (self.denied_ancestor, self.readonly_mount),
+                        "missing_parent_and_mount": (self.missing_ancestor, self.readonly_mount)}
+        if family not in combinations:
+            return super().arrange(family)
+        methods = combinations[family]
+        for setup in reversed(methods) if self.variant else methods:
+            setup()
+        # A successful operation in the same unit is a within-incident control.
+        self.healthy()
+"""
+
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
@@ -164,17 +182,24 @@ def main():
     suites = parser.add_mutually_exclusive_group()
     suites.add_argument("--path-holdout", action="store_true", help="collect the fresh path-evidence suite")
     suites.add_argument("--release-holdout", action="store_true", help="collect the competition candidate suite")
+    suites.add_argument("--review-holdout", action="store_true", help="collect the evidence review suite")
     args = parser.parse_args()
     guest = OLD.read_text(encoding="utf-8").rsplit('if __name__ == "__main__":', 1)[0]
     guest = guest.replace('            disk.append({"operation_path": path,',
                           '            while not device_path.exists():\n'
                           '                device_path = device_path.parent\n'
                           '            disk.append({"operation_path": path,')
-    path_suite = args.path_holdout or args.release_holdout
-    nonce = ("release-v1" if args.release_holdout else "path-evidence-v1") if path_suite else "conclusion-v1"
+    release_suite = args.release_holdout or args.review_holdout
+    path_suite = args.path_holdout or release_suite
+    nonce = "conclusion-v1"
+    if path_suite:
+        nonce = "release-v1" if release_suite else "path-evidence-v1"
+    if args.review_holdout:
+        nonce = "evidence-review-v1"
     guest = (guest.replace("{group}:{variant}:2026", "{group}:{variant}:" + nonce)
              + EXTENSION + (PATH_EXTENSION if path_suite else "")
-             + (RELEASE_EXTENSION if args.release_holdout else "") + "\nmain()\n").encode()
+             + (RELEASE_EXTENSION if release_suite else "")
+             + (REVIEW_EXTENSION if args.review_holdout else "") + "\nmain()\n").encode()
     args.out.mkdir()
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     write(args.out / "capture.json", {"commit": commit, "guest_sha256": sha(guest)})
@@ -189,9 +214,9 @@ def main():
     data = json.loads(child.stdout)
     counts = Counter(item["group"] for item in data["truth"].values())
     classes = Counter(item["observation_class"] for item in data["truth"].values())
-    families = RELEASE_FAMILIES if args.release_holdout else PATH_FAMILIES
+    families = REVIEW_FAMILIES if args.review_holdout else RELEASE_FAMILIES if release_suite else PATH_FAMILIES
     expected_families = dict.fromkeys(families, 2) if path_suite else dict.fromkeys(FAMILIES, VARIANTS)
-    expected_classes = ({"healthy": 4, "diagnosable": 14 if args.release_holdout else 10, "insufficient": 2}
+    expected_classes = ({"healthy": 4, "diagnosable": len(families) * 2 - 6, "insufficient": 2}
                         if path_suite else {"healthy": 10, "diagnosable": 24, "insufficient": 6})
     if (counts != expected_families or classes != expected_classes
             or not data["inputs"].keys() == data["truth"].keys() == data["interventions"].keys()):
