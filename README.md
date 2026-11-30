@@ -105,6 +105,12 @@ bash competition/aios-multiagent/validation_20261127/disk_log_review_followup/ru
 
 ## 验证结果
 
+### 冻结候选版与麒麟现场验收
+
+2026 年 11 月 30 日，候选代码 `cf13469` 通过麒麟 HTTP 工作台 **3/3**。父路径故障定位到实际阻断对象并引用本次运行的证据；健康目标旁有失败单元时无误归因；证据不足时保留人工复核。父路径确诊由可核验的路径观测校验补全，审计单独标明来源。
+
+同一候选版的串并行现场复验 **6/6** 完成，完整工作流逐对耗时降幅中位 **26.75%**，任务图 **27.25%**。六次并行均在首个结果返回前分派四个根任务，轨迹可查四角色自动分派、三组跨角色问答及前置依赖。20 例麒麟实采留出中，动态调度和强单 Agent 均严格通过 **9/20**，故障严格通过分别为 **5/14** 和 **7/14**，健康误报分别为 **0/4** 和 **2/4**。动态组的四例跨域双根因均未准确确诊。 [候选版报告、原始记录与复现协议](competition/aios-multiagent/validation_20261129/adaptive/conclusion/RELEASE_REPORT.md)
+
 ### 自适应入口功能验收
 
 | 验证 | 最新结果 |
@@ -163,9 +169,9 @@ Consilium 参与 2026 年全国大学生计算机系统能力大赛操作系统�
 
 | 赛题要求 | 复核入口 |
 | --- | --- |
-| 四类可协作 Agent 和四个可并行子任务 | [实跑工作流 JSON](competition/aios-multiagent/validation_20261128/candidate-f0cb36c/live/workflow/live-workflow-20261128-154147-6fe7bf.json)中的角色进程、任务分派与时间记录 |
-| 三组跨角色双向交互，遵守前置任务依赖 | 同一工作流的 `messages`、`states` 与 `events` |
-| 并发耗时下降不少于 20%，并正确完成任务 | [同版本复验报告](competition/aios-multiagent/validation_20261128/candidate-f0cb36c/REPORT.md)与各场景的串并行配对原始记录 |
+| 四类可协作 Agent 和四个可并行子任务 | [冻结版麒麟协作审计](competition/aios-multiagent/validation_20261129/adaptive/conclusion/release-timing-02/collaboration-audit.json)与[原始运行轨迹](competition/aios-multiagent/validation_20261129/adaptive/conclusion/release-timing-02/runs.zip) |
+| 三组跨角色双向交互，遵守前置任务依赖 | 同一批现场轨迹中的 `messages`、`states` 与 `events` |
+| 并发耗时下降不少于 20%，并正确完成任务 | [现场配对汇总](competition/aios-multiagent/validation_20261129/adaptive/conclusion/release-timing-02/pairs/summary.json)、[工作台三例](competition/aios-multiagent/validation_20261129/adaptive/conclusion/release-live-04/contest-smoke-summary.json)与[开放留出逐例评分](competition/aios-multiagent/validation_20261129/adaptive/conclusion/release-final-results/comparison/score.json) |
 
 ## 仓库与资料
 

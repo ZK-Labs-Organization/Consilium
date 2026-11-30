@@ -19,3 +19,21 @@ d=competition/aios-multiagent/validation_20261129/adaptive/conclusion
 CONSILIUM_RELEASE_STUDY=1 CONSILIUM_BENCHMARK_RUNNER="$d/compare_conclusion.py" \
   bash "$d/../contrast/run.sh" "$d/release-holdout" "$d/release-results-next"
 ```
+
+## 现场复现入口
+
+在待验收提交的独立工作树运行。先按上文准备隔离麒麟后端、测试证据和受信任的 HTTPS 证书。在宿主加载固定的 Qwen2.5 7B，配置四个并行槽和 4096 上下文。日志路径须是隔离后端的实际日志文件，测试单元清单应按本次来宾创建的单元名填写。
+
+```bash
+p=competition/aios-multiagent/validation_20261129
+candidate=cf13469f820845cc8b26a39ca6922f35e3d265d6
+export KYLIN_VALIDATION_CA=/path/to/validation-ca.pem
+export THRESHCORE_LOG_PATH=/path/on/kylin/backend.log
+export AIOS_INTEGRATION_LLM_WORKERS=4
+KYLIN_CONTEST_CASES=/path/to/live-cases.json \
+  bash "$p/kylin-live/run.sh" /path/to/new-smoke-dir "$candidate"
+KYLIN_LIVE_TIMING=1 KYLIN_LIVE_PAIRS=6 KYLIN_LIVE_WARMUP=1 \
+  bash "$p/kylin-live/run.sh" /path/to/new-timing-dir "$candidate"
+```
+
+工作台清单可参照[本次用例](release-live-04/cases.json)。串并行汇总写入输出目录的 `pairs/summary.json`，每条 `pair-*.json` 记录角色、消息与任务事件。
