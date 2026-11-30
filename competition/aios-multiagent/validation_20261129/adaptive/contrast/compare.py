@@ -161,12 +161,13 @@ class ReplayRun(AdaptiveRun):
     def assessment_input(self, phase, visible, prior):
         return {"target_unit": self.unit, "stage": phase, "evidence": visible, "previous": prior}
 
-    def assess(self, model, phase, prior=None, *, evidence=None, instruction=""):
+    def assess(self, model, phase, prior=None, *, evidence=None, instruction="", actor="generalist",
+               role_refs=None):
         if not self.can_infer():
             self.limit("inference_or_time_budget")
             return None
         self.model_count += 1
-        domains = sorted(self.evidence)
+        domains = sorted(self.evidence) if role_refs is None else sorted(role_refs)
         visible = self.visible_evidence() if evidence is None else evidence
         refs = sorted(visible)
         query = LLMQuery(
@@ -193,9 +194,12 @@ class ReplayRun(AdaptiveRun):
             row["accepted"] = True
             return report
 
+        if actor != "generalist":
+            row["actor"] = actor
         self.emit("MODEL_ROUTE", task=phase, model=model)
-        result = self.tasks([Task(phase, "diagnosis", (), work, phase=phase, evidence_refs=tuple(domains))],
-                            ("generalist",), 1).get(phase)
+        capability = "diagnosis" if actor == "generalist" else DOMAINS[actor][0]
+        result = self.tasks([Task(phase, capability, (), work, phase=phase, evidence_refs=tuple(domains))],
+                            (actor,), 1).get(phase)
         if not result:
             self.limit("invalid_assessment")
         return result
