@@ -13,6 +13,7 @@ from compare import ARMS, ReplayRun, load, predict, schema
 from adaptive_workflow import assessment_json, candidate_schema, diagnostic_conclusion
 from capture_batch import sha, write
 from path_evidence import path_chain, path_components, requires_components
+from model_resources import PRIMARY
 
 MATCHED_ARMS = ("fixed_l1", "fixed_l2", "fixed_l4")
 
@@ -178,6 +179,97 @@ class ReleaseReplay(PathReplay):
         return mounts
 
 
+REVIEW_ARMS = ("adaptive_new", "adaptive_structured", "adaptive_review", "strong_single")
+STRUCTURED_PROMPT = (
+    " The operation_evidence view groups observed facts by failed operation; it does not contain diagnoses. "
+    "Compare operation_paths with the separately observed mount_point and mount_options. For EROFS a "
+    "matching read-only mount is the candidate object; the affected file is the operation path. "
+    "For every operation, separately determine which object is causally supported or leave it unresolved."
+)
+
+
+def failed_operations(evidence):
+    return [op for op in evidence.get("A2", {}).get("operation_results", []) if "errno" in op]
+
+
+def operation_evidence(evidence):
+    rows = []
+    for op in failed_operations(evidence):
+        paths = op["paths"]
+        mounts = []
+        for item in evidence.get("A1", []):
+            if item["operation_path"] not in paths:
+                continue
+            fields = item["mount"].split(maxsplit=3)
+            if len(fields) == 4:
+                mount, source, fs_type, options = fields
+                mounts.append({"source_ref": "A1", "operation_path": item["operation_path"],
+                               "mount_point": mount, "device": source, "filesystem": fs_type,
+                               "mount_options": options.split(",")})
+        rows.append({"operation": op["operation"], "operation_paths": paths, "errno": op["errno"],
+                     "operation_ref": "A2", "mount_observations": mounts,
+                     "component_ref": "A3" if any(entry["operation_path"] in paths
+                                                  for entry in evidence.get("A3", [])) else None})
+    return rows
+
+
+def scope_to_operation(evidence, operation):
+    paths = set(operation["paths"])
+    scoped = {"E3": {key: value for key, value in evidence["E3"].items() if key != "operations"},
+              "A2": {**evidence["A2"], "operation_results": [operation]}}
+    for ref in ("A1", "A3"):
+        if ref in evidence:
+            scoped[ref] = [item for item in evidence[ref] if item["operation_path"] in paths]
+    if "E4" in evidence:
+        scoped["E4"] = evidence["E4"]
+    return scoped
+
+
+class EvidenceReviewReplay(ReleaseReplay):
+    def __init__(self, kernel, packet, arm):
+        self.structured = arm in ("adaptive_structured", "adaptive_review")
+        self.per_operation_review = arm == "adaptive_review"
+        super().__init__(kernel, packet, "adaptive_new" if self.structured else arm)
+        if self.structured:
+            self.prompt += STRUCTURED_PROMPT
+
+    def assessment_input(self, phase, visible, prior):
+        payload = super().assessment_input(phase, visible, prior)
+        if self.structured:
+            payload["operation_evidence"] = operation_evidence(visible)
+        return payload
+
+    def perform(self):
+        super().perform()
+        if not self.per_operation_review:
+            return
+        evidence = self.visible_evidence()
+        operations = failed_operations(evidence)
+        if len(operations) != 2 or "E3" not in evidence or not self.can_infer(3):
+            return
+        summary = self.results.get("summary")
+        if not summary or not summary["assessment"]:
+            return
+
+        reviews = [
+            self.assess(PRIMARY, f"operation_review_{index}", evidence=scope_to_operation(evidence, op),
+                        instruction=" Review only the one failed operation in A2. Return at most one supported cause.")
+            for index, op in enumerate(operations, 1)
+        ]
+        if any(review is None for review in reviews):
+            summary["needs_human_review"] = True
+            return
+        synthesis = self.assess(
+            PRIMARY, "operation_review_synthesis",
+            {"initial": summary["assessment"], "operation_reviews": reviews},
+            instruction=(" Reconcile the two separately reviewed operations against the original observations. "
+                         "Earlier answers are hypotheses. Do not copy unsupported causes or drop a separate supported cause."))
+        if synthesis:
+            summary.update(assessment=synthesis, needs_human_review=synthesis["state"] != "sufficient")
+        else:
+            summary["needs_human_review"] = True
+
+
 def cause_pairs(candidates):
     pairs = []
     for candidate in candidates:
@@ -252,7 +344,7 @@ def grade(args, arms=ARMS):
                               for cls in ("healthy", "diagnosable", "insufficient")}}
     subsets["dual"] = [r for r in subsets["diagnosable"] if len(r["roots"]) == 2]
     subsets["single"] = [r for r in subsets["diagnosable"] if len(r["roots"]) == 1]
-    if arms == RELEASE_ARMS:
+    if arms in (RELEASE_ARMS, REVIEW_ARMS):
         subsets["cross_domain"] = [r for r in subsets["diagnosable"] if "A1" in r["refs"]]
     totals = {}
     for arm in arms:
@@ -267,9 +359,13 @@ def grade(args, arms=ARMS):
     comparisons = (("fixed_l2", "fixed_l1"), ("fixed_l4", "fixed_l2")) if matched else (
                    ("adaptive", "strong_single"), ("adaptive", "fixed_l4"))
     if path_study:
-        comparisons = (arms,) if arms in (PATH_ARMS, RELEASE_ARMS) else ()
+        if arms == REVIEW_ARMS:
+            comparisons = (("adaptive_structured", "adaptive_new"), ("adaptive_review", "adaptive_structured"),
+                           ("adaptive_review", "strong_single"))
+        else:
+            comparisons = (arms,) if arms in (PATH_ARMS, RELEASE_ARMS) else ()
     for treatment, base in comparisons:
-        label = f"{treatment}_vs_{base}" if matched else base
+        label = f"{treatment}_vs_{base}" if matched or arms == REVIEW_ARMS else base
         pairs[label] = {}
         for name, cases in subsets.items():
             compared = [(row["arms"][treatment], row["arms"][base]) for row in cases]
@@ -296,6 +392,7 @@ if __name__ == "__main__":
         design.add_argument("--path-study", action="store_true")
         design.add_argument("--path-regression", action="store_true")
         design.add_argument("--release-study", action="store_true")
+        design.add_argument("--review-study", action="store_true")
         command.add_argument("--data", type=Path, required=True)
         command.add_argument("--out", type=Path, required=True)
         command.set_defaults(action=action)
@@ -305,7 +402,12 @@ if __name__ == "__main__":
             command.add_argument("--kernel-log", type=Path, required=True)
             command.add_argument("--warmup", type=Path)
     parsed = parser.parse_args()
-    if parsed.path_study or parsed.path_regression or parsed.release_study:
+    if parsed.review_study:
+        if hasattr(parsed, "kernel"):
+            predict(parsed, run_class=EvidenceReviewReplay, runner_source=Path(__file__), arms=REVIEW_ARMS)
+        else:
+            grade(parsed, arms=REVIEW_ARMS)
+    elif parsed.path_study or parsed.path_regression or parsed.release_study:
         arms = RELEASE_ARMS if parsed.release_study else PATH_ARMS if parsed.path_study else PATH_ARMS[:1]
         if hasattr(parsed, "kernel"):
             run_class = ReleaseReplay if parsed.release_study else PathReplay

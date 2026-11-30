@@ -158,22 +158,25 @@ class ReplayRun(AdaptiveRun):
             visible.update(item["model_input"])
         return visible
 
-    def assess(self, model, phase, prior=None):
+    def assessment_input(self, phase, visible, prior):
+        return {"target_unit": self.unit, "stage": phase, "evidence": visible, "previous": prior}
+
+    def assess(self, model, phase, prior=None, *, evidence=None, instruction=""):
         if not self.can_infer():
             self.limit("inference_or_time_budget")
             return None
         self.model_count += 1
         domains = sorted(self.evidence)
-        visible = self.visible_evidence()
+        visible = self.visible_evidence() if evidence is None else evidence
         refs = sorted(visible)
         query = LLMQuery(
             llms=[{"name": model, "backend": "ollama"}], temperature=0, max_new_tokens=OUTPUT_LIMIT,
             action_type="chat_with_json_output", message_return_type="json",
             response_format={"type": "json_schema", "json_schema": {
                 "name": "holdout_diagnosis", "strict": True, "schema": self.response_schema(refs)}},
-            messages=[{"role": "system", "content": self.prompt},
-                      {"role": "user", "content": json.dumps({"target_unit": self.unit, "stage": phase,
-                          "evidence": visible, "previous": prior}, ensure_ascii=False)}])
+            messages=[{"role": "system", "content": self.prompt + instruction},
+                      {"role": "user", "content": json.dumps(
+                          self.assessment_input(phase, visible, prior), ensure_ascii=False)}])
         row = {"model": model, "phase": phase, "evidence": refs, "request": query.model_dump()}
         self.model_records.append(row)
 
