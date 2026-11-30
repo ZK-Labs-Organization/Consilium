@@ -507,7 +507,8 @@ function renderResult(snapshot, evidence, pairedReviews, callStats) {
     '</li>').join('') + '</ul>' : '';
   const conclusionHtml = target?.unit ? '<section class="result-description"><p>目标服务 ' +
     escapeHtml(target.unit) + ' · ' + escapeHtml(states[target.status] || states.unknown) + '</p><p>' +
-    escapeHtml(causeStates[final.cause_status] || causeStates.unresolved) + '</p>' +
+    escapeHtml(causeStates[final.cause_status] || causeStates.unresolved) +
+    (final.cause_origin === "validated_path_observation" ? ' · 路径观测校验' : '') + '</p>' +
     (candidates.length ? '<ul class="root-cause-list">' + candidates.map(root =>
       '<li>' + escapeHtml(root.path) + (root.errno ? ' · ' + escapeHtml(root.errno) : '') +
       ' · ' + escapeHtml(root.evidence_ref) + '</li>').join('') + '</ul>' : '') + chainHtml + '</section>' : '';

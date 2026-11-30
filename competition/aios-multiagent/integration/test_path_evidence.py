@@ -66,3 +66,11 @@ drwxr-xr-x root root work
         self.assertEqual("supported", final["cause_status"])
         self.assertEqual(symptom, final["evidence_chain"][0]["operation_path"])
         self.assertEqual(final["evidence_chain"], public_report({"final": final})["final"]["evidence_chain"])
+
+        observation_based = run.conclusion({**assessment, "root_candidates": []})
+        self.assertEqual("validated_path_observation", observation_based["cause_origin"])
+        self.assertEqual(parent, observation_based["root_candidates"][0]["path"])
+        service["model_input"]["path_evidence"] = []
+        unresolved = run.conclusion({**assessment, "root_candidates": []})
+        self.assertEqual("unresolved", unresolved["cause_status"])
+        self.assertNotIn("cause_origin", unresolved)

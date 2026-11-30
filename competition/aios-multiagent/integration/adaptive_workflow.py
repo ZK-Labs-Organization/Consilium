@@ -1,5 +1,6 @@
 """Adaptive L1-L4 live diagnostics over the existing AIOS APIs."""
 import argparse
+import errno
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -12,7 +13,7 @@ import requests
 from agents import create_agent_team
 from live_workflow import ROLES, digest, observation
 from model_resources import PRIMARY, SECONDARY
-from path_evidence import path_chain
+from path_evidence import observed_blocker, path_chain
 from probe import checked
 from role_access import register_agent_team, valid_service_unit
 from workflow import Runtime, Task
@@ -466,19 +467,30 @@ class AdaptiveRun:
 
     def conclusion(self, assessment):
         service = self.evidence.get("E3", {})
-        final = diagnostic_conclusion(self.unit, service, assessment,
-                                      self.pending_evidence(assessment), self.evidence)
-        if final["cause_status"] != "supported":
-            return final
+        pending = self.pending_evidence(assessment)
+        final = diagnostic_conclusion(self.unit, service, assessment, pending, self.evidence)
         if service.get("facts", {}).get("directory_failure_observed"):
             rows = service["model_input"].get("path_evidence", [])
-            operations = [{"paths": [row["operation_path"]], "errno": row["errno"], "action": "unknown"}
-                          for row in rows]
-            final["evidence_chain"] = path_chain(
-                final["root_candidates"], operations, {row["operation_path"]: row["components"] for row in rows},
-                None, "E3", "E3", "E3")
-            if not final["evidence_chain"]:
-                final["cause_status"] = "unresolved"
+            if (assessment and not pending and final["observed_target"]["status"] == "failed"
+                    and assessment["state"] == "sufficient" and not final["root_candidates"] and len(rows) == 1):
+                row = rows[0]
+                if row["errno"] in (errno.ENOENT, errno.ENOTDIR):
+                    candidate = observed_blocker(row["errno"], row["operation_path"], "unknown",
+                                                 row["components"], None)
+                    if candidate:
+                        final["root_candidates"] = [{"path": candidate, "errno": row["errno"], "evidence_ref": "E3"}]
+                        final["cause_status"] = "supported"
+                        final["cause_origin"] = "validated_path_observation"
+            if final["cause_status"] == "supported":
+                operations = [{"paths": [row["operation_path"]], "errno": row["errno"], "action": "unknown"}
+                              for row in rows]
+                final["evidence_chain"] = path_chain(
+                    final["root_candidates"], operations, {row["operation_path"]: row["components"] for row in rows},
+                    None, "E3", "E3", "E3")
+                if not final["evidence_chain"]:
+                    final["cause_status"] = "unresolved"
+            return final
+        if final["cause_status"] != "supported":
             return final
         for candidate in final["root_candidates"]:
             observation = self.evidence[candidate["evidence_ref"]]

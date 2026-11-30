@@ -58,7 +58,7 @@ def main():
                 passed = passed and final.get("needs_human_review") is True and not chain
             row = {"case": case["name"], "unit": case["unit"], "expected": case["expected"],
                    "status": snapshot["status"], "observed": observed, "cause_status": final.get("cause_status"),
-                   "path_evidence_source": source, "needs_human_review": final.get("needs_human_review"),
+                   "path_evidence_source": source, "cause_origin": final.get("cause_origin"), "needs_human_review": final.get("needs_human_review"),
                    "write_authorized": final.get("write_authorized"), "path_chain": chain, "passed": bool(passed)}
             write(args.out / f"{case['name']}.json", snapshot)
             summary.append(row)
