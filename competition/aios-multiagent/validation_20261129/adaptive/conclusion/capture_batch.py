@@ -180,7 +180,8 @@ class Scenario(ReviewScenario):
         directory = parent / ("queue" if self.variant else "volatile")
         self.mount(directory)
         site = directory / "active"
-        site.mkdir(mode=0o777)
+        site.mkdir()
+        site.chmod(0o777)
         self.add("append", site / ("worker.out" if self.variant else "events.log"))
         self.fault(errno.EROFS, directory,
                    lambda: run("mount", "-o", "remount,ro", directory),
