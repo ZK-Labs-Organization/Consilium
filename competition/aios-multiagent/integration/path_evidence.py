@@ -78,7 +78,7 @@ def observed_blocker(error, target, action, path_rows, user):
     return None
 
 
-def path_chain(candidates, operations, metadata, user, status_ref, operation_ref, path_ref):
+def path_chain(candidates, operations, metadata, user, status_ref, operation_ref, path_ref, readonly_mounts=None):
     """Return per-claim evidence only if every recorded failure has a matching claim."""
     failures = [op for op in operations if "errno" in op]
     chain = []
@@ -86,15 +86,22 @@ def path_chain(candidates, operations, metadata, user, status_ref, operation_ref
     for op in failures:
         for target in op["paths"]:
             component_rows = metadata.get(target, [])
-            object_path = (observed_blocker(op["errno"], target, op["action"], component_rows, user)
-                           if requires_components(op) else target)
+            mount_ref = None
+            if readonly_mounts is not None and op["errno"] == errno.EROFS:
+                object_path = readonly_mounts.get(target)
+                if object_path:
+                    mount_ref = "A1"
+            else:
+                object_path = (observed_blocker(op["errno"], target, op["action"], component_rows, user)
+                               if requires_components(op) else target)
             key = (object_path, op["errno"])
             if not any((row["path"], row["errno"]) == key for row in candidates):
                 continue
             verified.add(key)
             chain.append({"path": object_path, "operation_path": target, "errno": op["errno"],
                           "status_ref": status_ref, "operation_ref": operation_ref,
-                          **({"path_ref": path_ref} if component_rows else {})})
+                          **({"path_ref": path_ref} if component_rows and not mount_ref else {}),
+                          **({"mount_ref": mount_ref} if mount_ref else {})})
             break
         else:
             return []

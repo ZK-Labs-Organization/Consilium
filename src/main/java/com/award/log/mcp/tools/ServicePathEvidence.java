@@ -29,8 +29,12 @@ final class ServicePathEvidence {
     private ServicePathEvidence() {
     }
 
+    static boolean failedHeader(String output) {
+        return output != null && FAILED.matcher(output.split("\\R\\h*\\R", 2)[0]).find();
+    }
+
     static List<Map<String, Object>> fromStatus(String output, Predicate<String> allowed) {
-        if (output == null || !FAILED.matcher(output.split("\\R\\h*\\R", 2)[0]).find()) {
+        if (!failedHeader(output)) {
             return List.of();
         }
         var matches = PATH_ERROR.matcher(output);

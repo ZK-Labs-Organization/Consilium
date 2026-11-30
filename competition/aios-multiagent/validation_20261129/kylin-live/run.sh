@@ -11,7 +11,7 @@ printf "%s
 " "$actual" > "$out/source-commit.txt"
 gateway="$(ip route show default | awk 'NR==1 {print $3}')"
 export NO_PROXY="127.0.0.1,localhost,$gateway" no_proxy="127.0.0.1,localhost,$gateway"
-export AIOS_OLLAMA_HOST_OVERRIDE="http://$gateway:11435"
+export AIOS_OLLAMA_HOST_OVERRIDE="http://$gateway:${KYLIN_OLLAMA_PORT:-11435}"
 export THRESHCORE_INTEGRATION_BASE="https://$gateway:10443/award-log"
 export THRESHCORE_LINUX_MODE=1
 cert="${KYLIN_VALIDATION_CA:-/mnt/d/qemu10.2/consilium-kylin-server/kylin-validation-cert.pem}"
@@ -88,7 +88,10 @@ for _ in $(seq 1 50); do
   sleep 1
 done
 [[ -s "$out/kernel-status.json" ]]
-if [[ "${KYLIN_LIVE_TIMING:-0}" == 1 ]]; then
+if [[ -n "${KYLIN_CONTEST_CASES:-}" ]]; then
+  export CONSILIUM_KERNEL_URL=http://127.0.0.1:8005 CONSILIUM_AUDIT_DIR="$out/dashboard"
+  "$python" "$p/validation_20261129/kylin-live/contest_live_check.py" --cases "$KYLIN_CONTEST_CASES" --out "$out"
+elif [[ "${KYLIN_LIVE_TIMING:-0}" == 1 ]]; then
   timing_args=(--pairs "${KYLIN_LIVE_PAIRS:-3}")
   if [[ "${KYLIN_LIVE_WARMUP:-0}" == 1 ]]; then timing_args+=(--warmup); fi
   "$python" "$p/validation_20261129/kylin-live/live_pair_timing.py" --kernel http://127.0.0.1:8005 --output-dir "$out/pairs" "${timing_args[@]}"

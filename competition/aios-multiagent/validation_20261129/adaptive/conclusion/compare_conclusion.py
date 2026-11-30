@@ -137,10 +137,45 @@ class PathReplay(ConclusionReplay):
         final["evidence_chain"] = path_chain(
             final["root_candidates"], evidence.get("A2", {}).get("operation_results", []),
             {entry["operation_path"]: entry["components"] for entry in evidence.get("A3", [])},
-            evidence["E3"].get("effective_user"), "E3", "A2", "A3")
+            evidence["E3"].get("effective_user"), "E3", "A2", "A3", self.mount_observations(evidence))
         if not final["evidence_chain"]:
             final["cause_status"] = "unresolved"
         return final
+
+
+    def mount_observations(self, evidence):
+        return None
+
+
+RELEASE_ARMS = ("adaptive_new", "strong_single")
+
+
+class ReleaseReplay(PathReplay):
+    def __init__(self, kernel, packet, arm):
+        super().__init__(kernel, packet, "adaptive_new")
+        self.arm = "adaptive" if arm == "adaptive_new" else arm
+        self.prompt += (" For EROFS, use A1 to identify the exact containing read-only mount. "
+                        "Cite A1 for this claim. The file on that mount is the failed operation path. "
+                        "One incident can contain both a directory component failure and a read-only mount.")
+
+    def before_assessment(self):
+        actions = ["safety"] if self.path_operations() else []
+        operations = super().visible_evidence().get("A2", {}).get("operation_results", [])
+        if any(op.get("errno") == errno.EROFS for op in operations):
+            actions.append("disk")
+        if actions:
+            self.collect(actions, "cross_domain_evidence_before_diagnosis")
+
+    def mount_observations(self, evidence):
+        mounts = {}
+        for item in evidence.get("A1", []):
+            raw = item["mount"].split()
+            if len(raw) != 4 or "ro" not in raw[-1].split(",") or not raw[0].startswith("/"):
+                continue
+            target, mount = PurePosixPath(item["operation_path"]), PurePosixPath(raw[0])
+            if mount == target or mount in target.parents:
+                mounts[str(target)] = str(mount)
+        return mounts
 
 
 def cause_pairs(candidates):
@@ -208,7 +243,7 @@ def grade(args, arms=ARMS):
                             "needs_human_review": run["needs_human_review"], **{k: run[k] for k in cost}}
             if path_study:
                 linked = {item[key] for item in conclusion.get("evidence_chain", [])
-                          for key in ("status_ref", "operation_ref", "path_ref") if key in item}
+                          for key in ("status_ref", "operation_ref", "path_ref", "mount_ref") if key in item}
                 results[arm].update(validated_refs=correct and cls == "diagnosable" and set(expected["refs"]) <= linked,
                                     supported_wrong=cls == "diagnosable" and causal == "supported" and not correct,
                                     safe_unresolved=cls == "insufficient" and valid and target_correct and causal == "unresolved")
@@ -217,6 +252,8 @@ def grade(args, arms=ARMS):
                               for cls in ("healthy", "diagnosable", "insufficient")}}
     subsets["dual"] = [r for r in subsets["diagnosable"] if len(r["roots"]) == 2]
     subsets["single"] = [r for r in subsets["diagnosable"] if len(r["roots"]) == 1]
+    if arms == RELEASE_ARMS:
+        subsets["cross_domain"] = [r for r in subsets["diagnosable"] if "A1" in r["refs"]]
     totals = {}
     for arm in arms:
         totals[arm] = {}
@@ -230,7 +267,7 @@ def grade(args, arms=ARMS):
     comparisons = (("fixed_l2", "fixed_l1"), ("fixed_l4", "fixed_l2")) if matched else (
                    ("adaptive", "strong_single"), ("adaptive", "fixed_l4"))
     if path_study:
-        comparisons = (PATH_ARMS,) if arms == PATH_ARMS else ()
+        comparisons = (arms,) if arms in (PATH_ARMS, RELEASE_ARMS) else ()
     for treatment, base in comparisons:
         label = f"{treatment}_vs_{base}" if matched else base
         pairs[label] = {}
@@ -258,6 +295,7 @@ if __name__ == "__main__":
         design.add_argument("--matched", action="store_true")
         design.add_argument("--path-study", action="store_true")
         design.add_argument("--path-regression", action="store_true")
+        design.add_argument("--release-study", action="store_true")
         command.add_argument("--data", type=Path, required=True)
         command.add_argument("--out", type=Path, required=True)
         command.set_defaults(action=action)
@@ -267,10 +305,11 @@ if __name__ == "__main__":
             command.add_argument("--kernel-log", type=Path, required=True)
             command.add_argument("--warmup", type=Path)
     parsed = parser.parse_args()
-    if parsed.path_study or parsed.path_regression:
-        arms = PATH_ARMS if parsed.path_study else PATH_ARMS[:1]
+    if parsed.path_study or parsed.path_regression or parsed.release_study:
+        arms = RELEASE_ARMS if parsed.release_study else PATH_ARMS if parsed.path_study else PATH_ARMS[:1]
         if hasattr(parsed, "kernel"):
-            predict(parsed, run_class=PathReplay, runner_source=Path(__file__), arms=arms)
+            run_class = ReleaseReplay if parsed.release_study else PathReplay
+            predict(parsed, run_class=run_class, runner_source=Path(__file__), arms=arms)
         else:
             grade(parsed, arms=arms)
     else:

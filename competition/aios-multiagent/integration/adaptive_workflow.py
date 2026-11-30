@@ -75,6 +75,8 @@ def normalize_observation(domain, action, raw, unit):
                 r":\s*(?:Not a directory|No such file or directory|Permission denied)\s*$", output, re.I | re.M))
             if "path_evidence" in context:
                 context = {"path_evidence": context["path_evidence"], **context}
+                if context.get("path_evidence_source") == "unit_invocation_stderr":
+                    facts["path_evidence_source"] = "unit_invocation_stderr"
     elif domain == "service":
         names = []
         for line in context.get("output", "").splitlines():

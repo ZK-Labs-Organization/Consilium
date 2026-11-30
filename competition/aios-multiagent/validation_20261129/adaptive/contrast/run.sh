@@ -12,6 +12,7 @@ design=()
 if [[ "${CONSILIUM_BENCHMARK_MATCHED:-0}" == 1 ]]; then design+=(--matched); fi
 if [[ "${CONSILIUM_PATH_STUDY:-0}" == 1 ]]; then design+=(--path-study); fi
 if [[ "${CONSILIUM_PATH_REGRESSION:-0}" == 1 ]]; then design+=(--path-regression); fi
+if [[ "${CONSILIUM_RELEASE_STUDY:-0}" == 1 ]]; then design+=(--release-study); fi
 python="${AIOS_PYTHON:-$HOME/aios-minimal/.venv/bin/python}"
 gateway="$(ip route show default | awk 'NR==1 {print $3}')"
 export NO_PROXY="127.0.0.1,localhost,$gateway" no_proxy="127.0.0.1,localhost,$gateway"
