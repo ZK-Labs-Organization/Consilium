@@ -166,6 +166,27 @@ class Scenario(ReleaseScenario):
         self.healthy()
 """
 
+ROLE_FAMILIES = ("ancestor_and_mount", "leaf_and_mount", "denied_and_mount",
+                 "missing_parent_and_mount", "ancestor_file", "healthy_neighbor_error")
+ROLE_EXTENSION = r"""
+FAMILIES = ("ancestor_and_mount", "leaf_and_mount", "denied_and_mount",
+            "missing_parent_and_mount", "ancestor_file", "healthy_neighbor_error")
+ReviewScenario = Scenario
+
+class Scenario(ReviewScenario):
+    def readonly_mount(self):
+        parent = self.root / ("var" if self.variant else "state")
+        parent.mkdir()
+        directory = parent / ("queue" if self.variant else "volatile")
+        self.mount(directory)
+        site = directory / "active"
+        site.mkdir(mode=0o777)
+        self.add("append", site / ("worker.out" if self.variant else "events.log"))
+        self.fault(errno.EROFS, directory,
+                   lambda: run("mount", "-o", "remount,ro", directory),
+                   lambda: run("mount", "-o", "remount,rw", directory), ("A1", "A2"))
+"""
+
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
@@ -183,23 +204,28 @@ def main():
     suites.add_argument("--path-holdout", action="store_true", help="collect the fresh path-evidence suite")
     suites.add_argument("--release-holdout", action="store_true", help="collect the competition candidate suite")
     suites.add_argument("--review-holdout", action="store_true", help="collect the evidence review suite")
+    suites.add_argument("--role-holdout", action="store_true", help="collect the matched-role suite")
     args = parser.parse_args()
     guest = OLD.read_text(encoding="utf-8").rsplit('if __name__ == "__main__":', 1)[0]
     guest = guest.replace('            disk.append({"operation_path": path,',
                           '            while not device_path.exists():\n'
                           '                device_path = device_path.parent\n'
                           '            disk.append({"operation_path": path,')
-    release_suite = args.release_holdout or args.review_holdout
+    review_suite = args.review_holdout or args.role_holdout
+    release_suite = args.release_holdout or review_suite
     path_suite = args.path_holdout or release_suite
     nonce = "conclusion-v1"
     if path_suite:
         nonce = "release-v1" if release_suite else "path-evidence-v1"
     if args.review_holdout:
         nonce = "evidence-review-v1"
+    if args.role_holdout:
+        nonce = "matched-role-v1"
     guest = (guest.replace("{group}:{variant}:2026", "{group}:{variant}:" + nonce)
              + EXTENSION + (PATH_EXTENSION if path_suite else "")
              + (RELEASE_EXTENSION if release_suite else "")
-             + (REVIEW_EXTENSION if args.review_holdout else "") + "\nmain()\n").encode()
+             + (REVIEW_EXTENSION if review_suite else "")
+             + (ROLE_EXTENSION if args.role_holdout else "") + "\nmain()\n").encode()
     args.out.mkdir()
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     write(args.out / "capture.json", {"commit": commit, "guest_sha256": sha(guest)})
@@ -215,9 +241,13 @@ def main():
     counts = Counter(item["group"] for item in data["truth"].values())
     classes = Counter(item["observation_class"] for item in data["truth"].values())
     families = REVIEW_FAMILIES if args.review_holdout else RELEASE_FAMILIES if release_suite else PATH_FAMILIES
+    if args.role_holdout:
+        families = ROLE_FAMILIES
     expected_families = dict.fromkeys(families, 2) if path_suite else dict.fromkeys(FAMILIES, VARIANTS)
     expected_classes = ({"healthy": 4, "diagnosable": len(families) * 2 - 6, "insufficient": 2}
                         if path_suite else {"healthy": 10, "diagnosable": 24, "insufficient": 6})
+    if args.role_holdout:
+        expected_classes = {"healthy": 2, "diagnosable": 10}
     if (counts != expected_families or classes != expected_classes
             or not data["inputs"].keys() == data["truth"].keys() == data["interventions"].keys()):
         raise ValueError("capture differs from the frozen sample plan")
