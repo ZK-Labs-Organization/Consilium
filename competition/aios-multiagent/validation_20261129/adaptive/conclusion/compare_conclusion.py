@@ -230,14 +230,18 @@ class EvidenceReviewReplay(ReleaseReplay):
         self.structured = arm in ("adaptive_structured", "adaptive_review")
         self.per_operation_review = arm == "adaptive_review"
         super().__init__(kernel, packet, "adaptive_new" if self.structured else arm)
-        if self.structured:
-            self.prompt += STRUCTURED_PROMPT
 
     def assessment_input(self, phase, visible, prior):
         payload = super().assessment_input(phase, visible, prior)
-        if self.structured:
+        if self.structured and failed_operations(visible):
             payload["operation_evidence"] = operation_evidence(visible)
         return payload
+
+    def assess(self, model, phase, prior=None, *, evidence=None, instruction=""):
+        visible = self.visible_evidence() if evidence is None else evidence
+        if self.structured and failed_operations(visible):
+            instruction = STRUCTURED_PROMPT + instruction
+        return super().assess(model, phase, prior, evidence=visible, instruction=instruction)
 
     def perform(self):
         super().perform()
