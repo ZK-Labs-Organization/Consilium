@@ -60,7 +60,21 @@ drwxr-xr-x root root work
         service["model_input"]["path_evidence"] = [
             {"operation_path": symptom, "errno": errno.ENOTDIR,
              "components": [{"path": parent, "mode": "-rw-r--r--", "owner": "app"}]}]
-        self.assertEqual("unresolved", run.conclusion(assessment)["cause_status"])
+        repaired = run.conclusion(assessment)
+        self.assertEqual("supported", repaired["cause_status"])
+        self.assertEqual("validated_path_observation", repaired["cause_origin"])
+        self.assertEqual(parent, repaired["root_candidates"][0]["path"])
+        self.assertEqual(symptom, assessment["root_candidates"][0]["path"])
+        for change in ({"path": "/unrelated/config"}, {"errno": errno.EACCES}, {"evidence_ref": "E2"}):
+            with self.subTest(change=change):
+                conflicting = {**assessment, "root_candidates": [{**assessment["root_candidates"][0], **change}]}
+                unresolved = run.conclusion(conflicting)
+                self.assertEqual("unresolved", unresolved["cause_status"])
+                self.assertNotIn("cause_origin", unresolved)
+        unresolved = run.conclusion({**assessment, "followup": ["safety"]})
+        self.assertEqual("unresolved", unresolved["cause_status"])
+        self.assertNotIn("cause_origin", unresolved)
+
         assessment["root_candidates"][0]["path"] = parent
         final = run.conclusion(assessment)
         self.assertEqual("supported", final["cause_status"])

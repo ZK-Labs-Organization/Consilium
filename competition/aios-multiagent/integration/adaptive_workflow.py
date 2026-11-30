@@ -472,13 +472,15 @@ class AdaptiveRun:
         if service.get("facts", {}).get("directory_failure_observed"):
             rows = service["model_input"].get("path_evidence", [])
             if (assessment and not pending and final["observed_target"]["status"] == "failed"
-                    and assessment["state"] == "sufficient" and not final["root_candidates"] and len(rows) == 1):
+                    and assessment["state"] == "sufficient" and len(rows) == 1):
                 row = rows[0]
-                if row["errno"] in (errno.ENOENT, errno.ENOTDIR):
-                    candidate = observed_blocker(row["errno"], row["operation_path"], "unknown",
-                                                 row["components"], None)
-                    if candidate:
-                        final["root_candidates"] = [{"path": candidate, "errno": row["errno"], "evidence_ref": "E3"}]
+                proposed = final["root_candidates"]
+                operation_claim = {"path": row["operation_path"], "errno": row["errno"], "evidence_ref": "E3"}
+                # Correct a literal symptom reference only when this same observation proves its blocker.
+                if row["errno"] in (errno.ENOENT, errno.ENOTDIR) and (not proposed or proposed == [operation_claim]):
+                    blocker = observed_blocker(row["errno"], row["operation_path"], "unknown", row["components"], None)
+                    if blocker and (not proposed or blocker != row["operation_path"]):
+                        final["root_candidates"] = [{**operation_claim, "path": blocker}]
                         final["cause_status"] = "supported"
                         final["cause_origin"] = "validated_path_observation"
             if final["cause_status"] == "supported":
