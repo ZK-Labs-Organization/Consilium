@@ -132,6 +132,23 @@ def make_case(case, family, variant, base, program):
 """
 
 
+RELEASE_FAMILIES = PATH_FAMILIES + ("ancestor_and_mount", "leaf_and_mount")
+RELEASE_EXTENSION = r"""
+FAMILIES += ("ancestor_and_mount", "leaf_and_mount")
+PathScenario = Scenario
+
+class Scenario(PathScenario):
+    def arrange(self, family):
+        combinations = {"ancestor_and_mount": (self.ancestor_file, self.readonly_mount),
+                        "leaf_and_mount": (self.leaf_missing, self.readonly_mount)}
+        if family not in combinations:
+            return super().arrange(family)
+        methods = combinations[family]
+        for setup in reversed(methods) if self.variant else methods:
+            setup()
+"""
+
+
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -144,16 +161,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--key", type=Path, required=True)
-    parser.add_argument("--path-holdout", action="store_true", help="collect the fresh path-evidence suite")
+    suites = parser.add_mutually_exclusive_group()
+    suites.add_argument("--path-holdout", action="store_true", help="collect the fresh path-evidence suite")
+    suites.add_argument("--release-holdout", action="store_true", help="collect the competition candidate suite")
     args = parser.parse_args()
     guest = OLD.read_text(encoding="utf-8").rsplit('if __name__ == "__main__":', 1)[0]
     guest = guest.replace('            disk.append({"operation_path": path,',
                           '            while not device_path.exists():\n'
                           '                device_path = device_path.parent\n'
                           '            disk.append({"operation_path": path,')
-    nonce = "path-evidence-v1" if args.path_holdout else "conclusion-v1"
+    path_suite = args.path_holdout or args.release_holdout
+    nonce = ("release-v1" if args.release_holdout else "path-evidence-v1") if path_suite else "conclusion-v1"
     guest = (guest.replace("{group}:{variant}:2026", "{group}:{variant}:" + nonce)
-             + EXTENSION + (PATH_EXTENSION if args.path_holdout else "") + "\nmain()\n").encode()
+             + EXTENSION + (PATH_EXTENSION if path_suite else "")
+             + (RELEASE_EXTENSION if args.release_holdout else "") + "\nmain()\n").encode()
     args.out.mkdir()
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     write(args.out / "capture.json", {"commit": commit, "guest_sha256": sha(guest)})
@@ -168,9 +189,10 @@ def main():
     data = json.loads(child.stdout)
     counts = Counter(item["group"] for item in data["truth"].values())
     classes = Counter(item["observation_class"] for item in data["truth"].values())
-    expected_families = dict.fromkeys(PATH_FAMILIES, 2) if args.path_holdout else dict.fromkeys(FAMILIES, VARIANTS)
-    expected_classes = ({"healthy": 4, "diagnosable": 10, "insufficient": 2} if args.path_holdout
-                        else {"healthy": 10, "diagnosable": 24, "insufficient": 6})
+    families = RELEASE_FAMILIES if args.release_holdout else PATH_FAMILIES
+    expected_families = dict.fromkeys(families, 2) if path_suite else dict.fromkeys(FAMILIES, VARIANTS)
+    expected_classes = ({"healthy": 4, "diagnosable": 14 if args.release_holdout else 10, "insufficient": 2}
+                        if path_suite else {"healthy": 10, "diagnosable": 24, "insufficient": 6})
     if (counts != expected_families or classes != expected_classes
             or not data["inputs"].keys() == data["truth"].keys() == data["interventions"].keys()):
         raise ValueError("capture differs from the frozen sample plan")
