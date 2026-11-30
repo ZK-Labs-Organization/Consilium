@@ -118,6 +118,10 @@ bash "$project/scripts/repro.sh" run
 
 现场串并行每轮重新从麒麟后端取证，控制提交、模型、环境和评测器，交替安排顺序。每组先计算 `1 − 并发耗时 ÷ 串行耗时`，再取六组的中位数。已有部署经麒麟后端、WSL2 AIOS 和 Windows 本地推理联调，三者同机运行于麒麟尚待验收。 [参赛候选版报告与原始记录](competition/aios-multiagent/validation_20261129/adaptive/conclusion/RELEASE_REPORT.md) · [自适应功能验收与构建记录](competition/aios-multiagent/validation_20261129/adaptive/REPORT.md)
 
+### 跨域根因分工对照
+
+新冻结的 12 例麒麟任务中，强单 Agent、单 Agent 逐项复核、多 Agent 分工严格通过 **1/12、3/12、3/12**，跨域双根因分别为 **0/8、1/8、1/8**。两个复核组在相同局部提示、证据和预算下答对同一个跨域样本。两组各用 28 次模型调用，强单 Agent 用 12 次。单独重放上轮三个已知合并错例，保留并核验模型候选后 **3/3** 恢复正确。该策略在实验入口验证，赛题固定流程与工作台沿用已验收版本。 [实验报告、协议与角色审计](competition/aios-multiagent/validation_20261129/adaptive/conclusion/ROLE_REPORT.md)
+
 ### 开放式根因与逐项复核
 
 受测提交 `cb122b1` 对 24 例新采集的麒麟 systemd 观测做冻结回放。四组实际调用同一 Qwen2.5 7B，由同一评分器判定。逐项复核属于评测入口，现场默认策略采用上面的自适应链路。
