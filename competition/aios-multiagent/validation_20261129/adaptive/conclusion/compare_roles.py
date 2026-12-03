@@ -4,16 +4,23 @@ import errno
 from pathlib import Path
 
 from compare_conclusion import (
-    ROLE_ARMS, EvidenceReviewReplay, failed_operations, grade, predict, scope_to_operation,
+    MOUNT_COMPARISON_ARMS, ROLE_ARMS, EvidenceReviewReplay, failed_operations, grade, predict, scope_to_operation,
 )
 from model_resources import PRIMARY
 
 
-def review_scope(evidence, operation):
+FROZEN_MOUNT_PROMPT = (
+    " Review only this failed operation as a service and mount specialist. "
+    "Check the observed mount target and mount options for that operation."
+)
+
+def review_scope(evidence, operation, *, frozen=False):
     scoped = scope_to_operation(evidence, operation)
     if operation["errno"] == errno.EROFS:
         scoped.pop("A3", None)
         scoped.pop("E4", None)
+        if frozen:
+            return scoped, "service", ("E1", "E3"), FROZEN_MOUNT_PROMPT
         return (scoped, "service", ("E1", "E3"),
                 " Review only the failed operation in A2 as a service and mount specialist. "
                 "Match its failed path to A1's operation_path and inspect mount_options. "
@@ -61,10 +68,11 @@ class MatchedRoleReplay(EvidenceReviewReplay):
             summary["needs_human_review"] = True
             return
 
-        use_roles = self.treatment == "role_decomposed"
+        use_roles = self.treatment in ("role_decomposed", "frozen_role")
         reviews = []
         for index, operation in enumerate(operations, 1):
-            scoped, specialist, refs, instruction = review_scope(evidence, operation)
+            scoped, specialist, refs, instruction = review_scope(
+                evidence, operation, frozen=self.treatment == "frozen_role")
             phase = f"operation_review_{index}"
             actor = specialist if use_roles else "generalist"
             if use_roles:
@@ -101,13 +109,15 @@ if __name__ == "__main__":
         command = commands.add_parser(verb)
         command.add_argument("--data", type=Path, required=True)
         command.add_argument("--out", type=Path, required=True)
+        command.add_argument("--mount-comparison", action="store_true")
         if verb == "predict":
             command.add_argument("--kernel", required=True)
             command.add_argument("--ollama", required=True)
             command.add_argument("--kernel-log", type=Path, required=True)
             command.add_argument("--warmup", type=Path)
     args = parser.parse_args()
+    arms = MOUNT_COMPARISON_ARMS if args.mount_comparison else ROLE_ARMS
     if args.command == "predict":
-        predict(args, run_class=MatchedRoleReplay, runner_source=Path(__file__), arms=ROLE_ARMS)
+        predict(args, run_class=MatchedRoleReplay, runner_source=Path(__file__), arms=arms)
     else:
-        grade(args, arms=ROLE_ARMS)
+        grade(args, arms=arms)

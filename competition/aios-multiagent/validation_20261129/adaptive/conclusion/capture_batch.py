@@ -189,6 +189,27 @@ class Scenario(ReviewScenario):
 """
 
 
+MOUNT_COMPARISON_PLAN = (
+    [(family, variant) for family in ROLE_FAMILIES[:4] for variant in range(3)]
+    + [(family, variant) for family in ("ancestor_file", "missing_ancestor", "leaf_missing", "denied_ancestor")
+       for variant in (0, 2)]
+    + [(family, variant) for family in ("healthy_clean", "healthy_neighbor_error") for variant in range(2)]
+)
+MOUNT_COMPARISON_EXTENSION = r"""
+collect_comparison_case = make_case
+def make_case(case, family, variant, base, program):
+    packet, truth, repairs = collect_comparison_case(case, family, variant, base, program)
+    if variant == 2 and family in ("ancestor_file", "missing_ancestor", "leaf_missing", "denied_ancestor"):
+        truth["observation_class"] = "insufficient"
+        service = packet["initial"]["E3"]
+        service.pop("operations", None)
+        service["operation_details_available"] = False
+        packet["initial"]["E2"].pop("target_window_excerpt", None)
+        packet["followup"].update(A1=[], A3=[], A2={"unit": service["unit"], "journal_available": False,
+                                                   "operation_results": []})
+    return packet, truth, repairs
+"""
+
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -206,13 +227,15 @@ def main():
     suites.add_argument("--release-holdout", action="store_true", help="collect the competition candidate suite")
     suites.add_argument("--review-holdout", action="store_true", help="collect the evidence review suite")
     suites.add_argument("--role-holdout", action="store_true", help="collect the matched-role suite")
+    suites.add_argument("--mount-comparison", action="store_true", help="collect the 24-case scoped mount comparison")
     args = parser.parse_args()
     guest = OLD.read_text(encoding="utf-8").rsplit('if __name__ == "__main__":', 1)[0]
     guest = guest.replace('            disk.append({"operation_path": path,',
                           '            while not device_path.exists():\n'
                           '                device_path = device_path.parent\n'
                           '            disk.append({"operation_path": path,')
-    review_suite = args.review_holdout or args.role_holdout
+    role_suite = args.role_holdout or args.mount_comparison
+    review_suite = args.review_holdout or role_suite
     release_suite = args.release_holdout or review_suite
     path_suite = args.path_holdout or release_suite
     nonce = "conclusion-v1"
@@ -222,11 +245,18 @@ def main():
         nonce = "evidence-review-v1"
     if args.role_holdout:
         nonce = "matched-role-v1"
+    if args.mount_comparison:
+        nonce = "scoped-mount-20261203-v1"
+        plan = "plan = [(group, v) for group in FAMILIES for v in range(VARIANTS)]"
+        if plan not in guest:
+            raise ValueError("guest capture plan entry point changed")
+        guest = guest.replace(plan, f"plan = {MOUNT_COMPARISON_PLAN!r}")
     guest = (guest.replace("{group}:{variant}:2026", "{group}:{variant}:" + nonce)
              + EXTENSION + (PATH_EXTENSION if path_suite else "")
              + (RELEASE_EXTENSION if release_suite else "")
              + (REVIEW_EXTENSION if review_suite else "")
-             + (ROLE_EXTENSION if args.role_holdout else "") + "\nmain()\n").encode()
+             + (ROLE_EXTENSION if role_suite else "")
+             + (MOUNT_COMPARISON_EXTENSION if args.mount_comparison else "") + "\nmain()\n").encode()
     args.out.mkdir()
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     write(args.out / "capture.json", {"commit": commit, "guest_sha256": sha(guest)})
@@ -249,6 +279,9 @@ def main():
                         if path_suite else {"healthy": 10, "diagnosable": 24, "insufficient": 6})
     if args.role_holdout:
         expected_classes = {"healthy": 2, "diagnosable": 10}
+    if args.mount_comparison:
+        expected_families = Counter(family for family, _ in MOUNT_COMPARISON_PLAN)
+        expected_classes = {"healthy": 4, "diagnosable": 16, "insufficient": 4}
     if (counts != expected_families or classes != expected_classes
             or not data["inputs"].keys() == data["truth"].keys() == data["interventions"].keys()):
         raise ValueError("capture differs from the frozen sample plan")
