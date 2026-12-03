@@ -35,6 +35,25 @@ drwxr-xr-x root root work
         rows[-1]["mode"] = "-rw-r-----"
         self.assertFalse(path_chain([cause], [op], {symptom: rows}, "app", "E3", "A2", "A3"))
 
+    def test_readonly_mount_requires_the_mount_object_and_its_observation(self):
+        symptom = "/spool/cache/result.log"
+        op = {"paths": [symptom], "action": "write", "errno": errno.EROFS}
+        candidate = {"path": "/spool", "errno": errno.EROFS, "evidence_ref": "A1"}
+        args = ([op], {}, "app", "E3", "A2", "A3")
+        self.assertFalse(path_chain([{**candidate, "path": symptom}], *args))
+        self.assertFalse(path_chain([{**candidate, "evidence_ref": "E3"}], *args, {symptom: "/spool"}))
+        self.assertEqual("A1", path_chain([candidate], *args, {symptom: "/spool"})[0]["mount_ref"])
+
+    def test_live_readonly_error_without_mount_observation_stays_unresolved(self):
+        target = "example.service"
+        symptom = "/spool/cache/result.log"
+        run = AdaptiveRun("http://127.0.0.1:8005", DiagnosticRequest(target_unit=target))
+        run.evidence["E3"] = {"source_scope": "service_detail", "facts": {"unit_state": "failed"},
+                              "model_input": {"output": f"Active: failed\n\nCannot write {symptom}: Read-only file system"}}
+        assessment = {"state": "sufficient", "root_candidates":
+                      [{"path": symptom, "errno": errno.EROFS, "evidence_ref": "E3"}]}
+        self.assertEqual("unresolved", run.conclusion(assessment)["cause_status"])
+
     def test_rejects_incomplete_coverage_and_symlink_metadata(self):
         observation = {"operation_path": "/link/config",
                        "namei": "f: /link/config\ndrwxr-xr-x root root /\nlrwxrwxrwx root root link -> /data\n"}

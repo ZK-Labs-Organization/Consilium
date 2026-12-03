@@ -87,15 +87,18 @@ def path_chain(candidates, operations, metadata, user, status_ref, operation_ref
         for target in op["paths"]:
             component_rows = metadata.get(target, [])
             mount_ref = None
-            if readonly_mounts is not None and op["errno"] == errno.EROFS:
-                object_path = readonly_mounts.get(target)
-                if object_path:
-                    mount_ref = "A1"
+            if op["errno"] == errno.EROFS:
+                object_path = (readonly_mounts or {}).get(target)
+                if not object_path:
+                    continue
+                mount_ref = "A1"
             else:
                 object_path = (observed_blocker(op["errno"], target, op["action"], component_rows, user)
                                if requires_components(op) else target)
             key = (object_path, op["errno"])
-            if not any((row["path"], row["errno"]) == key for row in candidates):
+            if not any((row["path"], row["errno"]) == key
+                       and (mount_ref is None or row.get("evidence_ref") == mount_ref)
+                       for row in candidates):
                 continue
             verified.add(key)
             chain.append({"path": object_path, "operation_path": target, "errno": op["errno"],

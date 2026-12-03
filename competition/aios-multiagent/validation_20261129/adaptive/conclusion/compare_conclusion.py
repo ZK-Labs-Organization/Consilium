@@ -168,15 +168,20 @@ class ReleaseReplay(PathReplay):
             self.collect(actions, "cross_domain_evidence_before_diagnosis")
 
     def mount_observations(self, evidence):
-        mounts = {}
+        observations = {}
         for item in evidence.get("A1", []):
-            raw = item["mount"].split()
-            if len(raw) != 4 or "ro" not in raw[-1].split(",") or not raw[0].startswith("/"):
+            fields = item["mount"].split(maxsplit=3)
+            if len(fields) != 4:
                 continue
-            target, mount = PurePosixPath(item["operation_path"]), PurePosixPath(raw[0])
+            target, mount = PurePosixPath(item["operation_path"]), PurePosixPath(fields[0])
+            if not target.is_absolute() or not mount.is_absolute() or ".." in (*target.parts, *mount.parts):
+                continue
             if mount == target or mount in target.parents:
-                mounts[str(target)] = str(mount)
-        return mounts
+                options = frozenset(fields[3].split(","))
+                # A conflicting view of the effective mount cannot prove a read-only blocker.
+                observations.setdefault(str(target), set()).add((str(mount), options & {"ro", "rw"}))
+        return {target: next(iter(matches))[0] for target, matches in observations.items()
+                if len(matches) == 1 and next(iter(matches))[1] == {"ro"}}
 
 
 ROLE_ARMS = ("strong_single", "single_decomposed", "role_decomposed")

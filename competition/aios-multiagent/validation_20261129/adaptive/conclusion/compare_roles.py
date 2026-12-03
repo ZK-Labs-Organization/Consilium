@@ -15,8 +15,10 @@ def review_scope(evidence, operation):
         scoped.pop("A3", None)
         scoped.pop("E4", None)
         return (scoped, "service", ("E1", "E3"),
-                " Review only this failed operation as a service and mount specialist. "
-                "Check the observed mount target and mount options for that operation.")
+                " Review only the failed operation in A2 as a service and mount specialist. "
+                "Match its failed path to A1's operation_path and inspect mount_options. "
+                "When that observation proves a read-only containing mount, report its mount_point "
+                "with errno EROFS and evidence_ref A1. Otherwise leave the cause unresolved.")
     scoped.pop("A1", None)
     return (scoped, "safety", ("E3", "E4"),
             " Review only this failed operation as a path and permissions specialist. "

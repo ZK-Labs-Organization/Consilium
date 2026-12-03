@@ -495,6 +495,11 @@ class AdaptiveRun:
         if final["cause_status"] != "supported":
             return final
         for candidate in final["root_candidates"]:
+            # The live tools do not provide target-scoped mount flags. A named file
+            # in a service error establishes the failed operation, not its mount.
+            if candidate["errno"] == errno.EROFS:
+                final["cause_status"] = "unresolved"
+                break
             observation = self.evidence[candidate["evidence_ref"]]
             rendered = json.dumps(observation["model_input"], ensure_ascii=False)[:3200]
             pattern = r"(?<![\w/-])" + re.escape(candidate["path"]) + r"(?=$|[^\w.-])"
