@@ -22,7 +22,7 @@ final class ServicePathEvidence {
 
     private static final Pattern FAILED = Pattern.compile("(?m)^\\h*Active:\\h+failed\\b");
     private static final Pattern PATH_ERROR = Pattern.compile(
-            "(?im)(?:^|\\h)(/[A-Za-z0-9_./@+,-]{1,240}):\\h+(Not a directory|No such file or directory|Permission denied)\\h*$");
+            "(?im)(?:^|\\h)(/[A-Za-z0-9_./@+,-]{1,240}):\\h+(Not a directory|No such file or directory|Permission denied|Read-only file system)\\h*$");
     private static final int MAX_PATHS = 3;
     private static final int MAX_COMPONENTS = 24;
 
@@ -41,7 +41,7 @@ final class ServicePathEvidence {
         Map<String, Map<String, Object>> observations = new LinkedHashMap<>();
         while (observations.size() < MAX_PATHS && matches.find()) {
             String source = matches.group(1);
-            if (observations.containsKey(source) || !allowed.test(source)) {
+            if (!allowed.test(source)) {
                 continue;
             }
             Path path = Path.of(source);
@@ -51,10 +51,23 @@ final class ServicePathEvidence {
             int errno = switch (matches.group(2).toLowerCase(java.util.Locale.ROOT)) {
                 case "not a directory" -> 20;
                 case "no such file or directory" -> 2;
+                case "read-only file system" -> 30;
                 default -> 13;
             };
-            observations.put(source, Map.of("operation_path", source, "errno", errno,
-                    "components", inspect(path, allowed)));
+            String key = errno + ":" + source;
+            if (observations.containsKey(key)) {
+                continue;
+            }
+            var components = inspect(path, allowed);
+            Map<String, Object> observation = new LinkedHashMap<>();
+            observation.put("operation_path", source);
+            observation.put("errno", errno);
+            observation.put("components", components);
+            if (errno == 30 && !components.isEmpty()) {
+                ServiceMountEvidence.observe(path, allowed)
+                        .ifPresent(mount -> observation.put("mount_observation", mount));
+            }
+            observations.put(key, observation);
         }
         return List.copyOf(observations.values());
     }

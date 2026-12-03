@@ -54,6 +54,29 @@ drwxr-xr-x root root work
                       [{"path": symptom, "errno": errno.EROFS, "evidence_ref": "E3"}]}
         self.assertEqual("unresolved", run.conclusion(assessment)["cause_status"])
 
+    def test_live_verifies_two_independent_operations_and_requires_their_actual_objects(self):
+        target = "example.service"
+        run = AdaptiveRun("http://127.0.0.1:8005", DiagnosticRequest(target_unit=target))
+        parent, leaf = "/work/blocker", "/work/blocker/settings"
+        mount, output = "/spool", "/spool/cache/result.log"
+        rows = [{"operation_path": leaf, "errno": errno.ENOTDIR,
+                 "components": [{"path": parent, "mode": "-rw-r--r--", "owner": "app"}]},
+                {"operation_path": output, "errno": errno.EROFS, "components": [],
+                 "mount_observation": {"mount_point": mount, "read_only": True, "source": "backend_mountinfo"}}]
+        run.evidence["E3"] = {"source_scope": "service_detail",
+                              "facts": {"unit_state": "failed", "directory_failure_observed": True},
+                              "model_input": {"path_evidence": rows}}
+        candidates = [{"path": parent, "errno": errno.ENOTDIR, "evidence_ref": "E3"},
+                      {"path": mount, "errno": errno.EROFS, "evidence_ref": "E3"}]
+        assessment = {"state": "sufficient", "root_candidates": candidates}
+        result = run.conclusion(assessment)
+        self.assertEqual("supported", result["cause_status"])
+        self.assertEqual({parent, mount}, {row["path"] for row in result["evidence_chain"]})
+        self.assertEqual("E3", result["evidence_chain"][1]["mount_ref"])
+        self.assertEqual("unresolved", run.conclusion({**assessment, "root_candidates": candidates[:1]})["cause_status"])
+        rows[1]["mount_observation"]["read_only"] = False
+        self.assertEqual("unresolved", run.conclusion(assessment)["cause_status"])
+
     def test_rejects_incomplete_coverage_and_symlink_metadata(self):
         observation = {"operation_path": "/link/config",
                        "namei": "f: /link/config\ndrwxr-xr-x root root /\nlrwxrwxrwx root root link -> /data\n"}

@@ -36,6 +36,26 @@ class ServicePathEvidenceTest {
     }
 
     @Test
+    void selectsTheEffectiveMountAndRejectsUnknownOrOutOfScopeMounts() {
+        assumeTrue(java.io.File.separatorChar == '/');
+        Path target = Path.of("/scope/store/report");
+        var root = "20 1 8:1 / / rw - ext4 /dev/vda rw";
+        var readOnly = "30 20 0:1 / /scope ro - tmpfs tmpfs rw";
+        var nestedWritable = "31 30 0:2 / /scope/store rw - tmpfs tmpfs rw";
+        var nestedSuperblockReadOnly = "31 30 0:2 / /scope/store rw - tmpfs tmpfs ro";
+        var covered = ServiceMountEvidence.select(target, path -> true, List.of(root, readOnly));
+        assertEquals("/scope", covered.orElseThrow().get("mount_point"));
+        assertTrue(ServiceMountEvidence.select(target, path -> true,
+                List.of(root, readOnly, nestedWritable)).isEmpty());
+        assertEquals("/scope/store", ServiceMountEvidence.select(target, path -> true,
+                List.of(root, readOnly, nestedSuperblockReadOnly)).orElseThrow().get("mount_point"));
+        assertTrue(ServiceMountEvidence.select(target, path -> true,
+                List.of(root, readOnly, readOnly)).isEmpty());
+        assertTrue(ServiceMountEvidence.select(target, path -> path.contains("/store"),
+                List.of(root, readOnly)).isEmpty());
+    }
+
+    @Test
     void avoidsTraversalThroughLinksAndIgnoresPreviousErrorsOnAnActiveService() throws Exception {
         assumeTrue(Files.getFileStore(root).supportsFileAttributeView("posix"));
         Path base = root.toRealPath();

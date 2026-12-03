@@ -123,10 +123,10 @@ public class SystemdTool extends AbstractCommandExecutor {
         }
         body.put("output", out != null ? out : "");
         if ("service-status".equals(tool) && !OsRuntime.isWindows()) {
-            var observations = ServicePathEvidence.fromStatus(out, opsPathPolicy::isAllowedLogReadPath);
+            List<Map<String, Object>> observations = List.of();
             String directory = System.getenv("THRESHCORE_SERVICE_EVIDENCE_DIR");
             if (directory != null && !directory.isBlank() && out != null
-                    && ServicePathEvidence.failedHeader(out) && observations.isEmpty()) {
+                    && ServicePathEvidence.failedHeader(out)) {
                 String unit = cmd.get(2);
                 var identity = minPrivilegeExecutor.executeSafely(
                         List.of("systemctl", "show", unit, "--property=InvocationID,ActiveState", "--no-pager"), 5000L);
@@ -139,6 +139,9 @@ public class SystemdTool extends AbstractCommandExecutor {
                         body.put("path_evidence_source", "unit_invocation_stderr");
                     }
                 }
+            }
+            if (observations.isEmpty()) {
+                observations = ServicePathEvidence.fromStatus(out, opsPathPolicy::isAllowedLogReadPath);
             }
             if (!observations.isEmpty()) {
                 body.put("path_evidence", observations);

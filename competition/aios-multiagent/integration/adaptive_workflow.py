@@ -3,7 +3,7 @@ import argparse
 import errno
 from dataclasses import dataclass
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import time
 
@@ -73,9 +73,16 @@ def normalize_observation(domain, action, raw, unit):
         if facts["unit_state"] == "failed":
             output = context.get("output", "")
             facts["directory_failure_observed"] = bool(context.get("path_evidence") or re.search(
-                r":\s*(?:Not a directory|No such file or directory|Permission denied)\s*$", output, re.I | re.M))
+                r":\s*(?:Not a directory|No such file or directory|Permission denied|Read-only file system)\s*$", output, re.I | re.M))
             if "path_evidence" in context:
                 context = {"path_evidence": context["path_evidence"], **context}
+                mounts = [
+                    {"operation_path": row["operation_path"], **row["mount_observation"]}
+                    for row in context["path_evidence"]
+                    if row.get("errno") == errno.EROFS and row.get("mount_observation")
+                ]
+                if mounts:
+                    facts["mount_observations"] = mounts
                 if context.get("path_evidence_source") == "unit_invocation_stderr":
                     facts["path_evidence_source"] = "unit_invocation_stderr"
     elif domain == "service":
@@ -344,6 +351,8 @@ class AdaptiveRun:
                        "causal object. Take path_evidence as literal path observations; distinguish the first missing "
                        "or non-directory component from the reported failed operation path. Do not assert a cause from "
                        "a path error without the relevant component evidence. "
+                       "For EROFS use the mount_observation for that operation: the read-only mount point is the candidate, "
+                       "the failed file is the operation path. Preserve a separate candidate for each independent failure. "
                        "Leave root_candidates empty for routine healthy or unknown-target observations. "
                        "Cite observed IDs and request only missing evidence. A routine status request with a known state "
                        "can be sufficient without proving a cause. Keep an unresolved incident provisional. "
@@ -486,17 +495,27 @@ class AdaptiveRun:
             if final["cause_status"] == "supported":
                 operations = [{"paths": [row["operation_path"]], "errno": row["errno"], "action": "unknown"}
                               for row in rows]
+                readonly_mounts = {}
+                for row in rows:
+                    mount = row.get("mount_observation") or {}
+                    if row["errno"] != errno.EROFS or mount.get("read_only") is not True:
+                        continue
+                    point = PurePosixPath(mount.get("mount_point", ""))
+                    target = PurePosixPath(row["operation_path"])
+                    if (mount.get("source") == "backend_mountinfo" and point.is_absolute()
+                            and ".." not in (*point.parts, *target.parts)
+                            and (point == target or point in target.parents)):
+                        readonly_mounts[str(target)] = str(point)
                 final["evidence_chain"] = path_chain(
                     final["root_candidates"], operations, {row["operation_path"]: row["components"] for row in rows},
-                    None, "E3", "E3", "E3")
+                    None, "E3", "E3", "E3", readonly_mounts, mount_evidence_ref="E3")
                 if not final["evidence_chain"]:
                     final["cause_status"] = "unresolved"
             return final
         if final["cause_status"] != "supported":
             return final
         for candidate in final["root_candidates"]:
-            # The live tools do not provide target-scoped mount flags. A named file
-            # in a service error establishes the failed operation, not its mount.
+            # Without a structured observation, the error identifies the failed operation only.
             if candidate["errno"] == errno.EROFS:
                 final["cause_status"] = "unresolved"
                 break

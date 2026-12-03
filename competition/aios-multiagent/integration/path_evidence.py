@@ -78,7 +78,8 @@ def observed_blocker(error, target, action, path_rows, user):
     return None
 
 
-def path_chain(candidates, operations, metadata, user, status_ref, operation_ref, path_ref, readonly_mounts=None):
+def path_chain(candidates, operations, metadata, user, status_ref, operation_ref, path_ref,
+               readonly_mounts=None, mount_evidence_ref="A1"):
     """Return per-claim evidence only if every recorded failure has a matching claim."""
     failures = [op for op in operations if "errno" in op]
     chain = []
@@ -91,7 +92,7 @@ def path_chain(candidates, operations, metadata, user, status_ref, operation_ref
                 object_path = (readonly_mounts or {}).get(target)
                 if not object_path:
                     continue
-                mount_ref = "A1"
+                mount_ref = mount_evidence_ref
             else:
                 object_path = (observed_blocker(op["errno"], target, op["action"], component_rows, user)
                                if requires_components(op) else target)
