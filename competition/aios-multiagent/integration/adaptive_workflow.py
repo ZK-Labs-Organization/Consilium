@@ -109,7 +109,7 @@ def assessment_json(message, refs):
     if not isinstance(value, dict) or value.get("state") not in ("sufficient", "insufficient", "conflict"):
         raise ValueError("invalid assessment state")
     summary = value.get("summary")
-    if not isinstance(summary, str) or not summary.strip() or len(summary) > 1200:
+    if not isinstance(summary, str) or len(summary) > 1200:
         raise ValueError("assessment summary must contain at most 1200 characters")
     for key, allowed in (("evidence_refs", refs), ("followup", ACTIONS)):
         items = value.get(key)
@@ -135,6 +135,10 @@ def assessment_json(message, refs):
                 raise ValueError("invalid or uncited root candidate")
             seen.add((path, error))
         report["root_candidates"] = candidates
+    if not summary.strip():
+        if report["state"] != "insufficient" or report.get("root_candidates"):
+            raise ValueError("assessment summary must not be blank for a causal claim or a decisive assessment")
+        report["summary"] = "当前证据不足，根因仍待确认。"
     return report
 
 

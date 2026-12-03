@@ -16,7 +16,7 @@ from role_access import role_action_allowed, valid_service_unit
 
 class AdaptiveWorkflowTests(TestCase):
     def execute(self, request=None, *, failed=False, ready=True, review_followup=(),
-                model_failure=False, unhealthy_log=False):
+                model_failure=False, unhealthy_log=False, initial_answer=None):
         tool_calls, model_calls, agents = [], [], []
         fixture = {"ok": True, "provenance": {"kernel_sha256": "source"}}
 
@@ -52,6 +52,8 @@ class AdaptiveWorkflowTests(TestCase):
                 def invoke(_):
                     if model_failure and model == SECONDARY:
                         raise RuntimeError("secondary unavailable after reading telemetry")
+                    if initial_answer is not None and phase == "initial_assessment":
+                        return json.dumps(initial_answer)
                     return json.dumps({"summary": phase, "state": "sufficient", "evidence_refs": refs,
                                        "followup": list(review_followup) if model == SECONDARY else []})
                 return self.call_model(phase, refs, invoke)
@@ -83,6 +85,29 @@ class AdaptiveWorkflowTests(TestCase):
         self.assertEqual("unresolved", report["final"]["cause_status"])
         self.assertTrue(report["final"]["needs_human_review"])
         self.assertIsNone(report["final"]["confirmed_root_cause"])
+
+    def test_failed_target_with_blank_insufficient_summary_returns_unresolved(self):
+        answer = {"summary": "", "state": "insufficient", "evidence_refs": ["E3"],
+                  "followup": [], "root_candidates": []}
+        report, _, _, _ = self.execute({"target_unit": "demo.service", "model_calls": 1},
+                                       failed=True, ready=False, initial_answer=answer)
+        final = report["final"]
+        self.assertEqual("failed", final["observed_target"]["status"])
+        self.assertEqual("unresolved", final["cause_status"])
+        self.assertEqual([], final["root_candidates"])
+        self.assertTrue(final["needs_human_review"])
+        self.assertEqual("当前证据不足，根因仍待确认。", final["summary"])
+
+    def test_blank_summary_does_not_bypass_assessment_validation(self):
+        from adaptive_workflow import assessment_json
+
+        answer = {"summary": " ", "state": "insufficient", "evidence_refs": ["E3"],
+                  "followup": [], "root_candidates": []}
+        for change in ({"state": "sufficient"}, {"state": "conflict"}, {"evidence_refs": ["E9"]},
+                       {"followup": ["unavailable"]}, {"summary": None},
+                       {"root_candidates": [{"path": "/probe", "errno": 13, "evidence_ref": "E3"}]}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                assessment_json(json.dumps({**answer, **change}), ["E3"])
 
     def test_only_cited_candidates_with_sufficient_evidence_get_supported_status(self):
         from adaptive_workflow import assessment_json, diagnostic_conclusion
