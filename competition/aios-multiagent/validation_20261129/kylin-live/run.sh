@@ -17,7 +17,12 @@ export THRESHCORE_LINUX_MODE=1
 cert="${KYLIN_VALIDATION_CA:-/mnt/d/qemu10.2/consilium-kylin-server/kylin-validation-cert.pem}"
 export SSL_CERT_FILE="$cert" REQUESTS_CA_BUNDLE="$cert"
 export THRESHCORE_LOG_PATH=${THRESHCORE_LOG_PATH:-/home/consiliume2e/threshcore-kylinlive1129/logs/backend.log}
-export AIOS_INTEGRATION_PORT=8005
+export AIOS_INTEGRATION_PORT="${KYLIN_KERNEL_PORT:-8005}"
+case "$AIOS_INTEGRATION_PORT" in
+    8004|8005|8006|8007) ;;
+    *) echo "KYLIN_KERNEL_PORT must be 8004, 8005, 8006 or 8007" >&2; exit 2 ;;
+esac
+kernel_url="http://127.0.0.1:$AIOS_INTEGRATION_PORT"
 export AIOS_RUN_DIR="$out/kernel"
 export AIOS_ROLE_REGISTRATION_TOKEN="$("$python" -c 'import secrets; print(secrets.token_urlsafe(32))')"
 export KYLIN_PREFLIGHT_ONLY="${KYLIN_PREFLIGHT_ONLY:-0}"
@@ -88,24 +93,24 @@ require(catalog.status_code == 200 and required == tools.keys()
 print("guest=Kylin/LoongArch64; backend=UP; model_digest=verified; test_role=0",flush=True)
 PY
 [[ "$KYLIN_PREFLIGHT_ONLY" != 1 ]] || exit 0
-"$python" -c 'import socket; s=socket.socket(); assert s.connect_ex(("127.0.0.1", 8005)) != 0, "kernel port 8005 is busy"'
+"$python" -c 'import os, socket; s=socket.socket(); port=int(os.environ["AIOS_INTEGRATION_PORT"]); assert s.connect_ex(("127.0.0.1", port)) != 0, f"kernel port {port} is busy"'
 bash "$p/integration/start_kernel_validation.sh" > "$out/kernel-launch.log" 2>&1 &
 pid=$!
 clean(){ kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; }
 trap clean EXIT
 for _ in $(seq 1 50); do
   kill -0 "$pid"
-  if curl -fsS --max-time 2 http://127.0.0.1:8005/integration/status > "$out/kernel-status.json" 2>/dev/null; then break; fi
+  if curl -fsS --max-time 2 "$kernel_url/integration/status" > "$out/kernel-status.json" 2>/dev/null; then break; fi
   sleep 1
 done
 [[ -s "$out/kernel-status.json" ]]
 if [[ -n "${KYLIN_CONTEST_CASES:-}" ]]; then
-  export CONSILIUM_KERNEL_URL=http://127.0.0.1:8005 CONSILIUM_AUDIT_DIR="$out/dashboard"
+  export CONSILIUM_KERNEL_URL="$kernel_url" CONSILIUM_AUDIT_DIR="$out/dashboard"
   "$python" "$p/validation_20261129/kylin-live/contest_live_check.py" --cases "$KYLIN_CONTEST_CASES" --out "$out"
 elif [[ "${KYLIN_LIVE_TIMING:-0}" == 1 ]]; then
   timing_args=(--pairs "${KYLIN_LIVE_PAIRS:-3}")
   if [[ "${KYLIN_LIVE_WARMUP:-0}" == 1 ]]; then timing_args+=(--warmup); fi
-  "$python" "$p/validation_20261129/kylin-live/live_pair_timing.py" --kernel http://127.0.0.1:8005 --output-dir "$out/pairs" "${timing_args[@]}"
+  "$python" "$p/validation_20261129/kylin-live/live_pair_timing.py" --kernel "$kernel_url" --output-dir "$out/pairs" "${timing_args[@]}"
 else
-  "$python" "$p/integration/live_workflow.py" --kernel http://127.0.0.1:8005 --workers 4 --output-dir "$out/workflow"
+  "$python" "$p/integration/live_workflow.py" --kernel "$kernel_url" --workers 4 --output-dir "$out/workflow"
 fi
