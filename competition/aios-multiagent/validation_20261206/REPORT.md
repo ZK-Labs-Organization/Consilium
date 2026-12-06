@@ -37,3 +37,10 @@ export CONSILIUM_BENCHMARK_RUNNER="$adaptive/conclusion/compare_roles.py"
 export AIOS_OLLAMA_HOST_OVERRIDE="http://$(ip route show default | awk 'NR==1 {print $3}'):11435"
 bash "$adaptive/contrast/run.sh" "$base/validation_20261206/holdout" ../consilium-matched-role-run
 ```
+
+
+## 麒麟 HTTPS 实时取证
+
+同一来宾隔离 Java 制品在冷启动期间曾返回 502。恢复后，以四个角色执行完整只读取证，普通账号与三种工具的操作权限预检均通过。最终归档显示四个独立角色进程、四个初始取证节点、三个有依赖约束的双向问答节点及汇总，所有节点成功，流程耗时约 **23.25 秒**。该运行使用 QEMU 麒麟 Java 后端、WSL2 AIOS 与 Windows 本地 7B 推理。它为新入口提供一条端到端验证；历史并发降幅仍引用原六组配对。
+
+[环境预检](kylin-live/preflight.json) · [权限目录](kylin-live/tool-catalog-status.json) · [实跑验证](kylin-live/verified.json)
