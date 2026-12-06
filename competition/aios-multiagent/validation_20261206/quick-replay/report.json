@@ -1,0 +1,142 @@
+{
+  "mode": "fixed_evidence_replay",
+  "source_commit": "28aeff12b465b68d1fb1af3019f9dc3a947ef80f",
+  "model": "qwen2.5:7b",
+  "model_digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+  "fixture_sha256": "935a28056cc39a9ced4a933c4fd10ee9667b970070af3154bfb22aff20546509",
+  "workflow_seconds": 24.17679238319397,
+  "four_roles": [
+    "disk",
+    "log",
+    "safety",
+    "service"
+  ],
+  "reply_to": [
+    "disk_to_log_question",
+    "log_to_service_question",
+    "service_to_safety_question"
+  ],
+  "audit": "replay-na-w4-392a6fd3.json",
+  "diagnosis": {
+    "confirmed_root_cause": null,
+    "confirmed_root_causes": [
+      "unbounded_batch_log_growth_caused_disk_pressure",
+      "demo_api_config_permission_denied"
+    ],
+    "evidence_refs": [
+      "E1",
+      "E2",
+      "E3",
+      "E4"
+    ],
+    "write_authorized": false,
+    "decision": "analysis_only",
+    "evidence_quality": "sufficient_for_two_independent_faults",
+    "proposed_plan": {
+      "mode": "proposal_only",
+      "write_authorized": false,
+      "nodes": [
+        {
+          "id": "confirm_log_owner_and_reopen_signal",
+          "depends_on": [],
+          "kind": "evidence_gate",
+          "requires_approval": false,
+          "executed": false
+        },
+        {
+          "id": "preview_log_rotation",
+          "depends_on": [
+            "confirm_log_owner_and_reopen_signal"
+          ],
+          "kind": "preview",
+          "requires_approval": false,
+          "executed": false
+        },
+        {
+          "id": "approve_log_rotation",
+          "depends_on": [
+            "preview_log_rotation"
+          ],
+          "kind": "approval_gate",
+          "requires_approval": true,
+          "executed": false
+        },
+        {
+          "id": "signal_writer_reopen",
+          "depends_on": [
+            "approve_log_rotation"
+          ],
+          "kind": "write",
+          "requires_approval": true,
+          "executed": false,
+          "guard": "use the observed SIGHUP reopen contract; do not truncate the active inode"
+        },
+        {
+          "id": "archive_closed_batch_log",
+          "depends_on": [
+            "signal_writer_reopen"
+          ],
+          "kind": "write",
+          "requires_approval": true,
+          "executed": false,
+          "guard": "copy to the permitted separate archive mount, verify digest, then remove only the closed source file"
+        },
+        {
+          "id": "verify_disk_reclaim",
+          "depends_on": [
+            "archive_closed_batch_log"
+          ],
+          "kind": "verification_gate",
+          "requires_approval": false,
+          "executed": false
+        },
+        {
+          "id": "review_config_permission_change",
+          "depends_on": [],
+          "kind": "evidence_gate",
+          "requires_approval": false,
+          "executed": false
+        },
+        {
+          "id": "approve_config_permission_change",
+          "depends_on": [
+            "review_config_permission_change"
+          ],
+          "kind": "approval_gate",
+          "requires_approval": true,
+          "executed": false
+        },
+        {
+          "id": "apply_minimum_config_permission",
+          "depends_on": [
+            "approve_config_permission_change"
+          ],
+          "kind": "write",
+          "requires_approval": true,
+          "executed": false,
+          "guard": "grant only the service account access required to read its config"
+        },
+        {
+          "id": "restart_and_verify_service",
+          "depends_on": [
+            "apply_minimum_config_permission"
+          ],
+          "kind": "write",
+          "requires_approval": true,
+          "executed": false
+        },
+        {
+          "id": "verify_incident_recovery",
+          "depends_on": [
+            "verify_disk_reclaim",
+            "restart_and_verify_service"
+          ],
+          "kind": "verification_gate",
+          "requires_approval": false,
+          "executed": false
+        }
+      ]
+    }
+  },
+  "passed": true
+}

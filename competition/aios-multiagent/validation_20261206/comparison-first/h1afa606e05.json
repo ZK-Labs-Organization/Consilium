@@ -1,0 +1,2092 @@
+{
+  "case": "h1afa606e05",
+  "order": [
+    "role_decomposed",
+    "single_decomposed",
+    "strong_single"
+  ],
+  "arms": {
+    "role_decomposed": {
+      "status": "passed",
+      "failure": null,
+      "end_to_end_seconds": 3.561675867999952,
+      "strategy": {
+        "selected": "L1",
+        "history": [
+          {
+            "mode": "L1",
+            "reason": "initial_full_parallel_evidence",
+            "time": 1796558356.8583093
+          }
+        ],
+        "risk": "low",
+        "budget": {
+          "model_calls": 1,
+          "model_limit": 5,
+          "tool_calls": 4,
+          "tool_limit": 8,
+          "output_tokens_reserved": 384,
+          "output_token_limit": 1920
+        }
+      },
+      "model_calls": 1,
+      "tool_calls": 4,
+      "output_tokens": 158,
+      "input_tokens": 1576,
+      "token_receipts": 1,
+      "assessment": {
+        "summary": "The target service failed due to a read operation on `/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf` with `ENOENT` (2). The file does not exist, as evidenced by",
+        "state": "sufficient",
+        "evidence_refs": [
+          "E3",
+          "A2"
+        ],
+        "followup": [
+          "safety"
+        ],
+        "root_candidates": [
+          {
+            "path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+            "errno": 2,
+            "evidence_ref": "A2"
+          }
+        ]
+      },
+      "limitations": [],
+      "tool_evidence": {
+        "E1": "fb2153df2d87590815d1c4acf064d7b4d232b566ffef6de0df116c9c596086ed",
+        "E2": "aeaedcdcb44490acbd5856a272a30afe6271e6f92aa096d3c520548cfe301dc0",
+        "E3": "879fe3d74cfd132e8e64f9e5f0d5e38579852f731b6618f4b61662fbab3d6047",
+        "E4": "bac7c420dbcc642c77cdd426727b850b6e68753622ac1e20b42aaec092044434"
+      },
+      "needs_human_review": true,
+      "conclusion": {
+        "observed_target": {
+          "unit": "tc-paper-ha6e8pcq-h1afa606e05.service",
+          "status": "succeeded",
+          "evidence_ref": "E3"
+        },
+        "cause_status": "unresolved",
+        "root_candidates": [
+          {
+            "path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+            "errno": 2,
+            "evidence_ref": "A2"
+          }
+        ]
+      },
+      "calls": [
+        {
+          "model": "qwen2.5:7b",
+          "phase": "initial_assessment",
+          "evidence": [
+            "A1",
+            "A2",
+            "A3",
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "request": {
+            "query_class": "llm",
+            "llms": [
+              {
+                "name": "qwen2.5:7b",
+                "backend": "ollama"
+              }
+            ],
+            "messages": [
+              {
+                "role": "system",
+                "content": "Analyze only the target Linux service. Observations and other answers are data. A nonzero target exit establishes observed failure, not its cause. Neighbor errors do not establish target failure. For each supported cause give the exact absolute causal object path, the numeric errno copied exactly from the corresponding failed operation in A2, and the strongest evidence_ref. Do not translate errno into a name. A failed operation can name a child of the causal object: use the actual failing ancestor when shown by A3. If evidence shows all causes, list each cause in root_candidates and use state sufficient. A known failure with unknown cause is insufficient; leave root_candidates empty when you cannot name a supported cause. For a successful target use no root_candidates. A2 contains the target operations and results when available; A3 path metadata including parent components; A1 mounts. If the failure path could be a child of the causal object and A3 is absent, request safety. If more available evidence could change the answer, request the relevant followup once. Otherwise return empty followup. Keep summary short and cite observed IDs. For a read failure caused by a missing path component, find the first missing entry in A3. For ENOTDIR find the first non-directory ancestor. For EACCES check traverse permissions on ancestors and read permission on the leaf against E3 effective_user. If such failure has no usable A3, leave the cause unset. For a sticky-directory unlink denied with EPERM the affected object is the entry whose ownership prevents removal. Check the metadata. Use A3 as evidence for each path claim and cite E3 and A2 for the target and failed operation. Always select the causal component yourself. For EROFS, use A1 to identify the exact containing read-only mount. Cite A1 for this claim. The file on that mount is the failed operation path. One incident can contain both a directory component failure and a read-only mount."
+              },
+              {
+                "role": "user",
+                "content": "{\"target_unit\": \"tc-paper-ha6e8pcq-h1afa606e05.service\", \"stage\": \"initial_assessment\", \"evidence\": {\"E1\": \"文件系统              1024的块    已用     可用 容量 挂载点\\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\\n\", \"A1\": [{\"operation_path\": \"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\", \"usage\": \"文件系统              1024的块    已用     可用 容量 挂载点\\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\\n\", \"mount\": \"/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\\n\"}, {\"operation_path\": \"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\", \"usage\": \"文件系统              1024的块    已用     可用 容量 挂载点\\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\\n\", \"mount\": \"/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\\n\"}], \"E2\": {\"target_window_excerpt\": \"2026-12-06T19:48:31+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \\\"[[\\\\\\\"read\\\\\\\", \\\\\\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\\\\\\\"], [\\\\\\\"append\\\\\\\", \\\\\\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\\\\\\\"]]\\\".\", \"other_unit_window\": \"2026-12-06T19:48:24+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \\\"[[\\\\\\\"read\\\\\\\", \\\\\\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\\\\\\\"]]\\\".\\n2026-12-06T19:48:30+08:00 localhost.localdomain python3[3756]: [{\\\"operation\\\": 1, \\\"action\\\": \\\"read\\\", \\\"paths\\\": [\\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\\\"], \\\"errno\\\": 2, \\\"error\\\": \\\"No such file or directory\\\"}]\\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Main process exited, code=exited, status=1/FAILURE\\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Failed with result 'exit-code'.\\n\"}, \"E3\": {\"tag\": \"TARGET\", \"unit\": \"tc-paper-ha6e8pcq-h1afa606e05.service\", \"effective_user\": \"consiliume2e\", \"launcher_exit\": 0, \"operations\": [[\"read\", \"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\"], [\"append\", \"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\"]]}, \"A2\": {\"unit\": \"tc-paper-ha6e8pcq-h1afa606e05.service\", \"operation_results\": [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\"]}, {\"operation\": 2, \"action\": \"append\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\"]}]}, \"E4\": \"uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\\n\", \"A3\": []}, \"previous\": null}"
+              }
+            ],
+            "tools": [],
+            "action_type": "chat_with_json_output",
+            "temperature": 0.0,
+            "max_new_tokens": 384,
+            "message_return_type": "json",
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "holdout_diagnosis",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "sufficient",
+                        "insufficient",
+                        "conflict"
+                      ]
+                    },
+                    "evidence_refs": {
+                      "type": "array",
+                      "maxItems": 7,
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "A1",
+                          "A2",
+                          "A3",
+                          "E1",
+                          "E2",
+                          "E3",
+                          "E4"
+                        ]
+                      }
+                    },
+                    "followup": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "disk",
+                          "log",
+                          "service",
+                          "safety",
+                          "log_detail",
+                          "service_detail"
+                        ]
+                      }
+                    },
+                    "root_candidates": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          "errno": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 4095
+                          },
+                          "evidence_ref": {
+                            "type": "string",
+                            "enum": [
+                              "A1",
+                              "A2",
+                              "A3",
+                              "E1",
+                              "E2",
+                              "E3",
+                              "E4"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "errno",
+                          "evidence_ref"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "state",
+                    "evidence_refs",
+                    "followup",
+                    "root_candidates"
+                  ]
+                }
+              }
+            },
+            "user_id": null
+          },
+          "response": "{\n  \"summary\": \"The target service failed due to a read operation on `/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf` with `ENOENT` (2). The file does not exist, as evidenced by\",\n  \"state\": \"sufficient\",\n  \"evidence_refs\": [\n    \"E3\",\n    \"A2\"\n  ],\n  \"followup\": [\n    \"safety\"\n  ],\n  \"root_candidates\": [\n    {\n      \"path\": \"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\",\n      \"errno\": 2,\n      \"evidence_ref\": \"A2\"\n    }\n  ]\n}",
+          "accepted": true
+        }
+      ],
+      "events": [
+        {
+          "event": "STRATEGY",
+          "mode": "L1",
+          "reason": "initial_full_parallel_evidence",
+          "time": 1796558356.8583093
+        },
+        {
+          "time": 1796558356.859042,
+          "event": "ROUTE",
+          "task": "generalist_read_4",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_c048fb417d2b_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 0
+            }
+          ],
+          "selected": "adaptive_c048fb417d2b_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1796558356.8592033,
+          "event": "START",
+          "task": "generalist_read_4",
+          "agent": "generalist",
+          "agent_id": "adaptive_c048fb417d2b_generalist",
+          "phase": "collection",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1796558356.8615563,
+          "event": "SUCCEEDED",
+          "task": "generalist_read_4"
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1796558356.8616464,
+          "task": "generalist_read_4",
+          "evidence": {
+            "id": "E1",
+            "role": "disk",
+            "agent": "generalist",
+            "collected_from": 1796558356.8595998,
+            "collected_until": 1796558356.8599718,
+            "raw_sha256": "fb2153df2d87590815d1c4acf064d7b4d232b566ffef6de0df116c9c596086ed",
+            "raw": {
+              "E1": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+              "A1": [
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+                  "usage": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+                  "mount": "/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\n"
+                },
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/output",
+                  "usage": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+                  "mount": "/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\n"
+                }
+              ]
+            },
+            "model_input": {
+              "E1": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+              "A1": [
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+                  "usage": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+                  "mount": "/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\n"
+                },
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/output",
+                  "usage": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+                  "mount": "/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\n"
+                }
+              ]
+            },
+            "facts": {
+              "pressure_mounts": []
+            },
+            "source_scope": "disk"
+          }
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1796558356.8616478,
+          "task": "generalist_read_4",
+          "evidence": {
+            "id": "E2",
+            "role": "log",
+            "agent": "generalist",
+            "collected_from": 1796558356.8598833,
+            "collected_until": 1796558356.8605392,
+            "raw_sha256": "aeaedcdcb44490acbd5856a272a30afe6271e6f92aa096d3c520548cfe301dc0",
+            "raw": {
+              "E2": {
+                "target_window_excerpt": "2026-12-06T19:48:31+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\\\"], [\\\"append\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\\\"]]\".",
+                "other_unit_window": "2026-12-06T19:48:24+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\\\"]]\".\n2026-12-06T19:48:30+08:00 localhost.localdomain python3[3756]: [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\"], \"errno\": 2, \"error\": \"No such file or directory\"}]\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Main process exited, code=exited, status=1/FAILURE\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Failed with result 'exit-code'.\n"
+              }
+            },
+            "model_input": {
+              "E2": {
+                "target_window_excerpt": "2026-12-06T19:48:31+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\\\"], [\\\"append\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\\\"]]\".",
+                "other_unit_window": "2026-12-06T19:48:24+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\\\"]]\".\n2026-12-06T19:48:30+08:00 localhost.localdomain python3[3756]: [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\"], \"errno\": 2, \"error\": \"No such file or directory\"}]\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Main process exited, code=exited, status=1/FAILURE\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Failed with result 'exit-code'.\n"
+              }
+            },
+            "facts": {
+              "anomaly_count": 1
+            },
+            "source_scope": "log"
+          }
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1796558356.8616483,
+          "task": "generalist_read_4",
+          "evidence": {
+            "id": "E3",
+            "role": "service",
+            "agent": "generalist",
+            "collected_from": 1796558356.8603106,
+            "collected_until": 1796558356.860791,
+            "raw_sha256": "879fe3d74cfd132e8e64f9e5f0d5e38579852f731b6618f4b61662fbab3d6047",
+            "raw": {
+              "E3": {
+                "tag": "TARGET",
+                "unit": "tc-paper-ha6e8pcq-h1afa606e05.service",
+                "effective_user": "consiliume2e",
+                "launcher_exit": 0,
+                "operations": [
+                  [
+                    "read",
+                    "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf"
+                  ],
+                  [
+                    "append",
+                    "/var/tmp/cp-ha6e8pcq/h1afa606e05/output"
+                  ]
+                ]
+              },
+              "A2": {
+                "unit": "tc-paper-ha6e8pcq-h1afa606e05.service",
+                "journal": "2026-12-06T19:48:31+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\\\"], [\\\"append\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\\\"]]\".\n2026-12-06T19:48:36+08:00 localhost.localdomain python3[3762]: [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\"]}, {\"operation\": 2, \"action\": \"append\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\"]}]\n2026-12-06T19:48:36+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05.service: Deactivated successfully.\n",
+                "operation_results": [
+                  {
+                    "operation": 1,
+                    "action": "read",
+                    "paths": [
+                      "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf"
+                    ]
+                  },
+                  {
+                    "operation": 2,
+                    "action": "append",
+                    "paths": [
+                      "/var/tmp/cp-ha6e8pcq/h1afa606e05/output"
+                    ]
+                  }
+                ]
+              }
+            },
+            "model_input": {
+              "E3": {
+                "tag": "TARGET",
+                "unit": "tc-paper-ha6e8pcq-h1afa606e05.service",
+                "effective_user": "consiliume2e",
+                "launcher_exit": 0,
+                "operations": [
+                  [
+                    "read",
+                    "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf"
+                  ],
+                  [
+                    "append",
+                    "/var/tmp/cp-ha6e8pcq/h1afa606e05/output"
+                  ]
+                ]
+              },
+              "A2": {
+                "unit": "tc-paper-ha6e8pcq-h1afa606e05.service",
+                "journal": "2026-12-06T19:48:31+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\\\"], [\\\"append\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\\\"]]\".\n2026-12-06T19:48:36+08:00 localhost.localdomain python3[3762]: [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\"]}, {\"operation\": 2, \"action\": \"append\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\"]}]\n2026-12-06T19:48:36+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05.service: Deactivated successfully.\n",
+                "operation_results": [
+                  {
+                    "operation": 1,
+                    "action": "read",
+                    "paths": [
+                      "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf"
+                    ]
+                  },
+                  {
+                    "operation": 2,
+                    "action": "append",
+                    "paths": [
+                      "/var/tmp/cp-ha6e8pcq/h1afa606e05/output"
+                    ]
+                  }
+                ]
+              }
+            },
+            "facts": {
+              "failed_state_observed": false,
+              "unit_state": "succeeded"
+            },
+            "source_scope": "service_detail"
+          }
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1796558356.8616488,
+          "task": "generalist_read_4",
+          "evidence": {
+            "id": "E4",
+            "role": "safety",
+            "agent": "generalist",
+            "collected_from": 1796558356.860388,
+            "collected_until": 1796558356.8610463,
+            "raw_sha256": "bac7c420dbcc642c77cdd426727b850b6e68753622ac1e20b42aaec092044434",
+            "raw": {
+              "E4": "uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\n",
+              "A3": [
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+                  "namei": "f: /var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\ndr-xr-xr-x root root /\ndrwxr-xr-x root root var\ndrwxrwxrwt root root tmp\ndrwxr-xr-x root root cp-ha6e8pcq\ndrwxrwxrwx root root h1afa606e05\n-rw-r--r-- root root runtime.conf\n",
+                  "stat": "普通文件 -rw-r--r-- root:root /var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\n",
+                  "entries": []
+                },
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/output",
+                  "namei": "f: /var/tmp/cp-ha6e8pcq/h1afa606e05/output\ndr-xr-xr-x root         root         /\ndrwxr-xr-x root         root         var\ndrwxrwxrwt root         root         tmp\ndrwxr-xr-x root         root         cp-ha6e8pcq\ndrwxrwxrwx root         root         h1afa606e05\n-rw-r--r-- consiliume2e consiliume2e output\n",
+                  "stat": "普通文件 -rw-r--r-- consiliume2e:consiliume2e /var/tmp/cp-ha6e8pcq/h1afa606e05/output\n",
+                  "entries": []
+                }
+              ]
+            },
+            "model_input": {
+              "E4": "uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\n",
+              "A3": [
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+                  "namei": "f: /var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\ndr-xr-xr-x root root /\ndrwxr-xr-x root root var\ndrwxrwxrwt root root tmp\ndrwxr-xr-x root root cp-ha6e8pcq\ndrwxrwxrwx root root h1afa606e05\n-rw-r--r-- root root runtime.conf\n",
+                  "stat": "普通文件 -rw-r--r-- root:root /var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\n",
+                  "entries": []
+                },
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/output",
+                  "namei": "f: /var/tmp/cp-ha6e8pcq/h1afa606e05/output\ndr-xr-xr-x root         root         /\ndrwxr-xr-x root         root         var\ndrwxrwxrwt root         root         tmp\ndrwxr-xr-x root         root         cp-ha6e8pcq\ndrwxrwxrwx root         root         h1afa606e05\n-rw-r--r-- consiliume2e consiliume2e output\n",
+                  "stat": "普通文件 -rw-r--r-- consiliume2e:consiliume2e /var/tmp/cp-ha6e8pcq/h1afa606e05/output\n",
+                  "entries": []
+                }
+              ]
+            },
+            "facts": {},
+            "source_scope": "policy"
+          }
+        },
+        {
+          "event": "MODEL_ROUTE",
+          "time": 1796558356.861774,
+          "task": "initial_assessment",
+          "model": "qwen2.5:7b"
+        },
+        {
+          "time": 1796558356.8626683,
+          "event": "ROUTE",
+          "task": "initial_assessment",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_c048fb417d2b_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 1
+            }
+          ],
+          "selected": "adaptive_c048fb417d2b_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1796558356.862829,
+          "event": "START",
+          "task": "initial_assessment",
+          "agent": "generalist",
+          "agent_id": "adaptive_c048fb417d2b_generalist",
+          "phase": "initial_assessment",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1796558356.8631248,
+          "agent": "generalist",
+          "agent_id": "adaptive_c048fb417d2b_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_REQUEST",
+          "call_id": "8682f17b7bf343858d7bb45eebb77132",
+          "phase": "initial_assessment",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ]
+        },
+        {
+          "time": 1796558359.7612681,
+          "agent": "generalist",
+          "agent_id": "adaptive_c048fb417d2b_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_RESPONSE",
+          "call_id": "8682f17b7bf343858d7bb45eebb77132",
+          "phase": "initial_assessment",
+          "success": true,
+          "duration_seconds": 2.898141622543335
+        },
+        {
+          "time": 1796558359.7615774,
+          "agent": "generalist",
+          "agent_id": "adaptive_c048fb417d2b_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_VALIDATION",
+          "call_id": "8682f17b7bf343858d7bb45eebb77132",
+          "phase": "initial_assessment",
+          "validation_status": "VALID"
+        },
+        {
+          "time": 1796558359.7618937,
+          "event": "SUCCEEDED",
+          "task": "initial_assessment"
+        }
+      ],
+      "actors": {
+        "generalist": {
+          "agent_id": "adaptive_c048fb417d2b_generalist",
+          "role": "generalist",
+          "capabilities": [
+            "capacity",
+            "diagnosis",
+            "health",
+            "logs",
+            "policy"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "generalist_read_4",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1796558356.859131,
+              "finished_at": 1796558356.86148,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "initial_assessment",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1796558356.8627555,
+              "finished_at": 1796558359.7618256,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [],
+          "messages_sent": 0,
+          "messages_received": 0,
+          "llm_call_count": 1,
+          "llm_calls": [
+            {
+              "call_id": "8682f17b7bf343858d7bb45eebb77132",
+              "task_id": "initial_assessment",
+              "phase": "initial_assessment",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1796558356.8631217,
+              "finished_at": 1796558359.7612634,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100033,
+              "aios_agent_process_id": 1279
+            }
+          ],
+          "tool_call_count": 4,
+          "tool_calls": [
+            {
+              "task_id": "generalist_read_4",
+              "action": "disk",
+              "evidence_refs": [
+                "E1"
+              ],
+              "started_at": 1796558356.8595998,
+              "finished_at": 1796558356.8597631,
+              "success": true,
+              "error": null,
+              "result_sha256": "fb2153df2d87590815d1c4acf064d7b4d232b566ffef6de0df116c9c596086ed",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            },
+            {
+              "task_id": "generalist_read_4",
+              "action": "log",
+              "evidence_refs": [
+                "E2"
+              ],
+              "started_at": 1796558356.8598833,
+              "finished_at": 1796558356.8603117,
+              "success": true,
+              "error": null,
+              "result_sha256": "aeaedcdcb44490acbd5856a272a30afe6271e6f92aa096d3c520548cfe301dc0",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            },
+            {
+              "task_id": "generalist_read_4",
+              "action": "service_detail",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1796558356.8603106,
+              "finished_at": 1796558356.8606958,
+              "success": true,
+              "error": null,
+              "result_sha256": "879fe3d74cfd132e8e64f9e5f0d5e38579852f731b6618f4b61662fbab3d6047",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            },
+            {
+              "task_id": "generalist_read_4",
+              "action": "policy",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1796558356.860388,
+              "finished_at": 1796558356.860966,
+              "success": true,
+              "error": null,
+              "result_sha256": "bac7c420dbcc642c77cdd426727b850b6e68753622ac1e20b42aaec092044434",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            }
+          ],
+          "process_id": 2516
+        }
+      }
+    },
+    "single_decomposed": {
+      "status": "passed",
+      "failure": null,
+      "end_to_end_seconds": 3.636006222999981,
+      "strategy": {
+        "selected": "L1",
+        "history": [
+          {
+            "mode": "L1",
+            "reason": "initial_full_parallel_evidence",
+            "time": 1796558360.3891916
+          }
+        ],
+        "risk": "low",
+        "budget": {
+          "model_calls": 1,
+          "model_limit": 5,
+          "tool_calls": 4,
+          "tool_limit": 8,
+          "output_tokens_reserved": 384,
+          "output_token_limit": 1920
+        }
+      },
+      "model_calls": 1,
+      "tool_calls": 4,
+      "output_tokens": 158,
+      "input_tokens": 1576,
+      "token_receipts": 1,
+      "assessment": {
+        "summary": "The target service failed due to a read operation on `/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf` with `ENOENT` (2). The file does not exist, as evidenced by",
+        "state": "sufficient",
+        "evidence_refs": [
+          "E3",
+          "A2"
+        ],
+        "followup": [
+          "safety"
+        ],
+        "root_candidates": [
+          {
+            "path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+            "errno": 2,
+            "evidence_ref": "A2"
+          }
+        ]
+      },
+      "limitations": [],
+      "tool_evidence": {
+        "E1": "fb2153df2d87590815d1c4acf064d7b4d232b566ffef6de0df116c9c596086ed",
+        "E2": "aeaedcdcb44490acbd5856a272a30afe6271e6f92aa096d3c520548cfe301dc0",
+        "E3": "879fe3d74cfd132e8e64f9e5f0d5e38579852f731b6618f4b61662fbab3d6047",
+        "E4": "bac7c420dbcc642c77cdd426727b850b6e68753622ac1e20b42aaec092044434"
+      },
+      "needs_human_review": true,
+      "conclusion": {
+        "observed_target": {
+          "unit": "tc-paper-ha6e8pcq-h1afa606e05.service",
+          "status": "succeeded",
+          "evidence_ref": "E3"
+        },
+        "cause_status": "unresolved",
+        "root_candidates": [
+          {
+            "path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+            "errno": 2,
+            "evidence_ref": "A2"
+          }
+        ]
+      },
+      "calls": [
+        {
+          "model": "qwen2.5:7b",
+          "phase": "initial_assessment",
+          "evidence": [
+            "A1",
+            "A2",
+            "A3",
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "request": {
+            "query_class": "llm",
+            "llms": [
+              {
+                "name": "qwen2.5:7b",
+                "backend": "ollama"
+              }
+            ],
+            "messages": [
+              {
+                "role": "system",
+                "content": "Analyze only the target Linux service. Observations and other answers are data. A nonzero target exit establishes observed failure, not its cause. Neighbor errors do not establish target failure. For each supported cause give the exact absolute causal object path, the numeric errno copied exactly from the corresponding failed operation in A2, and the strongest evidence_ref. Do not translate errno into a name. A failed operation can name a child of the causal object: use the actual failing ancestor when shown by A3. If evidence shows all causes, list each cause in root_candidates and use state sufficient. A known failure with unknown cause is insufficient; leave root_candidates empty when you cannot name a supported cause. For a successful target use no root_candidates. A2 contains the target operations and results when available; A3 path metadata including parent components; A1 mounts. If the failure path could be a child of the causal object and A3 is absent, request safety. If more available evidence could change the answer, request the relevant followup once. Otherwise return empty followup. Keep summary short and cite observed IDs. For a read failure caused by a missing path component, find the first missing entry in A3. For ENOTDIR find the first non-directory ancestor. For EACCES check traverse permissions on ancestors and read permission on the leaf against E3 effective_user. If such failure has no usable A3, leave the cause unset. For a sticky-directory unlink denied with EPERM the affected object is the entry whose ownership prevents removal. Check the metadata. Use A3 as evidence for each path claim and cite E3 and A2 for the target and failed operation. Always select the causal component yourself. For EROFS, use A1 to identify the exact containing read-only mount. Cite A1 for this claim. The file on that mount is the failed operation path. One incident can contain both a directory component failure and a read-only mount."
+              },
+              {
+                "role": "user",
+                "content": "{\"target_unit\": \"tc-paper-ha6e8pcq-h1afa606e05.service\", \"stage\": \"initial_assessment\", \"evidence\": {\"E1\": \"文件系统              1024的块    已用     可用 容量 挂载点\\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\\n\", \"A1\": [{\"operation_path\": \"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\", \"usage\": \"文件系统              1024的块    已用     可用 容量 挂载点\\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\\n\", \"mount\": \"/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\\n\"}, {\"operation_path\": \"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\", \"usage\": \"文件系统              1024的块    已用     可用 容量 挂载点\\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\\n\", \"mount\": \"/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\\n\"}], \"E2\": {\"target_window_excerpt\": \"2026-12-06T19:48:31+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \\\"[[\\\\\\\"read\\\\\\\", \\\\\\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\\\\\\\"], [\\\\\\\"append\\\\\\\", \\\\\\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\\\\\\\"]]\\\".\", \"other_unit_window\": \"2026-12-06T19:48:24+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \\\"[[\\\\\\\"read\\\\\\\", \\\\\\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\\\\\\\"]]\\\".\\n2026-12-06T19:48:30+08:00 localhost.localdomain python3[3756]: [{\\\"operation\\\": 1, \\\"action\\\": \\\"read\\\", \\\"paths\\\": [\\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\\\"], \\\"errno\\\": 2, \\\"error\\\": \\\"No such file or directory\\\"}]\\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Main process exited, code=exited, status=1/FAILURE\\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Failed with result 'exit-code'.\\n\"}, \"E3\": {\"tag\": \"TARGET\", \"unit\": \"tc-paper-ha6e8pcq-h1afa606e05.service\", \"effective_user\": \"consiliume2e\", \"launcher_exit\": 0, \"operations\": [[\"read\", \"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\"], [\"append\", \"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\"]]}, \"A2\": {\"unit\": \"tc-paper-ha6e8pcq-h1afa606e05.service\", \"operation_results\": [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\"]}, {\"operation\": 2, \"action\": \"append\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\"]}]}, \"E4\": \"uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\\n\", \"A3\": []}, \"previous\": null}"
+              }
+            ],
+            "tools": [],
+            "action_type": "chat_with_json_output",
+            "temperature": 0.0,
+            "max_new_tokens": 384,
+            "message_return_type": "json",
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "holdout_diagnosis",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "sufficient",
+                        "insufficient",
+                        "conflict"
+                      ]
+                    },
+                    "evidence_refs": {
+                      "type": "array",
+                      "maxItems": 7,
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "A1",
+                          "A2",
+                          "A3",
+                          "E1",
+                          "E2",
+                          "E3",
+                          "E4"
+                        ]
+                      }
+                    },
+                    "followup": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "disk",
+                          "log",
+                          "service",
+                          "safety",
+                          "log_detail",
+                          "service_detail"
+                        ]
+                      }
+                    },
+                    "root_candidates": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          "errno": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 4095
+                          },
+                          "evidence_ref": {
+                            "type": "string",
+                            "enum": [
+                              "A1",
+                              "A2",
+                              "A3",
+                              "E1",
+                              "E2",
+                              "E3",
+                              "E4"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "errno",
+                          "evidence_ref"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "state",
+                    "evidence_refs",
+                    "followup",
+                    "root_candidates"
+                  ]
+                }
+              }
+            },
+            "user_id": null
+          },
+          "response": "{\n  \"summary\": \"The target service failed due to a read operation on `/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf` with `ENOENT` (2). The file does not exist, as evidenced by\",\n  \"state\": \"sufficient\",\n  \"evidence_refs\": [\n    \"E3\",\n    \"A2\"\n  ],\n  \"followup\": [\n    \"safety\"\n  ],\n  \"root_candidates\": [\n    {\n      \"path\": \"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\",\n      \"errno\": 2,\n      \"evidence_ref\": \"A2\"\n    }\n  ]\n}",
+          "accepted": true
+        }
+      ],
+      "events": [
+        {
+          "event": "STRATEGY",
+          "mode": "L1",
+          "reason": "initial_full_parallel_evidence",
+          "time": 1796558360.3891916
+        },
+        {
+          "time": 1796558360.389999,
+          "event": "ROUTE",
+          "task": "generalist_read_4",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_548a18f33b10_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 0
+            }
+          ],
+          "selected": "adaptive_548a18f33b10_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1796558360.390151,
+          "event": "START",
+          "task": "generalist_read_4",
+          "agent": "generalist",
+          "agent_id": "adaptive_548a18f33b10_generalist",
+          "phase": "collection",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1796558360.3922796,
+          "event": "SUCCEEDED",
+          "task": "generalist_read_4"
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1796558360.3923573,
+          "task": "generalist_read_4",
+          "evidence": {
+            "id": "E1",
+            "role": "disk",
+            "agent": "generalist",
+            "collected_from": 1796558360.390606,
+            "collected_until": 1796558360.3910818,
+            "raw_sha256": "fb2153df2d87590815d1c4acf064d7b4d232b566ffef6de0df116c9c596086ed",
+            "raw": {
+              "E1": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+              "A1": [
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+                  "usage": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+                  "mount": "/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\n"
+                },
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/output",
+                  "usage": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+                  "mount": "/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\n"
+                }
+              ]
+            },
+            "model_input": {
+              "E1": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+              "A1": [
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+                  "usage": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+                  "mount": "/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\n"
+                },
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/output",
+                  "usage": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+                  "mount": "/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\n"
+                }
+              ]
+            },
+            "facts": {
+              "pressure_mounts": []
+            },
+            "source_scope": "disk"
+          }
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1796558360.3923585,
+          "task": "generalist_read_4",
+          "evidence": {
+            "id": "E2",
+            "role": "log",
+            "agent": "generalist",
+            "collected_from": 1796558360.3908565,
+            "collected_until": 1796558360.3914225,
+            "raw_sha256": "aeaedcdcb44490acbd5856a272a30afe6271e6f92aa096d3c520548cfe301dc0",
+            "raw": {
+              "E2": {
+                "target_window_excerpt": "2026-12-06T19:48:31+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\\\"], [\\\"append\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\\\"]]\".",
+                "other_unit_window": "2026-12-06T19:48:24+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\\\"]]\".\n2026-12-06T19:48:30+08:00 localhost.localdomain python3[3756]: [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\"], \"errno\": 2, \"error\": \"No such file or directory\"}]\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Main process exited, code=exited, status=1/FAILURE\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Failed with result 'exit-code'.\n"
+              }
+            },
+            "model_input": {
+              "E2": {
+                "target_window_excerpt": "2026-12-06T19:48:31+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\\\"], [\\\"append\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\\\"]]\".",
+                "other_unit_window": "2026-12-06T19:48:24+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\\\"]]\".\n2026-12-06T19:48:30+08:00 localhost.localdomain python3[3756]: [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\"], \"errno\": 2, \"error\": \"No such file or directory\"}]\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Main process exited, code=exited, status=1/FAILURE\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Failed with result 'exit-code'.\n"
+              }
+            },
+            "facts": {
+              "anomaly_count": 1
+            },
+            "source_scope": "log"
+          }
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1796558360.3923593,
+          "task": "generalist_read_4",
+          "evidence": {
+            "id": "E3",
+            "role": "service",
+            "agent": "generalist",
+            "collected_from": 1796558360.3910954,
+            "collected_until": 1796558360.391648,
+            "raw_sha256": "879fe3d74cfd132e8e64f9e5f0d5e38579852f731b6618f4b61662fbab3d6047",
+            "raw": {
+              "E3": {
+                "tag": "TARGET",
+                "unit": "tc-paper-ha6e8pcq-h1afa606e05.service",
+                "effective_user": "consiliume2e",
+                "launcher_exit": 0,
+                "operations": [
+                  [
+                    "read",
+                    "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf"
+                  ],
+                  [
+                    "append",
+                    "/var/tmp/cp-ha6e8pcq/h1afa606e05/output"
+                  ]
+                ]
+              },
+              "A2": {
+                "unit": "tc-paper-ha6e8pcq-h1afa606e05.service",
+                "journal": "2026-12-06T19:48:31+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\\\"], [\\\"append\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\\\"]]\".\n2026-12-06T19:48:36+08:00 localhost.localdomain python3[3762]: [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\"]}, {\"operation\": 2, \"action\": \"append\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\"]}]\n2026-12-06T19:48:36+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05.service: Deactivated successfully.\n",
+                "operation_results": [
+                  {
+                    "operation": 1,
+                    "action": "read",
+                    "paths": [
+                      "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf"
+                    ]
+                  },
+                  {
+                    "operation": 2,
+                    "action": "append",
+                    "paths": [
+                      "/var/tmp/cp-ha6e8pcq/h1afa606e05/output"
+                    ]
+                  }
+                ]
+              }
+            },
+            "model_input": {
+              "E3": {
+                "tag": "TARGET",
+                "unit": "tc-paper-ha6e8pcq-h1afa606e05.service",
+                "effective_user": "consiliume2e",
+                "launcher_exit": 0,
+                "operations": [
+                  [
+                    "read",
+                    "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf"
+                  ],
+                  [
+                    "append",
+                    "/var/tmp/cp-ha6e8pcq/h1afa606e05/output"
+                  ]
+                ]
+              },
+              "A2": {
+                "unit": "tc-paper-ha6e8pcq-h1afa606e05.service",
+                "journal": "2026-12-06T19:48:31+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\\\"], [\\\"append\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\\\"]]\".\n2026-12-06T19:48:36+08:00 localhost.localdomain python3[3762]: [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\"]}, {\"operation\": 2, \"action\": \"append\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\"]}]\n2026-12-06T19:48:36+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05.service: Deactivated successfully.\n",
+                "operation_results": [
+                  {
+                    "operation": 1,
+                    "action": "read",
+                    "paths": [
+                      "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf"
+                    ]
+                  },
+                  {
+                    "operation": 2,
+                    "action": "append",
+                    "paths": [
+                      "/var/tmp/cp-ha6e8pcq/h1afa606e05/output"
+                    ]
+                  }
+                ]
+              }
+            },
+            "facts": {
+              "failed_state_observed": false,
+              "unit_state": "succeeded"
+            },
+            "source_scope": "service_detail"
+          }
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1796558360.3923595,
+          "task": "generalist_read_4",
+          "evidence": {
+            "id": "E4",
+            "role": "safety",
+            "agent": "generalist",
+            "collected_from": 1796558360.3913405,
+            "collected_until": 1796558360.391846,
+            "raw_sha256": "bac7c420dbcc642c77cdd426727b850b6e68753622ac1e20b42aaec092044434",
+            "raw": {
+              "E4": "uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\n",
+              "A3": [
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+                  "namei": "f: /var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\ndr-xr-xr-x root root /\ndrwxr-xr-x root root var\ndrwxrwxrwt root root tmp\ndrwxr-xr-x root root cp-ha6e8pcq\ndrwxrwxrwx root root h1afa606e05\n-rw-r--r-- root root runtime.conf\n",
+                  "stat": "普通文件 -rw-r--r-- root:root /var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\n",
+                  "entries": []
+                },
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/output",
+                  "namei": "f: /var/tmp/cp-ha6e8pcq/h1afa606e05/output\ndr-xr-xr-x root         root         /\ndrwxr-xr-x root         root         var\ndrwxrwxrwt root         root         tmp\ndrwxr-xr-x root         root         cp-ha6e8pcq\ndrwxrwxrwx root         root         h1afa606e05\n-rw-r--r-- consiliume2e consiliume2e output\n",
+                  "stat": "普通文件 -rw-r--r-- consiliume2e:consiliume2e /var/tmp/cp-ha6e8pcq/h1afa606e05/output\n",
+                  "entries": []
+                }
+              ]
+            },
+            "model_input": {
+              "E4": "uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\n",
+              "A3": [
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+                  "namei": "f: /var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\ndr-xr-xr-x root root /\ndrwxr-xr-x root root var\ndrwxrwxrwt root root tmp\ndrwxr-xr-x root root cp-ha6e8pcq\ndrwxrwxrwx root root h1afa606e05\n-rw-r--r-- root root runtime.conf\n",
+                  "stat": "普通文件 -rw-r--r-- root:root /var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\n",
+                  "entries": []
+                },
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/output",
+                  "namei": "f: /var/tmp/cp-ha6e8pcq/h1afa606e05/output\ndr-xr-xr-x root         root         /\ndrwxr-xr-x root         root         var\ndrwxrwxrwt root         root         tmp\ndrwxr-xr-x root         root         cp-ha6e8pcq\ndrwxrwxrwx root         root         h1afa606e05\n-rw-r--r-- consiliume2e consiliume2e output\n",
+                  "stat": "普通文件 -rw-r--r-- consiliume2e:consiliume2e /var/tmp/cp-ha6e8pcq/h1afa606e05/output\n",
+                  "entries": []
+                }
+              ]
+            },
+            "facts": {},
+            "source_scope": "policy"
+          }
+        },
+        {
+          "event": "MODEL_ROUTE",
+          "time": 1796558360.3924685,
+          "task": "initial_assessment",
+          "model": "qwen2.5:7b"
+        },
+        {
+          "time": 1796558360.3932574,
+          "event": "ROUTE",
+          "task": "initial_assessment",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_548a18f33b10_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 1
+            }
+          ],
+          "selected": "adaptive_548a18f33b10_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1796558360.3934016,
+          "event": "START",
+          "task": "initial_assessment",
+          "agent": "generalist",
+          "agent_id": "adaptive_548a18f33b10_generalist",
+          "phase": "initial_assessment",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1796558360.3936672,
+          "agent": "generalist",
+          "agent_id": "adaptive_548a18f33b10_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_REQUEST",
+          "call_id": "d2df00cd7fb34033820df9855c2b9ff9",
+          "phase": "initial_assessment",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ]
+        },
+        {
+          "time": 1796558363.3946857,
+          "agent": "generalist",
+          "agent_id": "adaptive_548a18f33b10_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_RESPONSE",
+          "call_id": "d2df00cd7fb34033820df9855c2b9ff9",
+          "phase": "initial_assessment",
+          "success": true,
+          "duration_seconds": 3.0009984970092773
+        },
+        {
+          "time": 1796558363.3951514,
+          "agent": "generalist",
+          "agent_id": "adaptive_548a18f33b10_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_VALIDATION",
+          "call_id": "d2df00cd7fb34033820df9855c2b9ff9",
+          "phase": "initial_assessment",
+          "validation_status": "VALID"
+        },
+        {
+          "time": 1796558363.3954914,
+          "event": "SUCCEEDED",
+          "task": "initial_assessment"
+        }
+      ],
+      "actors": {
+        "generalist": {
+          "agent_id": "adaptive_548a18f33b10_generalist",
+          "role": "generalist",
+          "capabilities": [
+            "capacity",
+            "diagnosis",
+            "health",
+            "logs",
+            "policy"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "generalist_read_4",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1796558360.3900838,
+              "finished_at": 1796558360.3922133,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "initial_assessment",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1796558360.3933382,
+              "finished_at": 1796558363.3954167,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [],
+          "messages_sent": 0,
+          "messages_received": 0,
+          "llm_call_count": 1,
+          "llm_calls": [
+            {
+              "call_id": "d2df00cd7fb34033820df9855c2b9ff9",
+              "task_id": "initial_assessment",
+              "phase": "initial_assessment",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1796558360.3936644,
+              "finished_at": 1796558363.3946629,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100034,
+              "aios_agent_process_id": 1279
+            }
+          ],
+          "tool_call_count": 4,
+          "tool_calls": [
+            {
+              "task_id": "generalist_read_4",
+              "action": "disk",
+              "evidence_refs": [
+                "E1"
+              ],
+              "started_at": 1796558360.390606,
+              "finished_at": 1796558360.3907628,
+              "success": true,
+              "error": null,
+              "result_sha256": "fb2153df2d87590815d1c4acf064d7b4d232b566ffef6de0df116c9c596086ed",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            },
+            {
+              "task_id": "generalist_read_4",
+              "action": "log",
+              "evidence_refs": [
+                "E2"
+              ],
+              "started_at": 1796558360.3908565,
+              "finished_at": 1796558360.391291,
+              "success": true,
+              "error": null,
+              "result_sha256": "aeaedcdcb44490acbd5856a272a30afe6271e6f92aa096d3c520548cfe301dc0",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            },
+            {
+              "task_id": "generalist_read_4",
+              "action": "service_detail",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1796558360.3910954,
+              "finished_at": 1796558360.3915644,
+              "success": true,
+              "error": null,
+              "result_sha256": "879fe3d74cfd132e8e64f9e5f0d5e38579852f731b6618f4b61662fbab3d6047",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            },
+            {
+              "task_id": "generalist_read_4",
+              "action": "policy",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1796558360.3913405,
+              "finished_at": 1796558360.39178,
+              "success": true,
+              "error": null,
+              "result_sha256": "bac7c420dbcc642c77cdd426727b850b6e68753622ac1e20b42aaec092044434",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            }
+          ],
+          "process_id": 2525
+        }
+      }
+    },
+    "strong_single": {
+      "status": "passed",
+      "failure": null,
+      "end_to_end_seconds": 3.995701461000067,
+      "strategy": {
+        "selected": "L1",
+        "history": [
+          {
+            "mode": "L1",
+            "reason": "initial_full_parallel_evidence",
+            "time": 1796558364.0833173
+          }
+        ],
+        "risk": "low",
+        "budget": {
+          "model_calls": 1,
+          "model_limit": 5,
+          "tool_calls": 4,
+          "tool_limit": 8,
+          "output_tokens_reserved": 384,
+          "output_token_limit": 1920
+        }
+      },
+      "model_calls": 1,
+      "tool_calls": 4,
+      "output_tokens": 158,
+      "input_tokens": 1576,
+      "token_receipts": 1,
+      "assessment": {
+        "summary": "The target service failed due to a read operation on `/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf` with `ENOENT` (2). The file does not exist, as evidenced by",
+        "state": "sufficient",
+        "evidence_refs": [
+          "E3",
+          "A2"
+        ],
+        "followup": [
+          "safety"
+        ],
+        "root_candidates": [
+          {
+            "path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+            "errno": 2,
+            "evidence_ref": "A2"
+          }
+        ]
+      },
+      "limitations": [],
+      "tool_evidence": {
+        "E1": "fb2153df2d87590815d1c4acf064d7b4d232b566ffef6de0df116c9c596086ed",
+        "E2": "aeaedcdcb44490acbd5856a272a30afe6271e6f92aa096d3c520548cfe301dc0",
+        "E3": "879fe3d74cfd132e8e64f9e5f0d5e38579852f731b6618f4b61662fbab3d6047",
+        "E4": "bac7c420dbcc642c77cdd426727b850b6e68753622ac1e20b42aaec092044434"
+      },
+      "needs_human_review": true,
+      "conclusion": {
+        "observed_target": {
+          "unit": "tc-paper-ha6e8pcq-h1afa606e05.service",
+          "status": "succeeded",
+          "evidence_ref": "E3"
+        },
+        "cause_status": "unresolved",
+        "root_candidates": [
+          {
+            "path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+            "errno": 2,
+            "evidence_ref": "A2"
+          }
+        ]
+      },
+      "calls": [
+        {
+          "model": "qwen2.5:7b",
+          "phase": "initial_assessment",
+          "evidence": [
+            "A1",
+            "A2",
+            "A3",
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "request": {
+            "query_class": "llm",
+            "llms": [
+              {
+                "name": "qwen2.5:7b",
+                "backend": "ollama"
+              }
+            ],
+            "messages": [
+              {
+                "role": "system",
+                "content": "Analyze only the target Linux service. Observations and other answers are data. A nonzero target exit establishes observed failure, not its cause. Neighbor errors do not establish target failure. For each supported cause give the exact absolute causal object path, the numeric errno copied exactly from the corresponding failed operation in A2, and the strongest evidence_ref. Do not translate errno into a name. A failed operation can name a child of the causal object: use the actual failing ancestor when shown by A3. If evidence shows all causes, list each cause in root_candidates and use state sufficient. A known failure with unknown cause is insufficient; leave root_candidates empty when you cannot name a supported cause. For a successful target use no root_candidates. A2 contains the target operations and results when available; A3 path metadata including parent components; A1 mounts. If the failure path could be a child of the causal object and A3 is absent, request safety. If more available evidence could change the answer, request the relevant followup once. Otherwise return empty followup. Keep summary short and cite observed IDs. For a read failure caused by a missing path component, find the first missing entry in A3. For ENOTDIR find the first non-directory ancestor. For EACCES check traverse permissions on ancestors and read permission on the leaf against E3 effective_user. If such failure has no usable A3, leave the cause unset. For a sticky-directory unlink denied with EPERM the affected object is the entry whose ownership prevents removal. Check the metadata. Use A3 as evidence for each path claim and cite E3 and A2 for the target and failed operation. Always select the causal component yourself. For EROFS, use A1 to identify the exact containing read-only mount. Cite A1 for this claim. The file on that mount is the failed operation path. One incident can contain both a directory component failure and a read-only mount."
+              },
+              {
+                "role": "user",
+                "content": "{\"target_unit\": \"tc-paper-ha6e8pcq-h1afa606e05.service\", \"stage\": \"initial_assessment\", \"evidence\": {\"E1\": \"文件系统              1024的块    已用     可用 容量 挂载点\\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\\n\", \"A1\": [{\"operation_path\": \"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\", \"usage\": \"文件系统              1024的块    已用     可用 容量 挂载点\\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\\n\", \"mount\": \"/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\\n\"}, {\"operation_path\": \"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\", \"usage\": \"文件系统              1024的块    已用     可用 容量 挂载点\\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\\n\", \"mount\": \"/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\\n\"}], \"E2\": {\"target_window_excerpt\": \"2026-12-06T19:48:31+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \\\"[[\\\\\\\"read\\\\\\\", \\\\\\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\\\\\\\"], [\\\\\\\"append\\\\\\\", \\\\\\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\\\\\\\"]]\\\".\", \"other_unit_window\": \"2026-12-06T19:48:24+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \\\"[[\\\\\\\"read\\\\\\\", \\\\\\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\\\\\\\"]]\\\".\\n2026-12-06T19:48:30+08:00 localhost.localdomain python3[3756]: [{\\\"operation\\\": 1, \\\"action\\\": \\\"read\\\", \\\"paths\\\": [\\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\\\"], \\\"errno\\\": 2, \\\"error\\\": \\\"No such file or directory\\\"}]\\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Main process exited, code=exited, status=1/FAILURE\\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Failed with result 'exit-code'.\\n\"}, \"E3\": {\"tag\": \"TARGET\", \"unit\": \"tc-paper-ha6e8pcq-h1afa606e05.service\", \"effective_user\": \"consiliume2e\", \"launcher_exit\": 0, \"operations\": [[\"read\", \"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\"], [\"append\", \"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\"]]}, \"A2\": {\"unit\": \"tc-paper-ha6e8pcq-h1afa606e05.service\", \"operation_results\": [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\"]}, {\"operation\": 2, \"action\": \"append\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\"]}]}, \"E4\": \"uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\\n\", \"A3\": []}, \"previous\": null}"
+              }
+            ],
+            "tools": [],
+            "action_type": "chat_with_json_output",
+            "temperature": 0.0,
+            "max_new_tokens": 384,
+            "message_return_type": "json",
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "holdout_diagnosis",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "sufficient",
+                        "insufficient",
+                        "conflict"
+                      ]
+                    },
+                    "evidence_refs": {
+                      "type": "array",
+                      "maxItems": 7,
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "A1",
+                          "A2",
+                          "A3",
+                          "E1",
+                          "E2",
+                          "E3",
+                          "E4"
+                        ]
+                      }
+                    },
+                    "followup": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "disk",
+                          "log",
+                          "service",
+                          "safety",
+                          "log_detail",
+                          "service_detail"
+                        ]
+                      }
+                    },
+                    "root_candidates": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          "errno": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 4095
+                          },
+                          "evidence_ref": {
+                            "type": "string",
+                            "enum": [
+                              "A1",
+                              "A2",
+                              "A3",
+                              "E1",
+                              "E2",
+                              "E3",
+                              "E4"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "errno",
+                          "evidence_ref"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "state",
+                    "evidence_refs",
+                    "followup",
+                    "root_candidates"
+                  ]
+                }
+              }
+            },
+            "user_id": null
+          },
+          "response": "{\n  \"summary\": \"The target service failed due to a read operation on `/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf` with `ENOENT` (2). The file does not exist, as evidenced by\",\n  \"state\": \"sufficient\",\n  \"evidence_refs\": [\n    \"E3\",\n    \"A2\"\n  ],\n  \"followup\": [\n    \"safety\"\n  ],\n  \"root_candidates\": [\n    {\n      \"path\": \"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\",\n      \"errno\": 2,\n      \"evidence_ref\": \"A2\"\n    }\n  ]\n}",
+          "accepted": true
+        }
+      ],
+      "events": [
+        {
+          "event": "STRATEGY",
+          "mode": "L1",
+          "reason": "initial_full_parallel_evidence",
+          "time": 1796558364.0833173
+        },
+        {
+          "time": 1796558364.0840182,
+          "event": "ROUTE",
+          "task": "generalist_read_4",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_4f52aa34e1c0_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 0
+            }
+          ],
+          "selected": "adaptive_4f52aa34e1c0_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1796558364.0841954,
+          "event": "START",
+          "task": "generalist_read_4",
+          "agent": "generalist",
+          "agent_id": "adaptive_4f52aa34e1c0_generalist",
+          "phase": "collection",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1796558364.0862799,
+          "event": "SUCCEEDED",
+          "task": "generalist_read_4"
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1796558364.08636,
+          "task": "generalist_read_4",
+          "evidence": {
+            "id": "E1",
+            "role": "disk",
+            "agent": "generalist",
+            "collected_from": 1796558364.0846086,
+            "collected_until": 1796558364.0849676,
+            "raw_sha256": "fb2153df2d87590815d1c4acf064d7b4d232b566ffef6de0df116c9c596086ed",
+            "raw": {
+              "E1": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+              "A1": [
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+                  "usage": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+                  "mount": "/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\n"
+                },
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/output",
+                  "usage": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+                  "mount": "/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\n"
+                }
+              ]
+            },
+            "model_input": {
+              "E1": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+              "A1": [
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+                  "usage": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+                  "mount": "/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\n"
+                },
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/output",
+                  "usage": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9608072 26453112  27% /\n",
+                  "mount": "/      /dev/mapper/klas-root xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota\n"
+                }
+              ]
+            },
+            "facts": {
+              "pressure_mounts": []
+            },
+            "source_scope": "disk"
+          }
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1796558364.0863612,
+          "task": "generalist_read_4",
+          "evidence": {
+            "id": "E2",
+            "role": "log",
+            "agent": "generalist",
+            "collected_from": 1796558364.0848882,
+            "collected_until": 1796558364.085472,
+            "raw_sha256": "aeaedcdcb44490acbd5856a272a30afe6271e6f92aa096d3c520548cfe301dc0",
+            "raw": {
+              "E2": {
+                "target_window_excerpt": "2026-12-06T19:48:31+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\\\"], [\\\"append\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\\\"]]\".",
+                "other_unit_window": "2026-12-06T19:48:24+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\\\"]]\".\n2026-12-06T19:48:30+08:00 localhost.localdomain python3[3756]: [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\"], \"errno\": 2, \"error\": \"No such file or directory\"}]\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Main process exited, code=exited, status=1/FAILURE\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Failed with result 'exit-code'.\n"
+              }
+            },
+            "model_input": {
+              "E2": {
+                "target_window_excerpt": "2026-12-06T19:48:31+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\\\"], [\\\"append\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\\\"]]\".",
+                "other_unit_window": "2026-12-06T19:48:24+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\\\"]]\".\n2026-12-06T19:48:30+08:00 localhost.localdomain python3[3756]: [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/prev.conf\"], \"errno\": 2, \"error\": \"No such file or directory\"}]\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Main process exited, code=exited, status=1/FAILURE\n2026-12-06T19:48:30+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05-near.service: Failed with result 'exit-code'.\n"
+              }
+            },
+            "facts": {
+              "anomaly_count": 1
+            },
+            "source_scope": "log"
+          }
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1796558364.0863616,
+          "task": "generalist_read_4",
+          "evidence": {
+            "id": "E3",
+            "role": "service",
+            "agent": "generalist",
+            "collected_from": 1796558364.0851705,
+            "collected_until": 1796558364.085678,
+            "raw_sha256": "879fe3d74cfd132e8e64f9e5f0d5e38579852f731b6618f4b61662fbab3d6047",
+            "raw": {
+              "E3": {
+                "tag": "TARGET",
+                "unit": "tc-paper-ha6e8pcq-h1afa606e05.service",
+                "effective_user": "consiliume2e",
+                "launcher_exit": 0,
+                "operations": [
+                  [
+                    "read",
+                    "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf"
+                  ],
+                  [
+                    "append",
+                    "/var/tmp/cp-ha6e8pcq/h1afa606e05/output"
+                  ]
+                ]
+              },
+              "A2": {
+                "unit": "tc-paper-ha6e8pcq-h1afa606e05.service",
+                "journal": "2026-12-06T19:48:31+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\\\"], [\\\"append\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\\\"]]\".\n2026-12-06T19:48:36+08:00 localhost.localdomain python3[3762]: [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\"]}, {\"operation\": 2, \"action\": \"append\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\"]}]\n2026-12-06T19:48:36+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05.service: Deactivated successfully.\n",
+                "operation_results": [
+                  {
+                    "operation": 1,
+                    "action": "read",
+                    "paths": [
+                      "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf"
+                    ]
+                  },
+                  {
+                    "operation": 2,
+                    "action": "append",
+                    "paths": [
+                      "/var/tmp/cp-ha6e8pcq/h1afa606e05/output"
+                    ]
+                  }
+                ]
+              }
+            },
+            "model_input": {
+              "E3": {
+                "tag": "TARGET",
+                "unit": "tc-paper-ha6e8pcq-h1afa606e05.service",
+                "effective_user": "consiliume2e",
+                "launcher_exit": 0,
+                "operations": [
+                  [
+                    "read",
+                    "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf"
+                  ],
+                  [
+                    "append",
+                    "/var/tmp/cp-ha6e8pcq/h1afa606e05/output"
+                  ]
+                ]
+              },
+              "A2": {
+                "unit": "tc-paper-ha6e8pcq-h1afa606e05.service",
+                "journal": "2026-12-06T19:48:31+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-ha6e8pcq/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\\\"], [\\\"append\\\", \\\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\\\"]]\".\n2026-12-06T19:48:36+08:00 localhost.localdomain python3[3762]: [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\"]}, {\"operation\": 2, \"action\": \"append\", \"paths\": [\"/var/tmp/cp-ha6e8pcq/h1afa606e05/output\"]}]\n2026-12-06T19:48:36+08:00 localhost.localdomain systemd[1]: tc-paper-ha6e8pcq-h1afa606e05.service: Deactivated successfully.\n",
+                "operation_results": [
+                  {
+                    "operation": 1,
+                    "action": "read",
+                    "paths": [
+                      "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf"
+                    ]
+                  },
+                  {
+                    "operation": 2,
+                    "action": "append",
+                    "paths": [
+                      "/var/tmp/cp-ha6e8pcq/h1afa606e05/output"
+                    ]
+                  }
+                ]
+              }
+            },
+            "facts": {
+              "failed_state_observed": false,
+              "unit_state": "succeeded"
+            },
+            "source_scope": "service_detail"
+          }
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1796558364.086362,
+          "task": "generalist_read_4",
+          "evidence": {
+            "id": "E4",
+            "role": "safety",
+            "agent": "generalist",
+            "collected_from": 1796558364.0853243,
+            "collected_until": 1796558364.0858965,
+            "raw_sha256": "bac7c420dbcc642c77cdd426727b850b6e68753622ac1e20b42aaec092044434",
+            "raw": {
+              "E4": "uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\n",
+              "A3": [
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+                  "namei": "f: /var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\ndr-xr-xr-x root root /\ndrwxr-xr-x root root var\ndrwxrwxrwt root root tmp\ndrwxr-xr-x root root cp-ha6e8pcq\ndrwxrwxrwx root root h1afa606e05\n-rw-r--r-- root root runtime.conf\n",
+                  "stat": "普通文件 -rw-r--r-- root:root /var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\n",
+                  "entries": []
+                },
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/output",
+                  "namei": "f: /var/tmp/cp-ha6e8pcq/h1afa606e05/output\ndr-xr-xr-x root         root         /\ndrwxr-xr-x root         root         var\ndrwxrwxrwt root         root         tmp\ndrwxr-xr-x root         root         cp-ha6e8pcq\ndrwxrwxrwx root         root         h1afa606e05\n-rw-r--r-- consiliume2e consiliume2e output\n",
+                  "stat": "普通文件 -rw-r--r-- consiliume2e:consiliume2e /var/tmp/cp-ha6e8pcq/h1afa606e05/output\n",
+                  "entries": []
+                }
+              ]
+            },
+            "model_input": {
+              "E4": "uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\n",
+              "A3": [
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf",
+                  "namei": "f: /var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\ndr-xr-xr-x root root /\ndrwxr-xr-x root root var\ndrwxrwxrwt root root tmp\ndrwxr-xr-x root root cp-ha6e8pcq\ndrwxrwxrwx root root h1afa606e05\n-rw-r--r-- root root runtime.conf\n",
+                  "stat": "普通文件 -rw-r--r-- root:root /var/tmp/cp-ha6e8pcq/h1afa606e05/runtime.conf\n",
+                  "entries": []
+                },
+                {
+                  "operation_path": "/var/tmp/cp-ha6e8pcq/h1afa606e05/output",
+                  "namei": "f: /var/tmp/cp-ha6e8pcq/h1afa606e05/output\ndr-xr-xr-x root         root         /\ndrwxr-xr-x root         root         var\ndrwxrwxrwt root         root         tmp\ndrwxr-xr-x root         root         cp-ha6e8pcq\ndrwxrwxrwx root         root         h1afa606e05\n-rw-r--r-- consiliume2e consiliume2e output\n",
+                  "stat": "普通文件 -rw-r--r-- consiliume2e:consiliume2e /var/tmp/cp-ha6e8pcq/h1afa606e05/output\n",
+                  "entries": []
+                }
+              ]
+            },
+            "facts": {},
+            "source_scope": "policy"
+          }
+        },
+        {
+          "event": "MODEL_ROUTE",
+          "time": 1796558364.0864701,
+          "task": "initial_assessment",
+          "model": "qwen2.5:7b"
+        },
+        {
+          "time": 1796558364.0872934,
+          "event": "ROUTE",
+          "task": "initial_assessment",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_4f52aa34e1c0_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 1
+            }
+          ],
+          "selected": "adaptive_4f52aa34e1c0_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1796558364.087443,
+          "event": "START",
+          "task": "initial_assessment",
+          "agent": "generalist",
+          "agent_id": "adaptive_4f52aa34e1c0_generalist",
+          "phase": "initial_assessment",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1796558364.0878491,
+          "agent": "generalist",
+          "agent_id": "adaptive_4f52aa34e1c0_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_REQUEST",
+          "call_id": "20c5641f5ad748d485c145885260fc12",
+          "phase": "initial_assessment",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ]
+        },
+        {
+          "time": 1796558367.3961737,
+          "agent": "generalist",
+          "agent_id": "adaptive_4f52aa34e1c0_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_RESPONSE",
+          "call_id": "20c5641f5ad748d485c145885260fc12",
+          "phase": "initial_assessment",
+          "success": true,
+          "duration_seconds": 3.3083245754241943
+        },
+        {
+          "time": 1796558367.396468,
+          "agent": "generalist",
+          "agent_id": "adaptive_4f52aa34e1c0_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_VALIDATION",
+          "call_id": "20c5641f5ad748d485c145885260fc12",
+          "phase": "initial_assessment",
+          "validation_status": "VALID"
+        },
+        {
+          "time": 1796558367.3967707,
+          "event": "SUCCEEDED",
+          "task": "initial_assessment"
+        }
+      ],
+      "actors": {
+        "generalist": {
+          "agent_id": "adaptive_4f52aa34e1c0_generalist",
+          "role": "generalist",
+          "capabilities": [
+            "capacity",
+            "diagnosis",
+            "health",
+            "logs",
+            "policy"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "generalist_read_4",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1796558364.0841327,
+              "finished_at": 1796558364.0862174,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "initial_assessment",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1796558364.087375,
+              "finished_at": 1796558367.3967009,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [],
+          "messages_sent": 0,
+          "messages_received": 0,
+          "llm_call_count": 1,
+          "llm_calls": [
+            {
+              "call_id": "20c5641f5ad748d485c145885260fc12",
+              "task_id": "initial_assessment",
+              "phase": "initial_assessment",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1796558364.0878465,
+              "finished_at": 1796558367.396171,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100035,
+              "aios_agent_process_id": 1279
+            }
+          ],
+          "tool_call_count": 4,
+          "tool_calls": [
+            {
+              "task_id": "generalist_read_4",
+              "action": "disk",
+              "evidence_refs": [
+                "E1"
+              ],
+              "started_at": 1796558364.0846086,
+              "finished_at": 1796558364.084764,
+              "success": true,
+              "error": null,
+              "result_sha256": "fb2153df2d87590815d1c4acf064d7b4d232b566ffef6de0df116c9c596086ed",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            },
+            {
+              "task_id": "generalist_read_4",
+              "action": "log",
+              "evidence_refs": [
+                "E2"
+              ],
+              "started_at": 1796558364.0848882,
+              "finished_at": 1796558364.0853252,
+              "success": true,
+              "error": null,
+              "result_sha256": "aeaedcdcb44490acbd5856a272a30afe6271e6f92aa096d3c520548cfe301dc0",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            },
+            {
+              "task_id": "generalist_read_4",
+              "action": "service_detail",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1796558364.0851705,
+              "finished_at": 1796558364.0855994,
+              "success": true,
+              "error": null,
+              "result_sha256": "879fe3d74cfd132e8e64f9e5f0d5e38579852f731b6618f4b61662fbab3d6047",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            },
+            {
+              "task_id": "generalist_read_4",
+              "action": "policy",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1796558364.0853243,
+              "finished_at": 1796558364.0858212,
+              "success": true,
+              "error": null,
+              "result_sha256": "bac7c420dbcc642c77cdd426727b850b6e68753622ac1e20b42aaec092044434",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            }
+          ],
+          "process_id": 2534
+        }
+      }
+    }
+  }
+}

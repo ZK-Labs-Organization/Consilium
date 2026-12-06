@@ -129,6 +129,10 @@ bash "$live" ../consilium-kylin-live "$(git rev-parse HEAD)"
 
 ## 验证结果
 
+### 12 月 6 日交付回归
+
+从独立检出的副本验证快速入口，Qwen2.5 7B 完成四角色固定证据回放，三个回复均与原问题关联。另采集 8 例麒麟观测，强单 Agent、单 Agent 逐项复核和分角色复核初测分别严格通过 **1/8、2/8、2/8**。修正未验证候选的公开输出后，按原输入回归分别为 **4/8、5/8、6/8**。各组健康误报 **0/2**，证据不足均保留未决。 [验收报告](competition/aios-multiagent/validation_20261206/REPORT.md)
+
 ### 麒麟现场功能与并发性能
 
 下表摘自第 1 组并发实跑 `pair-01-w4.json`，以首个取证节点启动为零点。四项取证启动后，复核依赖各自的两项结果，汇总等待全部复核完成。该次运行的六条问答可按 `reply_to` 核对。 [原始运行包](competition/aios-multiagent/validation_20261129/adaptive/conclusion/release-timing-02/runs.zip)
