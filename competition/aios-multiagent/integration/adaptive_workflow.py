@@ -155,6 +155,19 @@ def diagnostic_conclusion(target, service, assessment, pending, evidence_refs=No
             "cause_status": causal, "root_candidates": candidates}
 
 
+def publishable_conclusion(conclusion, model_summary):
+    """Keep unverified hypotheses in the audit and publish the observed target state."""
+    status = conclusion["observed_target"]["status"]
+    candidates = conclusion["root_candidates"]
+    if status in ("active", "succeeded") and candidates:
+        return {**conclusion, "cause_status": "not_applicable", "root_candidates": [],
+                "summary": "目标服务观测正常，未确认目标故障。"}
+    if status == "failed" and conclusion["cause_status"] == "unresolved" and candidates:
+        return {**conclusion, "root_candidates": [],
+                "summary": "已观测到目标服务失败，现有证据不足以确认根因。"}
+    return {**conclusion, "summary": model_summary}
+
+
 
 class AdaptiveRun:
     def __init__(self, kernel, request, workers=4, on_event=None):
@@ -528,15 +541,14 @@ class AdaptiveRun:
             self.perform()
             summary = self.results.get("summary", {})
             assessment = summary.get("assessment") or {}
-            conclusion = self.conclusion(assessment)
+            conclusion = publishable_conclusion(self.conclusion(assessment), assessment.get("summary"))
             cited = list(assessment.get("evidence_refs", []))
             if conclusion.get("cause_origin") == "validated_path_observation" and "E3" not in cited:
                 cited.append("E3")
             target_status = conclusion["observed_target"]["status"]
             needs_human_review = (summary.get("needs_human_review", True)
                                   or (self.unit and target_status == "unknown")
-                                  or (target_status == "failed" and conclusion["cause_status"] != "supported")
-                                  or (target_status in ("active", "succeeded") and bool(conclusion["root_candidates"])))
+                                  or (target_status == "failed" and conclusion["cause_status"] != "supported"))
             return {"status": "passed" if self.evidence and assessment else "failed", "source": "live",
                     "started_at": self.started, "finished_at": time.time(), "workers": self.workers,
                     "states": self.states, "events": self.events, "messages": self.messages,
@@ -549,7 +561,7 @@ class AdaptiveRun:
                                             "output_tokens_reserved": self.model_count * OUTPUT_LIMIT,
                                             "output_token_limit": self.request.output_tokens}},
                     "final": {"mode": "analysis_only", "write_authorized": False, "confirmed_root_cause": None,
-                              "summary": assessment.get("summary"), "evidence_refs": cited,
+                              "evidence_refs": cited,
                               **conclusion, "needs_human_review": bool(needs_human_review)}}
         finally:
             self.close(self.agents)

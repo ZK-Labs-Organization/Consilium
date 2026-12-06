@@ -137,6 +137,21 @@ class AdaptiveWorkflowTests(TestCase):
         service["facts"]["unit_state"] = "active"
         self.assertEqual("unresolved", runner.conclusion(assessment)["cause_status"])
 
+    def test_final_report_keeps_unverified_candidates_out_of_confirmed_roots(self):
+        from adaptive_workflow import publishable_conclusion
+
+        hypothesis = {"path": "/neighbor/config", "errno": 2, "evidence_ref": "E2"}
+        for observed, prior, expected in (("succeeded", "unresolved", "not_applicable"),
+                                          ("failed", "unresolved", "unresolved"),
+                                          ("failed", "supported", "supported")):
+            with self.subTest(observed=observed, prior=prior):
+                raw = {"observed_target": {"status": observed}, "cause_status": prior,
+                       "root_candidates": [hypothesis]}
+                final = publishable_conclusion(raw, "model hypothesis")
+                self.assertEqual(expected, final["cause_status"])
+                self.assertEqual([hypothesis] if prior == "supported" else [], final["root_candidates"])
+                self.assertEqual([hypothesis], raw["root_candidates"])
+
     def test_process_roles_can_start_alone_then_bind_a_new_peer(self):
         team = create_agent_team(process_isolated=True, roles=("generalist",))
         try:
