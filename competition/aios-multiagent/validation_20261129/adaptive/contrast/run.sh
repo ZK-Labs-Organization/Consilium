@@ -17,16 +17,20 @@ if [[ "${CONSILIUM_REVIEW_STUDY:-0}" == 1 ]]; then design+=(--review-study); fi
 python="${AIOS_PYTHON:-$HOME/aios-minimal/.venv/bin/python}"
 gateway="$(ip route show default | awk 'NR==1 {print $3}')"
 export NO_PROXY="127.0.0.1,localhost,$gateway" no_proxy="127.0.0.1,localhost,$gateway"
-export AIOS_OLLAMA_HOST_OVERRIDE="${AIOS_OLLAMA_HOST_OVERRIDE:-http://$gateway:11436}" AIOS_CONSILIUM_SECONDARY_MODEL=llama3.1:8b
+export AIOS_OLLAMA_HOST_OVERRIDE="${AIOS_OLLAMA_HOST_OVERRIDE:-http://$gateway:11436}"
 # The replay broker reads frozen packets. The live tool endpoint is never invoked in this run.
 export THRESHCORE_INTEGRATION_BASE=http://127.0.0.1:8098/award-log THRESHCORE_LINUX_MODE=1
 export AIOS_INTEGRATION_PORT=8005 AIOS_RUN_DIR="$out/kernel"
 export AIOS_ROLE_REGISTRATION_TOKEN="$("$python" -c 'import secrets; print(secrets.token_urlsafe(32))')"
 export LITELLM_LOCAL_MODEL_COST_MAP=True
 export CONSILIUM_PRIMARY_ONLY="${CONSILIUM_PRIMARY_ONLY:-0}"
-if [[ "$CONSILIUM_PRIMARY_ONLY" == 1 && "$(realpath "$runner")" != "$(realpath "$here/../conclusion/compare_roles.py")" ]]; then
-  echo "Primary-only mode is supported by the matched-role study" >&2
-  exit 2
+if [[ "$CONSILIUM_PRIMARY_ONLY" == 1 ]]; then
+  [[ "$(realpath "$runner")" == "$(realpath "$here/../conclusion/compare_roles.py")" ]] || {
+    echo "Primary-only mode is supported by the matched-role study" >&2; exit 2;
+  }
+  unset AIOS_CONSILIUM_SECONDARY_MODEL
+else
+  export AIOS_CONSILIUM_SECONDARY_MODEL=llama3.1:8b
 fi
 "$python" - "$out/preflight.json" <<'PY'
 import hashlib, json, os, platform, socket, sys
