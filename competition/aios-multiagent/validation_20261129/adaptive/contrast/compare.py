@@ -263,7 +263,7 @@ def run_one(kernel, logfile, packet, arm, run_class=ReplayRun):
             "events": run.events, "actors": report.get("agents", {})}
 
 
-def predict(args, run_class=ReplayRun, runner_source=Path(__file__), arms=ARMS):
+def predict(args, run_class=ReplayRun, runner_source=Path(__file__), arms=ARMS, model_fingerprints=None):
     manifest = load(args.data / "manifest.json")
     frozen = (args.data / "inputs.json").read_bytes()
     if bytes_digest(frozen) != manifest["inputs_sha256"]:
@@ -272,12 +272,13 @@ def predict(args, run_class=ReplayRun, runner_source=Path(__file__), arms=ARMS):
     response = requests.get(endpoint + "/api/tags", timeout=10)
     response.raise_for_status()
     installed = {m["name"]: m["digest"] for m in response.json()["models"]}
-    if any(installed.get(name) != fingerprint for name, fingerprint in MODELS.items()):
+    expected_models = MODELS if model_fingerprints is None else model_fingerprints
+    if any(installed.get(name) != fingerprint for name, fingerprint in expected_models.items()):
         raise ValueError("installed models do not match the frozen protocol")
     args.out.mkdir()
     write(args.out / "protocol.json", {"commit": source_head(Path.cwd()),
           "runner_sha256": bytes_digest(runner_source.read_bytes()), "input_sha256": manifest["inputs_sha256"],
-          "models": MODELS, "arms": arms, "seed": 91, "modeled_budget": DiagnosticRequest().__dict__,
+          "models": expected_models, "arms": arms, "seed": 91, "modeled_budget": DiagnosticRequest().__dict__,
           "timing_scope": "AIOS roles, local frozen evidence replay, inference, and report teardown"})
     cases = json.loads(frozen)
     if args.warmup:

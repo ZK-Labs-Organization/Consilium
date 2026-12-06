@@ -1,6 +1,8 @@
 """Matched study of whole-context diagnosis, decomposition, and actual role dispatch."""
 import argparse
 import errno
+import os
+import re
 from pathlib import Path
 
 from compare_conclusion import (
@@ -106,6 +108,14 @@ if __name__ == "__main__":
             command.add_argument("--warmup", type=Path)
     args = parser.parse_args()
     if args.command == "predict":
-        predict(args, run_class=MatchedRoleReplay, runner_source=Path(__file__), arms=ROLE_ARMS)
+        digest = os.environ.get("CONSILIUM_EXPECTED_PRIMARY_DIGEST")
+        if os.environ.get("CONSILIUM_PRIMARY_ONLY") == "1":
+            if not digest or not re.fullmatch(r"[a-f0-9]{64}", digest):
+                parser.error("set CONSILIUM_EXPECTED_PRIMARY_DIGEST for the primary-only trial")
+            models = {PRIMARY: digest}
+        else:
+            models = None
+        predict(args, run_class=MatchedRoleReplay, runner_source=Path(__file__), arms=ROLE_ARMS,
+                model_fingerprints=models)
     else:
         grade(args, arms=ROLE_ARMS)

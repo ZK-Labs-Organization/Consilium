@@ -24,6 +24,10 @@ export AIOS_INTEGRATION_PORT=8005 AIOS_RUN_DIR="$out/kernel"
 export AIOS_ROLE_REGISTRATION_TOKEN="$("$python" -c 'import secrets; print(secrets.token_urlsafe(32))')"
 export LITELLM_LOCAL_MODEL_COST_MAP=True
 export CONSILIUM_PRIMARY_ONLY="${CONSILIUM_PRIMARY_ONLY:-0}"
+if [[ "$CONSILIUM_PRIMARY_ONLY" == 1 && "$(realpath "$runner")" != "$(realpath "$here/../conclusion/compare_roles.py")" ]]; then
+  echo "Primary-only mode is supported by the matched-role study" >&2
+  exit 2
+fi
 "$python" - "$out/preflight.json" <<'PY'
 import hashlib, json, os, platform, socket, sys
 from concurrent.futures import ThreadPoolExecutor
