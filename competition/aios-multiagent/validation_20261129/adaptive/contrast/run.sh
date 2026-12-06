@@ -17,12 +17,13 @@ if [[ "${CONSILIUM_REVIEW_STUDY:-0}" == 1 ]]; then design+=(--review-study); fi
 python="${AIOS_PYTHON:-$HOME/aios-minimal/.venv/bin/python}"
 gateway="$(ip route show default | awk 'NR==1 {print $3}')"
 export NO_PROXY="127.0.0.1,localhost,$gateway" no_proxy="127.0.0.1,localhost,$gateway"
-export AIOS_OLLAMA_HOST_OVERRIDE="http://$gateway:11436" AIOS_CONSILIUM_SECONDARY_MODEL=llama3.1:8b
+export AIOS_OLLAMA_HOST_OVERRIDE="${AIOS_OLLAMA_HOST_OVERRIDE:-http://$gateway:11436}" AIOS_CONSILIUM_SECONDARY_MODEL=llama3.1:8b
 # The replay broker reads frozen packets. The live tool endpoint is never invoked in this run.
 export THRESHCORE_INTEGRATION_BASE=http://127.0.0.1:8098/award-log THRESHCORE_LINUX_MODE=1
 export AIOS_INTEGRATION_PORT=8005 AIOS_RUN_DIR="$out/kernel"
 export AIOS_ROLE_REGISTRATION_TOKEN="$("$python" -c 'import secrets; print(secrets.token_urlsafe(32))')"
 export LITELLM_LOCAL_MODEL_COST_MAP=True
+export CONSILIUM_PRIMARY_ONLY="${CONSILIUM_PRIMARY_ONLY:-0}"
 "$python" - "$out/preflight.json" <<'PY'
 import hashlib, json, os, platform, socket, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -38,15 +39,16 @@ def warm(model):
     r=requests.post(address+"/api/generate", json={"model":model, "keep_alive":"30m",
                     "options":{"num_ctx":4096}},timeout=120)
     r.raise_for_status()
-with ThreadPoolExecutor(max_workers=2) as pool:
-    list(pool.map(warm, ("qwen2.5:7b","llama3.1:8b")))
+required=("qwen2.5:7b",) if os.environ["CONSILIUM_PRIMARY_ONLY"]=="1" else ("qwen2.5:7b","llama3.1:8b")
+with ThreadPoolExecutor(max_workers=len(required)) as pool:
+    list(pool.map(warm, required))
 r=requests.get(address+"/api/ps",timeout=10)
 r.raise_for_status()
 models={m["name"]:{"digest":m["digest"],"size":m["size"],"size_vram":m["size_vram"],
                      "context_length":m["context_length"]} for m in r.json()["models"]}
-expected={"qwen2.5:7b","llama3.1:8b"}
+expected=set(required)
 if not expected <= models.keys() or any(models[m]["size_vram"] != models[m]["size"] for m in expected):
-    raise RuntimeError("both pinned models must be GPU resident before running this comparison")
+    raise RuntimeError("required models must be GPU resident before running this comparison")
 source=Path(os.environ.get("AIOS_SOURCE_DIR") or Path.home()/"aios-minimal/src/AIOS")
 sdk=Path(os.environ.get("CEREBRUM_SOURCE_DIR") or source.parent/"Cerebrum")
 fingerprints={label:hashlib.sha256(file.read_bytes()).hexdigest() for label,file in {

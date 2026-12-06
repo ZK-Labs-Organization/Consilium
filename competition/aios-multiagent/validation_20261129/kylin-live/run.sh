@@ -4,7 +4,7 @@ set -euo pipefail
 p=competition/aios-multiagent
 out="$(realpath -m "$1")"
 mkdir "$out"
-python="$HOME/aios-minimal/.venv/bin/python"
+python="${AIOS_PYTHON:-$HOME/aios-minimal/.venv/bin/python}"
 actual="$("$python" -c 'import sys; from pathlib import Path; sys.path.insert(0, "competition/aios-multiagent/tools"); from benchmark_scenario import source_head; print(source_head(Path.cwd()))')"
 [[ "$actual" == "$2" ]] || { echo "source commit mismatch" >&2; exit 2; }
 printf "%s
@@ -12,7 +12,7 @@ printf "%s
 gateway="$(ip route show default | awk 'NR==1 {print $3}')"
 export NO_PROXY="127.0.0.1,localhost,$gateway" no_proxy="127.0.0.1,localhost,$gateway"
 export AIOS_OLLAMA_HOST_OVERRIDE="http://$gateway:${KYLIN_OLLAMA_PORT:-11435}"
-export THRESHCORE_INTEGRATION_BASE="https://$gateway:10443/award-log"
+export THRESHCORE_INTEGRATION_BASE="${KYLIN_BACKEND_BASE:-https://$gateway:10443/award-log}"
 export THRESHCORE_LINUX_MODE=1
 cert="${KYLIN_VALIDATION_CA:-/mnt/d/qemu10.2/consilium-kylin-server/kylin-validation-cert.pem}"
 export SSL_CERT_FILE="$cert" REQUESTS_CA_BUNDLE="$cert"
@@ -20,6 +20,8 @@ export THRESHCORE_LOG_PATH=${THRESHCORE_LOG_PATH:-/home/consiliume2e/threshcore-
 export AIOS_INTEGRATION_PORT=8005
 export AIOS_RUN_DIR="$out/kernel"
 export AIOS_ROLE_REGISTRATION_TOKEN="$("$python" -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export KYLIN_PREFLIGHT_ONLY="${KYLIN_PREFLIGHT_ONLY:-0}"
+export KYLIN_EXPECTED_MODEL_DIGEST="${KYLIN_EXPECTED_MODEL_DIGEST:-156bcbf71df68f7a6581fb4ab306ed921b8114d82b6eaeab5c0442785ea9b4c3}"
 export THRESHCORE_INTEGRATION_USERNAME=$("$python" -c 'import secrets; print("kylin_e2e_"+secrets.token_hex(5))')
 export THRESHCORE_INTEGRATION_PASSWORD="$("$python" -c 'import secrets; print(secrets.token_hex(24))')"
 "$python" - "$out" <<'PY'
@@ -36,6 +38,8 @@ def write(name,value):
 def require(condition,message):
     if not condition:
         raise RuntimeError(message)
+require(backend.startswith("https://"), "Kylin backend must use HTTPS")
+require(pathlib.Path(http.verify).is_file(), "Set KYLIN_VALIDATION_CA to the trusted test certificate")
 health=http.get(backend+"/actuator/health",timeout=15)
 platform_api=http.get(backend+"/api/platform/acceptance",timeout=15)
 tags=http.get(endpoint+"/api/tags",timeout=10)
@@ -56,7 +60,10 @@ write("preflight.json",{"backend":backend,"backend_health":health.json(),"guest_
                         "python":sys.version.split()[0]})
 require(health.status_code==200 and health.json().get("status")=="UP","Kylin backend health failed")
 require(guest.get("distributionId")=="kylin" and "loongarch64" in guest.get("osVersion",""),"target kernel is not Kylin LoongArch64")
-require(model.get("digest")=="156bcbf71df68f7a6581fb4ab306ed921b8114d82b6eaeab5c0442785ea9b4c3","pinned model digest mismatch")
+require(model.get("digest")==os.environ["KYLIN_EXPECTED_MODEL_DIGEST"],"pinned model digest mismatch")
+if os.environ["KYLIN_PREFLIGHT_ONLY"] == "1":
+    print("guest=Kylin/LoongArch64; backend=UP; model_digest=verified")
+    sys.exit(0)
 body={"username":os.environ["THRESHCORE_INTEGRATION_USERNAME"],"password":os.environ["THRESHCORE_INTEGRATION_PASSWORD"]}
 records=[]
 for action in ("register","login"):
@@ -75,8 +82,12 @@ except ValueError: items={}
 required={"DiskTool","LogAnalysisTool","SystemdTool"}
 tools={row["name"]:{"status":row.get("status"),"operation_permissions_present":isinstance(row.get("operationPermissions"),dict)} for row in (items.get("data") or []) if row.get("name") in required}
 write("tool-catalog-status.json",{"http_status":catalog.status_code,"tools":tools})
+require(catalog.status_code == 200 and required == tools.keys()
+        and all(row["status"] == "online" and row["operation_permissions_present"] for row in tools.values()),
+        "Linux read-only tool catalog incomplete; see tool-catalog-status.json")
 print("guest=Kylin/LoongArch64; backend=UP; model_digest=verified; test_role=0",flush=True)
 PY
+[[ "$KYLIN_PREFLIGHT_ONLY" != 1 ]] || exit 0
 "$python" -c 'import socket; s=socket.socket(); assert s.connect_ex(("127.0.0.1", 8005)) != 0, "kernel port 8005 is busy"'
 bash "$p/integration/start_kernel_validation.sh" > "$out/kernel-launch.log" 2>&1 &
 pid=$!

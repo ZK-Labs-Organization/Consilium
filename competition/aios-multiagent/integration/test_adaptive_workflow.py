@@ -106,6 +106,37 @@ class AdaptiveWorkflowTests(TestCase):
         with self.assertRaises(ValueError):
             assessment_json(json.dumps(answer), ["E2"])
 
+    def test_dual_candidates_are_corrected_and_require_complete_target_evidence(self):
+        from adaptive_workflow import AdaptiveRun
+
+        runner = AdaptiveRun("http://127.0.0.1", DiagnosticRequest(target_unit="demo.service"))
+        rows = [
+            {"operation_path": "/stage/config", "errno": 20,
+             "components": [{"path": "/stage", "mode": "-rw-r--r--"}]},
+            {"operation_path": "/queue/job", "errno": 2,
+             "components": [{"path": "/queue", "missing": True}]},
+        ]
+        service = {"id": "E3", "source_scope": "service_detail",
+                   "facts": {"unit_state": "failed", "directory_failure_observed": True},
+                   "model_input": {"path_evidence": rows}}
+        runner.evidence = {"E3": service, "E2": {"source_scope": "log"}}
+        claims = [{"path": row["operation_path"], "errno": row["errno"], "evidence_ref": "E3"}
+                  for row in rows]
+        assessment = {"state": "sufficient", "evidence_refs": ["E3"], "followup": [],
+                      "root_candidates": claims}
+        final = runner.conclusion(assessment)
+        self.assertEqual("supported", final["cause_status"])
+        self.assertEqual(["/stage", "/queue"], [row["path"] for row in final["evidence_chain"]])
+        self.assertEqual("/stage/config", claims[0]["path"])
+
+        for candidates in (claims[:1], [claims[0], {**claims[1], "evidence_ref": "E2"}]):
+            with self.subTest(candidates=candidates):
+                final = runner.conclusion({**assessment, "root_candidates": candidates})
+                self.assertEqual("unresolved", final["cause_status"])
+
+        service["facts"]["unit_state"] = "active"
+        self.assertEqual("unresolved", runner.conclusion(assessment)["cause_status"])
+
     def test_process_roles_can_start_alone_then_bind_a_new_peer(self):
         team = create_agent_team(process_isolated=True, roles=("generalist",))
         try:

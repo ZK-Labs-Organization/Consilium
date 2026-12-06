@@ -2,8 +2,8 @@
 set -Eeuo pipefail
 
 MODE="${1:-run}"
-if [[ "$MODE" != "run" && "$MODE" != "--preflight" && "$MODE" != "--help" ]]; then
-  echo "usage: $0 [run|--preflight|--help]" >&2
+if [[ "$MODE" != "run" && "$MODE" != "--preflight" && "$MODE" != "--fixture" && "$MODE" != "--help" ]]; then
+  echo "usage: $0 [run|--fixture|--preflight|--help]" >&2
   exit 2
 fi
 if [[ "$MODE" == "--help" ]]; then
@@ -16,6 +16,8 @@ Set AIOS_OLLAMA_HOST_OVERRIDE, THRESHCORE_INTEGRATION_BASE, THRESHCORE_LOG_PATH,
 and THRESHCORE_FIXTURE_ROOT when the defaults do not match this Linux host.
 For run, provide THRESHCORE_INTEGRATION_USERNAME and THRESHCORE_INTEGRATION_PASSWORD
 for an existing isolated standard user (role 0). The runner does not register accounts.
+Use --fixture for one frozen dual-root replay with the local 7B model, without
+ThreshCore or credentials. Set AIOS_REPRO_EVIDENCE_ROOT to choose its output.
 Use --preflight to check dependencies and HTTP endpoints without starting a Kernel
 or invoking ThreshCore tools.
 HELP
@@ -169,6 +171,9 @@ if [[ "$OLLAMA_ENDPOINT" != "http://127.0.0.1:11435" &&
       ( -z "$GATEWAY" || "$OLLAMA_ENDPOINT" != "http://$GATEWAY:11435" ) ]]; then
   die "Ollama must use isolated port 11435 on loopback or the WSL gateway"
 fi
+if [[ "$MODE" == "--fixture" ]]; then
+  unset THRESHCORE_INTEGRATION_USERNAME THRESHCORE_INTEGRATION_PASSWORD
+fi
 MODEL_JSON="$(curl -fsS --max-time 12 "$OLLAMA_ENDPOINT/api/tags")" || die "Ollama tags endpoint unavailable: $OLLAMA_ENDPOINT"
 python3 - "$MODEL_JSON" "$MODEL" <<'PY' || die "required model is not installed in Ollama"
 import json, sys
@@ -176,23 +181,26 @@ names = {item.get("name") for item in json.loads(sys.argv[1]).get("models", [])}
 if sys.argv[2] not in names:
     raise SystemExit(1)
 PY
+BACKEND_CODE=0
+if [[ "$MODE" != "--fixture" ]]; then
 [[ -r "$THRESHCORE_LOG_PATH" ]] || die "ThreshCore Linux log is not readable: $THRESHCORE_LOG_PATH"
 BACKEND_CODE="$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "$THRESHCORE_INTEGRATION_BASE" || true)"
 case "$BACKEND_CODE" in
   200|201|202|204|301|302|303|307|308) ;;
   *) die "ThreshCore endpoint is not reachable (HTTP $BACKEND_CODE): $THRESHCORE_INTEGRATION_BASE" ;;
 esac
+fi
 if ss -ltnH "sport = :$KERNEL_PORT" | grep -q .; then
   die "validation Kernel port $KERNEL_PORT is already occupied"
 fi
 
 python3 - "$EVIDENCE_ROOT/preflight.json" "$AIOS_COMMIT" "$CEREBRUM_COMMIT" \
   "$OLLAMA_ENDPOINT" "$MODEL" "$KERNEL_PORT" "$BACKEND_CODE" "$THRESHCORE_LOG_PATH" \
-  "$THRESHCORE_FIXTURE_ROOT" "$BOOTSTRAP_NOTE" <<'PY'
+  "$THRESHCORE_FIXTURE_ROOT" "$BOOTSTRAP_NOTE" "$MODE" <<'PY'
 import json, os, platform, sys
-path, aios, cerebrum, ollama, model, port, backend_code, log_path, fixture_root, note = sys.argv[1:]
+path, aios, cerebrum, ollama, model, port, backend_code, log_path, fixture_root, note, mode = sys.argv[1:]
 record = {
-    "mode": "preflight",
+    "mode": mode,
     "python": platform.python_version(),
     "platform": platform.platform(),
     "aios_commit": aios,
@@ -202,7 +210,7 @@ record = {
     "ollama_num_parallel": os.environ.get("OLLAMA_NUM_PARALLEL", "not exposed to this client process"),
     "context_length_reference": os.environ.get("AIOS_CONTEXT_LENGTH", "4096 (T5 measured environment; runtime setting depends on Ollama launch)"),
     "kernel_port": int(port),
-    "threshcore_http_status": int(backend_code),
+    "threshcore_http_status": int(backend_code) or None,
     "threshcore_auth_mode": "preprovisioned_credentials",
     "threshcore_credentials_configured": bool(os.environ.get("THRESHCORE_INTEGRATION_USERNAME") and os.environ.get("THRESHCORE_INTEGRATION_PASSWORD")),
     "threshcore_log_readable": os.access(log_path, os.R_OK),
@@ -253,6 +261,12 @@ if s.get("write_enabled") is not False or s.get("role_acl_enabled") is not True:
 if s.get("model_endpoint") != sys.argv[2]:
     raise SystemExit(1)
 PY
+
+if [[ "$MODE" == "--fixture" ]]; then
+  "$AIOS_PYTHON" "$PROJECT_ROOT/tools/quick_replay.py" --kernel "$KERNEL_URL" --output "$WORKFLOW_RUN_DIR"
+  echo "Fixed-evidence replay passed. Evidence: $EVIDENCE_ROOT"
+  exit 0
+fi
 
 set +e
 "$AIOS_PYTHON" "$INTEGRATION_DIR/live_workflow.py" --kernel "$KERNEL_URL" --workers 4 \

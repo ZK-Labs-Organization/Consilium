@@ -471,26 +471,41 @@ class AdaptiveRun:
         final = diagnostic_conclusion(self.unit, service, assessment, pending, self.evidence)
         if service.get("facts", {}).get("directory_failure_observed"):
             rows = service["model_input"].get("path_evidence", [])
+            proposed = final["root_candidates"]
+            if any(item["evidence_ref"] != "E3" for item in proposed):
+                final["cause_status"] = "unresolved"
+                return final
+
             if (assessment and not pending and final["observed_target"]["status"] == "failed"
-                    and assessment["state"] == "sufficient" and len(rows) == 1):
-                row = rows[0]
-                proposed = final["root_candidates"]
-                operation_claim = {"path": row["operation_path"], "errno": row["errno"], "evidence_ref": "E3"}
-                # Correct a literal symptom reference only when this same observation proves its blocker.
-                if row["errno"] in (errno.ENOENT, errno.ENOTDIR) and (not proposed or proposed == [operation_claim]):
-                    blocker = observed_blocker(row["errno"], row["operation_path"], "unknown", row["components"], None)
-                    if blocker and (not proposed or blocker != row["operation_path"]):
-                        final["root_candidates"] = [{**operation_claim, "path": blocker}]
-                        final["cause_status"] = "supported"
-                        final["cause_origin"] = "validated_path_observation"
-            if final["cause_status"] == "supported":
-                operations = [{"paths": [row["operation_path"]], "errno": row["errno"], "action": "unknown"}
-                              for row in rows]
-                final["evidence_chain"] = path_chain(
-                    final["root_candidates"], operations, {row["operation_path"]: row["components"] for row in rows},
-                    None, "E3", "E3", "E3")
-                if not final["evidence_chain"]:
-                    final["cause_status"] = "unresolved"
+                    and assessment["state"] == "sufficient"):
+                corrections = {}
+                for row in rows:
+                    target, error = row["operation_path"], row["errno"]
+                    if error in (errno.ENOENT, errno.ENOTDIR):
+                        blocker = observed_blocker(error, target, "unknown", row["components"], None)
+                        if blocker:
+                            corrections[target, error] = blocker
+                corrected = []
+                for item in proposed:
+                    path = corrections.get((item["path"], item["errno"]), item["path"])
+                    candidate = {**item, "path": path}
+                    if candidate not in corrected:
+                        corrected.append(candidate)
+                # Preserve the single-operation fallback for a directly observed blocker.
+                if not proposed and len(rows) == 1 and corrections:
+                    (_, error), blocker = next(iter(corrections.items()))
+                    corrected = [{"path": blocker, "errno": error, "evidence_ref": "E3"}]
+                if corrected != proposed:
+                    final["root_candidates"] = corrected
+                    final["cause_origin"] = "validated_path_observation"
+                if corrected:
+                    operations = [{"paths": [row["operation_path"]], "errno": row["errno"], "action": "unknown"}
+                                  for row in rows]
+                    chain = path_chain(corrected, operations,
+                                       {row["operation_path"]: row["components"] for row in rows},
+                                       None, "E3", "E3", "E3")
+                    final["evidence_chain"] = chain
+                    final["cause_status"] = "supported" if chain else "unresolved"
             return final
         if final["cause_status"] != "supported":
             return final
@@ -514,6 +529,9 @@ class AdaptiveRun:
             summary = self.results.get("summary", {})
             assessment = summary.get("assessment") or {}
             conclusion = self.conclusion(assessment)
+            cited = list(assessment.get("evidence_refs", []))
+            if conclusion.get("cause_origin") == "validated_path_observation" and "E3" not in cited:
+                cited.append("E3")
             target_status = conclusion["observed_target"]["status"]
             needs_human_review = (summary.get("needs_human_review", True)
                                   or (self.unit and target_status == "unknown")
@@ -531,7 +549,7 @@ class AdaptiveRun:
                                             "output_tokens_reserved": self.model_count * OUTPUT_LIMIT,
                                             "output_token_limit": self.request.output_tokens}},
                     "final": {"mode": "analysis_only", "write_authorized": False, "confirmed_root_cause": None,
-                              "summary": assessment.get("summary"), "evidence_refs": assessment.get("evidence_refs", []),
+                              "summary": assessment.get("summary"), "evidence_refs": cited,
                               **conclusion, "needs_human_review": bool(needs_human_review)}}
         finally:
             self.close(self.agents)

@@ -79,6 +79,17 @@ flowchart TB
 
 ## 运行与复现
 
+### 快速复现 · 固定证据回放
+
+从仓库根目录运行。准备 Linux 或 WSL2、Python 3.10、Git、curl、iproute2，以及隔离端口 `11435` 上已安装的 `qwen2.5:7b`。脚本可安装锁定的 AIOS 和 Cerebrum 依赖。若 Ollama 在 Windows 宿主，先将 `AIOS_OLLAMA_HOST_OVERRIDE` 设为相应 WSL 网关的 `http://<网关>:11435`。
+
+```bash
+export AIOS_REPRO_EVIDENCE_ROOT="$PWD/../consilium-replay-01"
+bash competition/aios-multiagent/scripts/repro.sh --fixture
+```
+
+输出目录须是新目录。先打开 `workflow/report.json`，查看四角色、三组回复关系和双根因结论。其 `audit` 字段指向逐步记录，含角色运行信息、任务事件、证据引用和判分。这条路径使用发布的固定样例与真实本地推理，无需 ThreshCore 账号。
+
 ### 准备与启动
 
 | 组件 | 准备方式与受测环境 |
@@ -101,6 +112,14 @@ bash "$project/scripts/repro.sh" --preflight
 bash "$project/scripts/repro.sh" run
 ```
 
+麒麟真实取证使用隔离 HTTPS 后端。设置 `KYLIN_BACKEND_BASE`、`KYLIN_VALIDATION_CA` 和 `THRESHCORE_LOG_PATH`。如复测的模型摘要不同于历史锁定版本，同时设置 `KYLIN_EXPECTED_MODEL_DIGEST`，预检会核对实际加载在 Ollama 中的模型版本。以下先验证来宾平台、健康和模型，再分别检查普通账号及工具契约、运行完整只读 workflow。
+
+```bash
+live=competition/aios-multiagent/validation_20261129/kylin-live/run.sh
+KYLIN_PREFLIGHT_ONLY=1 bash "$live" ../consilium-kylin-preflight "$(git rev-parse HEAD)"
+bash "$live" ../consilium-kylin-live "$(git rev-parse HEAD)"
+```
+
 | 复现目标 | 入口 |
 | --- | --- |
 | 麒麟 HTTP 工作台三例、真实后端六组串并行 | [冻结候选版协议和命令](competition/aios-multiagent/validation_20261129/adaptive/conclusion/RELEASE_PROTOCOL.md#现场复现入口) |
@@ -111,6 +130,31 @@ bash "$project/scripts/repro.sh" run
 ## 验证结果
 
 ### 麒麟现场功能与并发性能
+
+下表摘自第 1 组并发实跑 `pair-01-w4.json`，以首个取证节点启动为零点。四项取证启动后，复核依赖各自的两项结果，汇总等待全部复核完成。该次运行的六条问答可按 `reply_to` 核对。 [原始运行包](competition/aios-multiagent/validation_20261129/adaptive/conclusion/release-timing-02/runs.zip)
+
+| 节点 | 启动（秒） | 完成（秒） | 前置节点 |
+| --- | ---: | ---: | --- |
+| `disk` | 0.000 | 3.701 | 无 |
+| `log` | 0.001 | 5.479 | 无 |
+| `service` | 0.002 | 7.353 | 无 |
+| `safety` | 0.004 | 3.915 | 无 |
+| `disk_to_log` | 5.480 | 9.235 | disk、log |
+| `log_to_service` | 7.354 | 13.202 | log、service |
+| `service_to_safety` | 7.355 | 13.201 | service、safety |
+| `summary` | 13.202 | 13.202 | disk、log、service、safety、disk_to_log、log_to_service、service_to_safety |
+
+同批六组端到端配对耗时如下，预热单列在原始汇总。 [原始配对表](competition/aios-multiagent/validation_20261129/adaptive/conclusion/release-timing-02/pairs/summary.json)
+
+| 配对 | 串行（秒） | 并发（秒） | 降幅 |
+| --- | ---: | ---: | ---: |
+| 1 | 19.29 | 13.65 | 29.24% |
+| 2 | 21.70 | 16.12 | 25.72% |
+| 3 | 19.71 | 14.24 | 27.77% |
+| 4 | 19.52 | 19.64 | -0.65% |
+| 5 | 17.90 | 12.57 | 29.76% |
+| 6 | 21.37 | 16.68 | 21.97% |
+
 
 | 验证 | 结果 |
 | --- | --- |
