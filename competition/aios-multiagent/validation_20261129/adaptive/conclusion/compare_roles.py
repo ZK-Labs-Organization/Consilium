@@ -102,7 +102,8 @@ class MatchedRoleReplay(EvidenceReviewReplay):
         self.emit("OPERATION_CANDIDATE_MERGE", complete=complete, root_candidates=candidates)
 
 
-def summarize_repeats(root, count, arms):
+def summarize_repeats(root, numbers, arms):
+    count = len(numbers)
     runs = [json.loads((root / f"repeat-{i + 1:02d}" / "score.json").read_bytes())
             for i in range(count)]
     cases = {row["case"] for row in runs[0]["rows"]}
@@ -118,7 +119,7 @@ def summarize_repeats(root, count, arms):
               "strict_correct": {arm: sum(row[arm] for row in per_case.values()) for arm in arms},
               "all_repeats_correct_cases": {
                   arm: sum(row[arm] == count for row in per_case.values()) for arm in arms},
-              "score_paths": [f"repeat-{i + 1:02d}/score.json" for i in range(count)]}
+              "score_paths": [f"repeat-{i:02d}/score.json" for i in numbers]}
     with (root / "summary.json").open("x", encoding="utf-8") as stream:
         json.dump(result, stream, ensure_ascii=False, indent=2)
         stream.write("\n")
@@ -133,6 +134,7 @@ if __name__ == "__main__":
         command.add_argument("--out", type=Path, required=True)
         command.add_argument("--full", action="store_true", help="use the four-arm decomposition and interaction study")
         command.add_argument("--repeats", type=int, choices=range(1, 11), default=1)
+        command.add_argument("--first-repeat", type=int, choices=range(1, 11), default=1)
         if verb == "predict":
             command.add_argument("--kernel", required=True)
             command.add_argument("--ollama", required=True)
@@ -149,15 +151,17 @@ if __name__ == "__main__":
         else:
             models = None
     root = args.out
-    if args.repeats > 1 and args.command == "predict":
+    grouped = args.repeats > 1 or args.first_repeat > 1
+    numbers = range(args.first_repeat, args.first_repeat + args.repeats)
+    if grouped and args.command == "predict":
         root.mkdir()
-    for index in range(args.repeats):
-        if args.repeats > 1:
-            args.out = root / f"repeat-{index + 1:02d}"
+    for number in numbers:
+        if grouped:
+            args.out = root / f"repeat-{number:02d}"
         if args.command == "predict":
             predict(args, run_class=MatchedRoleReplay, runner_source=Path(__file__), arms=arms,
-                    model_fingerprints=models, seed=91 + index)
+                    model_fingerprints=models, seed=90 + number)
         else:
             grade(args, arms=arms)
-    if args.command == "score" and args.repeats > 1:
-        summarize_repeats(root, args.repeats, arms)
+    if args.command == "score" and grouped:
+        summarize_repeats(root, numbers, arms)

@@ -53,7 +53,7 @@ def measured_stages(report):
             spans.setdefault(group, []).append((start["time"], event["time"]))
     return {group: {
         "span_seconds": max(end for _, end in rows) - min(start for start, _ in rows),
-        "task_seconds": sum(end - start for start, end in rows),
+        "submitted_to_completion_sum_seconds": sum(end - start for start, end in rows),
         "tasks": len(rows),
     } for group, rows in spans.items()}
 

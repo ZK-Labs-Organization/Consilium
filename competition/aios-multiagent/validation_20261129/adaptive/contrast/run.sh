@@ -10,7 +10,8 @@ runner="${CONSILIUM_BENCHMARK_RUNNER:-$here/compare.py}"
 warmup="${CONSILIUM_BENCHMARK_WARMUP:-$project/validation_20261129/kylin-live/paper-holdout-input-05/inputs.json}"
 design=()
 if [[ "${CONSILIUM_FULL_ROLE_STUDY:-0}" == 1 ]]; then
-  design+=(--full --repeats "${CONSILIUM_STUDY_REPEATS:-3}")
+    design+=(--full --repeats "${CONSILIUM_STUDY_REPEATS:-3}"
+                  --first-repeat "${CONSILIUM_STUDY_FIRST_REPEAT:-1}")
 fi
 if [[ "${CONSILIUM_BENCHMARK_MATCHED:-0}" == 1 ]]; then design+=(--matched); fi
 if [[ "${CONSILIUM_PATH_STUDY:-0}" == 1 ]]; then design+=(--path-study); fi

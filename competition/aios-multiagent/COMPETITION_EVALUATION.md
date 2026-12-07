@@ -52,8 +52,11 @@ python competition/aios-multiagent/tools/framework_comparison.py score \
 在隔离麒麟来宾中用测试用户运行系统服务。测试操作员以 root 运行下列脚本，在取证后端已经允许读取的独立测试目录创建临时用例。
 
 ```bash
-python3 competition_live_fixture.py --parent /tmp/<隔离实例>/logs > live-oracle.json
+python3 competition_live_fixture.py --parent /tmp/<隔离实例>/logs \
+  --stderr-dir /tmp/<隔离实例>/logs/service-stderr > live-oracle.json
 ```
+
+实验后端启动时配置相同的 `THRESHCORE_SERVICE_EVIDENCE_DIR`。脚本会把目标调用的实际 stderr 按服务名和调用 ID 写入该目录。后端按作用域和调用 ID 核对读入。
 
 脚本验证两处故障都存在、分别解除其中一处、两处均解除时的实际系统服务结果。评测脚本读取 oracle 比对根因，工作流只拿服务名。保存 oracle 并传到 WSL，执行：
 
