@@ -16,7 +16,7 @@ from role_access import role_action_allowed, valid_service_unit
 
 class AdaptiveWorkflowTests(TestCase):
     def execute(self, request=None, *, failed=False, ready=True, review_followup=(),
-                model_failure=False, unhealthy_log=False):
+                model_failure=False, unhealthy_log=False, path_rows=(), peer_claims=None):
         tool_calls, model_calls, agents = [], [], []
         fixture = {"ok": True, "provenance": {"kernel_sha256": "source"}}
 
@@ -39,7 +39,8 @@ class AdaptiveWorkflowTests(TestCase):
                                 "sourceEvidence": {"sampleSha256": "log"}}
                 elif action == "service_detail":
                     business = {"tool": "service-status", "success": True,
-                                "output": f"{params['unit']}\nActive: {'failed' if failed else 'active'}"}
+                                "output": f"{params['unit']}\nActive: {'failed' if failed else 'active'}",
+                                **({"path_evidence": list(path_rows)} if path_rows else {})}
                 else:
                     business = {"tool": "systemd-failed", "success": True,
                                 "output": "\u25cf demo.service loaded failed failed demo" if failed else ""}
@@ -53,6 +54,7 @@ class AdaptiveWorkflowTests(TestCase):
                     if model_failure and model == SECONDARY:
                         raise RuntimeError("secondary unavailable after reading telemetry")
                     return json.dumps({"summary": phase, "state": "sufficient", "evidence_refs": refs,
+                                       "root_candidates": (peer_claims or {}).get(phase, []),
                                        "followup": list(review_followup) if model == SECONDARY else []})
                 return self.call_model(phase, refs, invoke)
 
@@ -136,6 +138,41 @@ class AdaptiveWorkflowTests(TestCase):
 
         service["facts"]["unit_state"] = "active"
         self.assertEqual("unresolved", runner.conclusion(assessment)["cause_status"])
+
+    def test_live_peer_reviews_promote_only_a_complete_cited_cause_chain(self):
+        rows = [
+            {"operation_path": "/stage/config", "errno": 20,
+             "components": [{"path": "/stage", "mode": "-rw-r--r--"}]},
+            {"operation_path": "/queue/job", "errno": 2,
+             "components": [{"path": "/queue", "missing": True}]},
+        ]
+        request = {"target_unit": "demo.service", "domains": ["disk", "log", "service", "safety"],
+                   "model_calls": 8, "output_tokens": 3072}
+        one = {"path": "/stage/config", "errno": 20, "evidence_ref": "E3"}
+        two = {"path": "/queue/job", "errno": 2, "evidence_ref": "E3"}
+        for claims, expected in (([two], "supported"), ([], "unresolved")):
+            with self.subTest(expected=expected):
+                report, _, calls, _ = self.execute(
+                    request, failed=True, path_rows=rows,
+                    peer_claims={"peer_log_to_service": [one], "peer_service_to_safety": claims},
+                )
+                final = report["final"]
+                self.assertEqual(expected, final["cause_status"])
+                self.assertFalse(final["write_authorized"])
+                observed = [(actor, phase) for actor, phase, _ in calls if phase.startswith("peer_")]
+                self.assertCountEqual(observed, [("log", "peer_disk_to_log"),
+                                                ("service", "peer_log_to_service"),
+                                                ("safety", "peer_service_to_safety")])
+                messages = [item for item in report["messages"]
+                            if item["type"] == "reply" and item["message_id"].startswith("peer_")]
+                self.assertEqual(3, len(messages))
+                self.assertTrue(all(row["current_evidence"] and row["evidence_versions"] for row in messages))
+                if expected == "supported":
+                    self.assertCountEqual(["/stage", "/queue"], [x["path"] for x in final["root_candidates"]])
+                    self.assertTrue(final["peer_review_ids"])
+                else:
+                    self.assertFalse(final["root_candidates"])
+                    self.assertNotIn("peer_review_ids", final)
 
     def test_final_report_keeps_unverified_candidates_out_of_confirmed_roots(self):
         from adaptive_workflow import publishable_conclusion

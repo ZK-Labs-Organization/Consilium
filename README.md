@@ -131,6 +131,12 @@ bash "$live" ../consilium-kylin-live "$(git rev-parse HEAD)"
 | 固定证据串并行配对 | [复现实验入口](competition/aios-multiagent/validation_20261127/disk_log_review_followup/run.sh) |
 | 24 例麒麟实采证据的四组对照 | [证据呈现与逐项复核协议](competition/aios-multiagent/validation_20261129/adaptive/conclusion/REVIEW_PROTOCOL.md#复现) |
 
+### 竞赛复验
+
+「Linux 现场取证」选择跨域范围时，会在证据齐全的失败服务上执行三对角色复核。审计记录问题、答复、证据指纹和被采用的根因变更。路径校验需要解释本轮观察到的全部失败操作。
+
+[竞赛复验手册](competition/aios-multiagent/COMPETITION_EVALUATION.md)提供麒麟 16 例采集、四组角色消融、三框架同底座比较及带正确性门槛的现场串并行复验入口。以下指标仍对应各自归档批次。
+
 ## 验证结果
 
 ### 12 月 6 日交付回归

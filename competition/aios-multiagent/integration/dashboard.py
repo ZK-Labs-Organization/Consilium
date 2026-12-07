@@ -34,14 +34,16 @@ def public_event(event):
     row = fields(event, "time", "event", "task", "agent", "agent_id", "phase",
                  "call_id", "role", "success", "duration_seconds", "error_type",
                  "validation_status", "reconstructed", "capability", "evidence_refs", "dependencies",
-                 "selected", "candidates", "reason", "error", "mode", "model", "resources")
+                 "selected", "candidates", "reason", "error", "mode", "model", "resources",
+                 "peer_review_ids", "candidates_before", "candidates_after", "evidence_versions")
     if "evidence" in event:
         row["evidence"] = fields(event["evidence"], "id", "role", "collected_from",
                                  "collected_until", "raw_sha256", "facts", "source_scope")
     if "message" in event:
         message = event["message"]
         row["message"] = fields(message, "message_id", "from_agent_id", "to_agent_id",
-                                "from_role", "to_role", "type", "evidence_refs", "reply_to", "question")
+                                "from_role", "to_role", "type", "evidence_refs", "reply_to", "question",
+                                "evidence_versions", "current_evidence", "review_valid")
         report = message.get("report") or message.get("sender_report") or message.get("peer_report") or {}
         row["message"]["summary"] = report.get("summary")
         for name in ("finding", "conflict_flags", "evidence_refs", "decision", "write_authorized"):
@@ -63,7 +65,8 @@ def public_report(report):
         "final": fields(final, "mode", "decision", "evidence_refs", "confirmed_root_cause",
                         "confirmed_root_causes", "evidence_quality", "write_authorized",
                         "fixture_root_cause_chain", "proposed_plan", "summary", "needs_human_review",
-                        "observed_target", "cause_status", "root_candidates", "evidence_chain", "cause_origin"),
+                        "observed_target", "cause_status", "root_candidates", "evidence_chain", "cause_origin",
+                        "peer_review_ids"),
         "scenario_score": fields(score, "scenario_pass", "overall_fact_accuracy", "agent_fact_accuracy",
                                   "agents", "review_scores", "final_root_cause_correct",
                                   "plan_dependencies_correct", "plan_write_gates_correct",

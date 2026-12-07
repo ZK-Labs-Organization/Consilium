@@ -25,6 +25,14 @@ ACTIONS = {"disk": ("disk", "disk"), "log": ("log", "log"), "service": ("service
 MODES = {(False, False): "L1", (True, False): "L2", (False, True): "L3", (True, True): "L4"}
 OUTPUT_LIMIT = 384
 FOLLOWUP_LIMIT = 2
+PEER_REVIEWS = (
+    ("disk", "log", ("E1", "E2"),
+     "Check whether disk pressure and log activity are linked by the observed mount and time."),
+    ("log", "service", ("E2", "E3"),
+     "Relate the service exit and failed operation to the log observations."),
+    ("service", "safety", ("E3", "E4"),
+     "Verify the causal object using the actual path components and operation error."),
+)
 
 
 @dataclass(frozen=True)
@@ -182,6 +190,7 @@ class AdaptiveRun:
         self.multi = self.dual = False
         self.unit = request.target_unit
         self.identity = {}
+        self.peer_review_enabled = False
 
     def record(self, event):
         self.events.append(event)
@@ -233,11 +242,13 @@ class AdaptiveRun:
         self.results.update(runtime.results)
         return runtime.results
 
-    def exchange(self, sender, receiver, task, ref, kind, payload):
+    def exchange(self, sender, receiver, task, refs, kind, payload):
+        if isinstance(refs, str):
+            refs = (refs,)
         question = task + "_question"
         reply = kind == "reply"
         message = self.agents[sender].send_message(
-            self.agents[receiver], task + "_reply" if reply else question, kind, [ref], payload,
+            self.agents[receiver], task + "_reply" if reply else question, kind, refs, payload,
             reply_to=question if reply else None)
         self.messages.append(message)
         self.emit("MESSAGE", task=task, message=message)
@@ -289,7 +300,7 @@ class AdaptiveRun:
         for task_id, domain, action in pending:
             capability, ref = DOMAINS[domain]
             if self.multi:
-                self.exchange("generalist", domain, task_id, ref, "question",
+                self.exchange("generalist", domain, task_id, [ref], "question",
                               {"question": f"Collect the authorized {action} observation."})
 
             def work(agent, results, domain=domain, ref=ref, action=action):
@@ -313,7 +324,7 @@ class AdaptiveRun:
             self.results[row["role"]] = {"facts": row["facts"], "evidence_refs": [ref]}
             self.emit("EVIDENCE", task=task.id, evidence=row)
             if self.multi:
-                self.exchange(row["agent"], "generalist", task.id, ref, "reply",
+                self.exchange(row["agent"], "generalist", task.id, [ref], "reply",
                               {"report": {"summary": f"Completed {row['source_scope']}.", "facts": row["facts"]}})
             candidates = row["facts"].get("failed_unit_ids", [])
             if not self.unit and len(candidates) == 1:
@@ -326,14 +337,24 @@ class AdaptiveRun:
                 and time.monotonic() < self.deadline)
 
     def assess(self, model, phase, prior=None):
+        task = self.assessment_task(model, phase, prior)
+        if not task:
+            return None
+        result = self.tasks([task], ("generalist",), 1).get(phase)
+        if not result:
+            self.limit("secondary_review_failed" if model == SECONDARY else "primary_assessment_failed")
+        return result
+
+    def assessment_task(self, model, phase, prior=None, *, actor="generalist", evidence=None, instruction=""):
         if not self.can_infer():
             self.limit("inference_or_time_budget")
             return None
         self.model_count += 1
-        refs = sorted(self.evidence)
+        evidence = self.evidence if evidence is None else evidence
+        refs = sorted(evidence)
         data = {ref: {"facts": row["facts"], "source": row["source_scope"],
                        "observation": json.dumps(row["model_input"], ensure_ascii=False)[:3200]}
-                for ref, row in self.evidence.items()}
+                for ref, row in evidence.items()}
         schema = {"type": "object", "additionalProperties": False,
                   "properties": {"summary": {"type": "string", "maxLength": 320},
                                  "state": {"type": "string", "enum": ["sufficient", "insufficient", "conflict"]},
@@ -361,7 +382,7 @@ class AdaptiveRun:
                        "Cite observed IDs and request only missing evidence. A routine status request with a known state "
                        "can be sufficient without proving a cause. Keep an unresolved incident provisional. "
                        "Use an empty followup array when no more observations are required. Keep the summary within "
-                       "two short sentences so all JSON fields fit the generation budget."},
+                       "two short sentences so all JSON fields fit the generation budget. " + instruction},
                       {"role": "user", "content": json.dumps({"target_unit": self.unit,
                           "requested_domains": self.request.domains, "risk": self.request.risk,
                           "stage": phase, "evidence": data, "prior": prior}, ensure_ascii=False)}])
@@ -383,11 +404,8 @@ class AdaptiveRun:
             return report
 
         self.emit("MODEL_ROUTE", task=phase, model=model)
-        result = self.tasks([Task(phase, "diagnosis", (), work, phase=phase, evidence_refs=tuple(refs))],
-                            ("generalist",), 1).get(phase)
-        if not result:
-            self.limit("secondary_review_failed" if model == SECONDARY else "primary_assessment_failed")
-        return result
+        capability = "diagnosis" if actor == "generalist" else DOMAINS[actor][0]
+        return Task(phase, capability, (), work, phase=phase, evidence_refs=tuple(refs))
 
     def signals(self):
         disk = self.evidence.get("E1", {}).get("facts", {})
@@ -473,6 +491,75 @@ class AdaptiveRun:
         self.results["summary"] = {"assessment": assessment, "independent_review": reviewed,
                                    "needs_human_review": bool(human), "limitations": self.limits}
 
+    def review_cross_domain(self):
+        summary = self.results.get("summary", {})
+        assessment = summary.get("assessment")
+        service = self.evidence.get("E3", {})
+        if (not assessment or service.get("facts", {}).get("unit_state") != "failed"
+                or not set(DOMAINS) <= self.agents.keys()
+                or not {"E1", "E2", "E3", "E4"} <= self.evidence.keys()):
+            return
+        if not self.can_infer(len(PEER_REVIEWS)):
+            self.limit("peer_review_budget")
+            summary["needs_human_review"] = True
+            return
+
+        candidates = {}
+        review_ids = []
+        review_tasks = []
+        review_context = []
+        before = self.conclusion(assessment)
+        for sender, receiver, refs, question in PEER_REVIEWS:
+            task = f"peer_{sender}_to_{receiver}"
+            scoped = {ref: self.evidence[ref] for ref in refs}
+            fingerprints = {ref: row["raw_sha256"] for ref, row in scoped.items()}
+            self.exchange(sender, receiver, task, refs, "question",
+                          {"question": question, "evidence_versions": fingerprints})
+            plan = self.assessment_task(PRIMARY, task, actor=receiver, evidence=scoped, instruction=question)
+            if plan:
+                review_tasks.append(plan)
+            review_context.append((sender, receiver, task, refs, fingerprints))
+
+        receivers = tuple(receiver for _, receiver, *_ in review_context)
+        results = self.tasks(review_tasks, receivers, min(self.workers, len(receivers))) if review_tasks else {}
+        for sender, receiver, task, refs, fingerprints in review_context:
+            report = results.get(task)
+            current = all(self.evidence[key]["raw_sha256"] == version
+                          for key, version in fingerprints.items())
+            self.exchange(receiver, sender, task, refs, "reply", {
+                "report": report or {"summary": "复核未返回可用结论。"},
+                "evidence_versions": fingerprints, "current_evidence": current, "review_valid": bool(report),
+            })
+            if not current or not report or report["state"] != "sufficient" or report["followup"]:
+                continue
+            review_ids.append(task + "_reply")
+            for candidate in report["root_candidates"]:
+                if candidate["evidence_ref"] != "E3":
+                    continue
+                candidates.setdefault((candidate["path"], candidate["errno"]), candidate)
+
+        # The existing causal verifier must cover every structured failed operation.
+        # Mere textual mentions in an unstructured log cannot promote a peer claim.
+        if not service.get("model_input", {}).get("path_evidence") or not candidates:
+            return
+        if self.pending_evidence(assessment):
+            return
+        proposed = {
+            **assessment, "state": "sufficient", "followup": [],
+            "summary": "跨角色复核提取的候选已通过路径观测校验。",
+            "root_candidates": list(candidates.values()),
+            "evidence_refs": sorted(set(assessment["evidence_refs"])
+                                    | {item["evidence_ref"] for item in candidates.values()}),
+        }
+        after = self.conclusion(proposed)
+        if (after["cause_status"] != "supported" or not after.get("evidence_chain")
+                or (after["root_candidates"] == before["root_candidates"] and before["cause_status"] == "supported")):
+            return
+        summary["assessment"] = proposed
+        summary["peer_review_ids"] = review_ids
+        self.emit("PEER_CAUSE_ACCEPTED", task="diagnosis", peer_review_ids=review_ids,
+                  candidates_before=before["root_candidates"], candidates_after=after["root_candidates"])
+
     def pending_evidence(self, assessment):
         collected = {item["source_scope"] for row in self.evidence.values()
                      for item in (*row.get("prior_observations", []), row)}
@@ -539,6 +626,8 @@ class AdaptiveRun:
     def report(self):
         try:
             self.perform()
+            if self.peer_review_enabled:
+                self.review_cross_domain()
             summary = self.results.get("summary", {})
             assessment = summary.get("assessment") or {}
             conclusion = publishable_conclusion(self.conclusion(assessment), assessment.get("summary"))
@@ -562,7 +651,9 @@ class AdaptiveRun:
                                             "output_token_limit": self.request.output_tokens}},
                     "final": {"mode": "analysis_only", "write_authorized": False, "confirmed_root_cause": None,
                               "evidence_refs": cited,
-                              **conclusion, "needs_human_review": bool(needs_human_review)}}
+                              **conclusion, "needs_human_review": bool(needs_human_review),
+                              **({"peer_review_ids": summary["peer_review_ids"]}
+                                 if "peer_review_ids" in summary else {})}}
         finally:
             self.close(self.agents)
 
@@ -570,7 +661,10 @@ class AdaptiveRun:
 def run(kernel, request=None, workers=4, on_event=None):
     if type(workers) is not int or not 1 <= workers <= 4:
         raise ValueError("workers must be between 1 and 4")
-    return AdaptiveRun(kernel, request or DiagnosticRequest(), workers, on_event).report()
+    request = request or DiagnosticRequest()
+    diagnostic = AdaptiveRun(kernel, request, workers, on_event)
+    diagnostic.peer_review_enabled = set(request.domains) == set(DOMAINS)
+    return diagnostic.report()
 
 
 def main():

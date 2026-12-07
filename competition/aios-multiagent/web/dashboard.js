@@ -14,7 +14,7 @@ const taskLabels = {
 };
 const eventLabels = {
   RUN_STARTED: "提交运行", ROUTE: "任务分派", START: "开始执行",
-  STRATEGY: "选择诊断策略", STRATEGY_LIMIT: "资源或证据限制", MODEL_ROUTE: "选择模型", RESOURCE_DECISION: "检查模型资源",
+  STRATEGY: "选择诊断策略", STRATEGY_LIMIT: "资源或证据限制", MODEL_ROUTE: "选择模型", PEER_CAUSE_ACCEPTED: "跨角色复核更新根因", RESOURCE_DECISION: "检查模型资源",
   SUCCEEDED: "子任务完成", FAILED: "子任务失败", BLOCKED: "依赖未满足",
   EVIDENCE: "采集证据", MESSAGE: "智能体会诊",
   MODEL_REQUEST: "请求本地模型", MODEL_RESPONSE: "模型响应",
@@ -162,6 +162,9 @@ function eventCategory(event) {
 function eventDescription(event) {
   if (event.event === "STRATEGY") return [event.mode, event.reason].filter(Boolean).join(" · ");
   if (event.event === "MODEL_ROUTE") return event.model || "";
+  if (event.event === "PEER_CAUSE_ACCEPTED") {
+    return safeArray(event.candidates_after).map(item => item.path).join(" · ");
+  }
   if (event.event === "RESOURCE_DECISION") return event.resources?.reason || "";
   if (event.event === "ROUTE") {
     const candidate = safeArray(event.candidates).find((item) => item.agent_id === event.selected);
@@ -511,7 +514,10 @@ function renderResult(snapshot, evidence, pairedReviews, callStats) {
     (final.cause_origin === "validated_path_observation" ? ' · 路径观测校验' : '') + '</p>' +
     (candidates.length ? '<ul class="root-cause-list">' + candidates.map(root =>
       '<li>' + escapeHtml(root.path) + (root.errno ? ' · ' + escapeHtml(root.errno) : '') +
-      ' · ' + escapeHtml(root.evidence_ref) + '</li>').join('') + '</ul>' : '') + chainHtml + '</section>' : '';
+      ' · ' + escapeHtml(root.evidence_ref) + '</li>').join('') + '</ul>' : '') + chainHtml +
+    (safeArray(final.peer_review_ids).length
+      ? '<p>促成结论更新的跨角色复核 ' + refs(final.peer_review_ids, "message") + '</p>' : '') +
+    '</section>' : '';
   const html = '<div class="finding-label ' + (status === "passed" ? "needs-review" : "") + '">' + escapeHtml(label) + "</div>" +
     '<div class="result-label">' + escapeHtml(title) + "</div>" +
     conclusionHtml + '<p class="result-description">' +
@@ -653,7 +659,9 @@ $("start").addEventListener("click", async () => {
       run = await api("/api/runs", {method: "POST", headers: {"Content-Type": "application/json"},
         body: JSON.stringify({scenario_id: $("scenario-select").value,
           ...($("scenario-select").value === "live" ? {diagnosis: {
-            domains: $("diagnosis-scope").value === "cross" ? ["disk", "log", "service", "safety"] : ["service"]
+            ...($("diagnosis-scope").value === "cross"
+              ? {domains: ["disk", "log", "service", "safety"], model_calls: 8, output_tokens: 3072}
+              : {domains: ["service"]})
           }} : {})})});
     } catch (error) {
       if (!error.active) throw error;

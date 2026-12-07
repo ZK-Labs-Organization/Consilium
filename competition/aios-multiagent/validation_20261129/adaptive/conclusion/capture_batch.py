@@ -207,13 +207,15 @@ def main():
     suites.add_argument("--review-holdout", action="store_true", help="collect the evidence review suite")
     suites.add_argument("--role-holdout", action="store_true", help="collect the matched-role suite")
     suites.add_argument("--delivery-holdout", action="store_true", help="collect eight delivery regression cases")
+    suites.add_argument("--competition-holdout", action="store_true",
+                        help="capture sixteen new cases with independently verified interventions")
     args = parser.parse_args()
     guest = OLD.read_text(encoding="utf-8").rsplit('if __name__ == "__main__":', 1)[0]
     guest = guest.replace('            disk.append({"operation_path": path,',
                           '            while not device_path.exists():\n'
                           '                device_path = device_path.parent\n'
                           '            disk.append({"operation_path": path,')
-    review_suite = args.review_holdout or args.role_holdout or args.delivery_holdout
+    review_suite = args.review_holdout or args.role_holdout or args.delivery_holdout or args.competition_holdout
     release_suite = args.release_holdout or review_suite
     path_suite = args.path_holdout or release_suite
     nonce = "conclusion-v1"
@@ -224,10 +226,18 @@ def main():
     if args.role_holdout:
         nonce = "matched-role-v1"
     delivery_families = ("ancestor_and_mount", "missing_and_denied", "healthy_neighbor_error", "leaf_missing")
+    competition_families = ("ancestor_and_mount", "leaf_and_mount", "denied_and_mount",
+                            "missing_and_denied", "denied_ancestor", "leaf_missing",
+                            "healthy_clean", "healthy_neighbor_error")
     delivery_extension = ""
     if args.delivery_holdout:
         nonce = "delivery-20261206-v1"
         delivery_extension = f"\nFAMILIES = {delivery_families!r}\n"
+    if args.competition_holdout:
+        # A per-capture nonce prevents previously evaluated IDs from being reused.
+        import secrets
+        nonce = "competition-" + secrets.token_hex(8)
+        delivery_extension = f"\nFAMILIES = {competition_families!r}\n"
     guest = (guest.replace("{group}:{variant}:2026", "{group}:{variant}:" + nonce)
              + EXTENSION + (PATH_EXTENSION if path_suite else "")
              + (RELEASE_EXTENSION if release_suite else "")
@@ -252,6 +262,8 @@ def main():
         families = ROLE_FAMILIES
     if args.delivery_holdout:
         families = delivery_families
+    if args.competition_holdout:
+        families = competition_families
     expected_families = dict.fromkeys(families, 2) if path_suite else dict.fromkeys(FAMILIES, VARIANTS)
     expected_classes = ({"healthy": 4, "diagnosable": len(families) * 2 - 6, "insufficient": 2}
                         if path_suite else {"healthy": 10, "diagnosable": 24, "insufficient": 6})
@@ -259,6 +271,10 @@ def main():
         expected_classes = {"healthy": 2, "diagnosable": 10}
     if args.delivery_holdout:
         expected_classes = {"healthy": 2, "diagnosable": 5, "insufficient": 1}
+    if args.competition_holdout:
+        expected_classes = {"healthy": 4, "diagnosable": 10, "insufficient": 2}
+        if sum(len(row["roots"]) == 2 for row in data["truth"].values()) != 8:
+            raise ValueError("expected eight double-root cases")
     if (counts != expected_families or classes != expected_classes
             or not data["inputs"].keys() == data["truth"].keys() == data["interventions"].keys()):
         raise ValueError("capture differs from the frozen sample plan")
