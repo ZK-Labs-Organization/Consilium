@@ -8,7 +8,6 @@
 #
 # 环境变量：
 #   DEPLOY_OUT     默认 deploy/release-kylin
-#   SKIP_FRONTEND  1 跳过前端
 #   JAVA_HOME      须为 JDK 17（龙架构本地构建）
 #
 set -euo pipefail
@@ -46,7 +45,7 @@ if ! command -v java >/dev/null 2>&1; then
 fi
 java -version
 
-need_cmds=(mvn node npm)
+need_cmds=(mvn)
 for c in "${need_cmds[@]}"; do
   if ! command -v "$c" >/dev/null 2>&1; then
     echo "错误: 缺少命令 $c" >&2
@@ -60,7 +59,6 @@ echo ""
 echo "打包麒麟部署附件..."
 cp -f "$ROOT/scripts/deploy/env.kylin.prod.example" "$OUT/"
 cp -f "$ROOT/scripts/deploy/award-log.service" "$OUT/"
-cp -f "$ROOT/scripts/deploy/nginx.kylin.sample.conf" "$OUT/"
 cp -f "$ROOT/scripts/deploy/sudoers.award-agent.example" "$OUT/"
 cp -f "$ROOT/scripts/deploy/smoke_kylin_acceptance.sh" "$OUT/"
 cp -f "$ROOT/scripts/deploy/setup_kylin_host.sh" "$OUT/"
@@ -79,19 +77,14 @@ cat > "$OUT/START-KYLIN.txt" << 'EOF'
 
 2. 安装产物
    sudo cp award-log.jar /opt/threshcore/
-   sudo cp -r dist /opt/threshcore/
    sudo cp award-log.service /etc/systemd/system/
    sudo systemctl daemon-reload && sudo systemctl enable --now award-log
 
-3. Nginx（可选）
-   sudo cp nginx.kylin.sample.conf /etc/nginx/conf.d/threshcore.conf
-   sudo nginx -t && sudo systemctl reload nginx
-
-4. 验收
+3. 验收
    BASE=http://127.0.0.1:8088/award-log bash smoke_kylin_acceptance.sh
    # deliveryTargetMatch 应为 true
 
-5. 手动探活
+4. 手动探活
    curl -s http://127.0.0.1:8088/award-log/api/platform/info | jq .
 EOF
 

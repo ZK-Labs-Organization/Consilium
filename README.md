@@ -4,9 +4,13 @@
 
 Consilium 面向 Linux 服务故障与跨域运维排查。它按任务范围、证据冲突、风险和预算选择单 Agent 或多 Agent，按需调用第二个本地模型。工作台提供目标状态、候选根因、证据引用和运行审计。赛题验收在同一系统中使用固定四角色任务图，验证并行取证、双向复核与任务依赖。
 
+**评审入口** · [Consilium 诊断工作台](competition/aios-multiagent/web/) · [现场启动与演示](competition/aios-multiagent/DEMO_RUNBOOK.md)
+
+浏览器打开 `http://127.0.0.1:8766/` 后，可查看四角色任务图、并行取证、智能体问答和运行审计。工作台由 Consilium 的 Python 服务提供。真实 Linux 场景通过只读适配器调用 ThreshCore 取证 API。
+
 [系统架构](#系统架构) · [运行与复现](#运行与复现) · [验证结果](#验证结果) · [赛题对应](#赛题对应) · [仓库与资料](#仓库与资料)
 
-参赛冻结版 `consilium-contest-20261130` 已完成麒麟工作台三例、浏览器审计导出与四角色任务图彩排。正式性能和 30B 补充对照的取证版本均可追溯。 [冻结与提交彩排记录](competition/aios-multiagent/validation_20261129/submission-rehearsal/REPORT.md)
+评审源码与演示入口见默认分支。历史验收快照 `consilium-contest-20261130` 已完成麒麟工作台三例、浏览器审计导出与四角色任务图彩排。正式性能和 30B 补充对照的取证版本均可追溯。 [冻结与提交彩排记录](competition/aios-multiagent/validation_20261129/submission-rehearsal/REPORT.md)
 
 ## 系统架构
 
@@ -213,10 +217,11 @@ Consilium 参与 2026 年全国大学生计算机系统能力大赛操作系统�
 | 路径 | 内容 |
 | --- | --- |
 | [integration](competition/aios-multiagent/integration/) | 自适应调度、固定任务图、AIOS Kernel 与 Agent Factory 适配、工作台后端 |
-| [adapter](competition/aios-multiagent/adapter/) · [web](competition/aios-multiagent/web/) | ThreshCore 只读取证客户端与诊断界面 |
+| [web](competition/aios-multiagent/web/) | Consilium 参赛工作台 |
+| [adapter](competition/aios-multiagent/adapter/) | ThreshCore 只读取证 API 客户端 |
 | [fixtures_v2](competition/aios-multiagent/fixtures_v2/) · [tools](competition/aios-multiagent/tools/) | 固定场景、回放、评分及基准工具 |
 | [现场和实验归档](competition/aios-multiagent/validation_20261129/) · [公开数据子集](competition/aios-multiagent/public_data/) | 环境记录、原始轨迹、留出和公开数据来源 |
-| [src](src/) | Java 取证后端源码与测试 |
+| [src](src/) | Linux 现场取证所用的 Java 后端源码与测试 |
 
 [技术说明与早期实验索引](competition/aios-multiagent/README_technical_2026-11-27.md) · [固定证据的角色对照](competition/aios-multiagent/validation_20261127/same_evidence_comparison/REPORT.md) · [隔离 Linux 后端的 ENOSPC 故障注入](competition/aios-multiagent/validation_20261125/phase2_live_integration/答辩演示证据记录_2026-11-25.md)
 

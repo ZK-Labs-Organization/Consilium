@@ -184,7 +184,6 @@ cat <<EOF
 2. 构建产物:  bash scripts/deploy/deploy_kylin_loongarch.sh
 3. 安装服务:
      sudo cp deploy/release-kylin/award-log.jar ${INSTALL_ROOT}/
-     sudo cp -r deploy/release-kylin/dist ${INSTALL_ROOT}/
      sudo cp scripts/deploy/award-log.service /etc/systemd/system/
      sudo systemctl daemon-reload && sudo systemctl enable --now award-log
 4. 验收:       BASE=http://127.0.0.1:8088/award-log bash scripts/deploy/smoke_kylin_acceptance.sh

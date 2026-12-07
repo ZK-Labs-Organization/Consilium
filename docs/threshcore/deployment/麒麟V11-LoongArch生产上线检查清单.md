@@ -1,5 +1,7 @@
 # 麒麟高级服务器版 V11 + LoongArch64 生产上线检查清单
 
+> 本文记录 ThreshCore 原项目的部署方式。Consilium 的工作台和 Linux 取证后端按[参赛演示手册](../../../competition/aios-multiagent/DEMO_RUNBOOK.md)启动。
+
 **系统**：ThreshCore（award-log）  
 **交付 Profile**：`prod-kylin`（= `prod` + `kylin`）  
 **验收接口**：`GET /award-log/api/platform/acceptance`（无需登录；完整 `/api/platform/info` 需登录）
