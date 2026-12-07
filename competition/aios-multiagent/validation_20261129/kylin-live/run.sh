@@ -49,6 +49,10 @@ health=http.get(backend+"/actuator/health",timeout=15)
 platform_api=http.get(backend+"/api/platform/acceptance",timeout=15)
 tags=http.get(endpoint+"/api/tags",timeout=10)
 version=http.get(endpoint+"/api/version",timeout=10)
+if any(response.status_code != 200 for response in (health, platform_api, tags, version)):
+    write("preflight-http-status.json", {"health": health.status_code, "platform": platform_api.status_code,
+                                        "model_tags": tags.status_code, "model_service": version.status_code})
+    raise RuntimeError("preflight endpoint did not return HTTP 200; see preflight-http-status.json")
 guest=(platform_api.json().get("data") or {}).get("platform") or {}
 model=next((row for row in tags.json().get("models",[]) if row.get("name")=="qwen2.5:7b"),{})
 aios=pathlib.Path(os.environ.get("AIOS_SOURCE_DIR") or pathlib.Path.home()/"aios-minimal/src/AIOS")
