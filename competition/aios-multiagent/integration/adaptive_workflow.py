@@ -504,7 +504,7 @@ class AdaptiveRun:
             summary["needs_human_review"] = True
             return
 
-        candidates = {}
+        proposals = []
         review_ids = []
         review_tasks = []
         review_context = []
@@ -532,18 +532,28 @@ class AdaptiveRun:
             })
             if not current or not report or report["state"] != "sufficient" or report["followup"]:
                 continue
-            review_ids.append(task + "_reply")
-            for candidate in report["root_candidates"]:
-                if candidate["evidence_ref"] != "E3":
-                    continue
-                candidates.setdefault((candidate["path"], candidate["errno"]), candidate)
+            proposals.extend((task + "_reply", candidate) for candidate in report["root_candidates"]
+                             if candidate["evidence_ref"] == "E3")
 
-        # The existing causal verifier must cover every structured failed operation.
-        # Mere textual mentions in an unstructured log cannot promote a peer claim.
-        if not service.get("model_input", {}).get("path_evidence") or not candidates:
+        # Select candidates backed by an observed path component. Ignore an unrelated
+        # proposal instead of letting it invalidate a different, fully supported claim.
+        rows = service.get("model_input", {}).get("path_evidence", [])
+        if not rows or not proposals or self.pending_evidence(assessment):
             return
-        if self.pending_evidence(assessment):
-            return
+        candidates = {}
+        for row in rows:
+            path, error = row["operation_path"], row["errno"]
+            if error not in (errno.ENOENT, errno.ENOTDIR):
+                return
+            blocker = observed_blocker(error, path, "unknown", row["components"], None)
+            if blocker is None:
+                return
+            matching = [(reply_id, candidate) for reply_id, candidate in proposals
+                        if candidate["errno"] == error and candidate["path"] in (path, blocker)]
+            if not matching:
+                return
+            candidates[blocker, error] = {**matching[0][1], "path": blocker}
+            review_ids.extend(reply_id for reply_id, _ in matching)
         proposed = {
             **assessment, "state": "sufficient", "followup": [],
             "summary": "跨角色复核提取的候选已通过路径观测校验。",
@@ -556,8 +566,8 @@ class AdaptiveRun:
                 or (after["root_candidates"] == before["root_candidates"] and before["cause_status"] == "supported")):
             return
         summary["assessment"] = proposed
-        summary["peer_review_ids"] = review_ids
-        self.emit("PEER_CAUSE_ACCEPTED", task="diagnosis", peer_review_ids=review_ids,
+        summary["peer_review_ids"] = list(dict.fromkeys(review_ids))
+        self.emit("PEER_CAUSE_ACCEPTED", task="diagnosis", peer_review_ids=summary["peer_review_ids"],
                   candidates_before=before["root_candidates"], candidates_after=after["root_candidates"])
 
     def pending_evidence(self, assessment):

@@ -43,7 +43,9 @@ python competition/aios-multiagent/tools/framework_comparison.py score \
   --data /path/to/holdout16 --out /path/to/new-framework-run
 ```
 
-此对照让 Consilium Runtime、LangGraph StateGraph、AutoGen Core 消息运行时执行同一个两路复核与汇总任务，共用同一份冻结观测、Ollama 模型、提示和评分器。每轮限三次模型调用，每次上下文 8192、输出 384 token。保留计时、模型答复、引用和失败。范围是固定观测上的编排运行时对照。框架的默认自由规划、实时工具接入和 AIOS 内核效应另行评价。
+此对照让 Consilium Runtime、LangGraph StateGraph、AutoGen Core 消息运行时执行同一个两路复核与汇总任务，共用同一份冻结观测、Ollama 模型、提示和评分器。每轮限三次模型调用，每次上下文 8192、输出 384 token。保留计时、模型答复、引用和失败。范围是固定观测上的编排运行时对照。框架的默认自由规划和 AIOS 内核效应另行评价。
+
+也可用相同的框架图比较真实工具链。预测时通过 `--live-unit <测试服务>` 和 `--live-kernel http://127.0.0.1:8005` 代替 `--data` 与 `--case`。每个框架每轮均通过同一只读 AIOS 采集器重新获取四域证据，另存取证耗时及证据指纹。随后用 `score --out <本轮目录> --live-oracle <独立验证清单>` 判分。固定观测与现场数据分别报告。
 
 ## 四、真实双根因与串并行
 

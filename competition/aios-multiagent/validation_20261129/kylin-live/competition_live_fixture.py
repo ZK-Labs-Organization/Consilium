@@ -45,9 +45,17 @@ def main():
         target = name if label == "both_present" else f"{name}-{label.replace('_', '-')}"
         command = [
             "systemd-run", "--quiet", "--wait", "--pipe", f"--unit={target}",
-            "--property=User=consiliume2e", "--setenv=LC_ALL=C", "/bin/bash", "-c",
-            'rc=0; for path in "$@"; do head -c 1 -- "$path" || rc=$((rc+1)); done; exit "$rc"',
-            "fixture", str(blocked / "config"), str(missing),
+            "--property=User=consiliume2e", "--setenv=LC_ALL=C", "/usr/bin/python3", "-c",
+            "import sys\n"
+            "failures=0\n"
+            "for path in sys.argv[1:]:\n"
+            "    try:\n"
+            "        with open(path, 'rb') as source: source.read(1)\n"
+            "    except OSError as exc:\n"
+            "        print(f'{path}: {exc.strerror}', file=sys.stderr)\n"
+            "        failures += 1\n"
+            "sys.exit(failures)\n",
+            str(blocked / "config"), str(missing),
         ]
         if label == "both_present":
             # Keep default journal streams for the diagnosis fixture. Witness the
