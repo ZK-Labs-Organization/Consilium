@@ -14,7 +14,10 @@ import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import Future
+from copy import deepcopy
 from dataclasses import dataclass, field
+from threading import Lock
 from typing import Any, Mapping
 
 
@@ -139,8 +142,13 @@ class WriteProposal:
 class ThreshCoreClient:
     """Allowlisted, bounded access to the ThreshCore MCP REST surface."""
 
-    def __init__(self, config: AdapterConfig):
+    def __init__(self, config: AdapterConfig, *, coalesce_read_catalog: bool = False):
         self._config = config
+        self._coalesce_read_catalog = coalesce_read_catalog
+        self._catalog_lock = Lock()
+        self._pending_catalog: Future | None = None
+        self._catalog_fetches = 0
+        self._catalog_joined = 0
         self._base_url = config.base_url.rstrip("/") + "/api/mcp"
         self._opener = urllib.request.build_opener(
             _NoRedirect,
@@ -203,6 +211,39 @@ class ThreshCoreClient:
             raise AdapterError("工具目录响应不符合 contractVersion 2")
         return [item for item in tools if isinstance(item, dict)]
 
+    def read_catalog(self) -> list[dict[str, Any]]:
+        """Share only overlapping reads for this authenticated client."""
+        if not self._coalesce_read_catalog:
+            with self._catalog_lock:
+                self._catalog_fetches += 1
+            return self.list_tools()
+        with self._catalog_lock:
+            pending = self._pending_catalog
+            owns_request = pending is None or pending.done()
+            if owns_request:
+                pending = self._pending_catalog = Future()
+                self._catalog_fetches += 1
+            else:
+                self._catalog_joined += 1
+        if not owns_request:
+            return deepcopy(pending.result())
+        try:
+            tools = self.list_tools()
+        except BaseException as exc:
+            pending.set_exception(exc)
+            raise
+        else:
+            pending.set_result(tools)
+            return deepcopy(tools)
+        finally:
+            with self._catalog_lock:
+                if self._pending_catalog is pending:
+                    self._pending_catalog = None
+
+    def read_catalog_stats(self) -> dict[str, int]:
+        with self._catalog_lock:
+            return {"fetches": self._catalog_fetches, "joined": self._catalog_joined}
+
     def invoke_read(
         self,
         tool_name: str,
@@ -212,7 +253,7 @@ class ThreshCoreClient:
         user_message: str = "AIOS competition read-only observation",
     ) -> dict[str, Any]:
         self._validate_parameters(parameters)
-        descriptor = self._descriptor(tool_name)
+        descriptor = self._descriptor(tool_name, self.read_catalog())
         self._validate_user_message(user_message)
         self._require_permission(descriptor, operation, parameters, "READ_ONLY")
         if descriptor.get("status") != "online":
@@ -292,8 +333,10 @@ class ThreshCoreClient:
             ),
         )
 
-    def _descriptor(self, tool_name: str) -> dict[str, Any]:
-        matches = [item for item in self.list_tools() if item.get("name") == tool_name]
+    def _descriptor(self, tool_name: str, tools: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        if tools is None:
+            tools = self.list_tools()
+        matches = [item for item in tools if item.get("name") == tool_name]
         if len(matches) != 1:
             raise AdapterError(f"工具 {tool_name} 未唯一出现在 ThreshCore 工具目录")
         return matches[0]
