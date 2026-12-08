@@ -58,7 +58,7 @@ python3 competition_live_fixture.py --parent /tmp/<隔离实例>/logs \
 
 实验后端启动时配置相同的 `THRESHCORE_SERVICE_EVIDENCE_DIR`。脚本会把目标调用的实际 stderr 按服务名和调用 ID 写入该目录。后端按作用域和调用 ID 核对读入。
 
-在新建隔离后端上先核对工具的实际执行条件。后端用 `AGENT_RUN_AS_USER` 指定既有低权限账号。用该账号检查 `df -hP` 能成功，`systemctl show` 能读取目标服务的调用 ID。目标故障服务的 `systemctl status` 退出码可以是 3，应同时检查输出是否显示正确服务及失败状态。WSL 侧把 `THRESHCORE_LOG_PATH` 指向后端现有 `agent.paths.read-prefixes` 范围内的普通测试日志文件。
+在新建隔离后端上先核对工具的实际执行条件。后端用 `AGENT_RUN_AS_USER` 指定既有低权限账号。用该账号检查 `df -hP` 能成功，`systemctl show` 能读取目标服务的调用 ID。目标故障服务的 `systemctl status` 退出码可以是 3，应同时检查输出是否显示正确服务及失败状态。固定的服务状态、失败服务列表和调用 ID 查询沿用普通账号，验收无需为这些查询配置额外 sudo 权限。WSL 侧把 `THRESHCORE_LOG_PATH` 指向后端现有 `agent.paths.read-prefixes` 范围内的普通测试日志文件。
 
 健康检查和工具目录检查都通过后，先设置 `KYLIN_LIVE_PAIRS=1` 和 `KYLIN_LIVE_WARMUP=0` 运行一对。核查原始记录是否有 E1–E4，E3 是否含目标服务的结构化路径观测，以及两种执行方式是否按独立真值确认根因。流程执行状态只记录是否生成结果。是否达标以 `pairs/summary.json` 的有效配对和正确性字段为准。若缺少证据，查看 `kernel/tool-events.jsonl` 中相应动作的结果，再检查后端运行账号或日志读取路径。日志角色如果读取的是同一次服务调用的 stderr 副本，应在报告标明它和服务角色数据同源。
 
