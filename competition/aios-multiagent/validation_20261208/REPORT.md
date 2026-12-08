@@ -67,3 +67,9 @@
 预热与正式运行分别保留。旧取证报告把缺少成功响应来源的工具错误记成了 Kernel 变更，实际工具超时以 Kernel 的独立工具事件为准。
 
 [逐对计时](live-systemd-formal/summary.json) · [诊断摘要及逐次指纹](live-systemd-formal/receipts.json) · [工具失败事件](live-systemd-formal/tool-failures.json) · [正式协议](live-systemd-formal/protocol.json)
+
+### HTTP 时限修正后的补跑
+
+普通账号的适配器改为读取已配置的 HTTP 请求时限，同时区分调用失败与 Kernel 指纹不符。在两种模式统一使用 40 秒时限的条件下，额外一对均严格通过。串行 **28.03 秒**，并行 **23.55 秒**，流程耗时缩短 **16.0%**。这次补跑独立记录，原正式结果保留。
+
+[补跑结果与运行版本](live-http-deadline-pilot/summary.json)
