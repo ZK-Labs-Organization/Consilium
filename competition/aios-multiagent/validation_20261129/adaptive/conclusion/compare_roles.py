@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from compare_conclusion import (
-    FULL_ROLE_ARMS, ROLE_ARMS, EvidenceReviewReplay, failed_operations, grade, predict, scope_to_operation,
+    COOPERATIVE_ARM, FULL_ROLE_ARMS, ROLE_ARMS, EvidenceReviewReplay, failed_operations, grade, predict, scope_to_operation,
 )
 from model_resources import PRIMARY
 
@@ -132,7 +132,10 @@ if __name__ == "__main__":
         command = commands.add_parser(verb)
         command.add_argument("--data", type=Path, required=True)
         command.add_argument("--out", type=Path, required=True)
-        command.add_argument("--full", action="store_true", help="use the four-arm decomposition and interaction study")
+        study = command.add_mutually_exclusive_group()
+        study.add_argument("--full", action="store_true", help="use the four-arm decomposition and interaction study")
+        study.add_argument("--cooperative-only", action="store_true",
+                           help="save cooperative model outputs for before/after root verification")
         command.add_argument("--repeats", type=int, choices=range(1, 11), default=1)
         command.add_argument("--first-repeat", type=int, choices=range(1, 11), default=1)
         if verb == "predict":
@@ -141,7 +144,7 @@ if __name__ == "__main__":
             command.add_argument("--kernel-log", type=Path, required=True)
             command.add_argument("--warmup", type=Path)
     args = parser.parse_args()
-    arms = FULL_ROLE_ARMS if args.full else ROLE_ARMS
+    arms = COOPERATIVE_ARM if args.cooperative_only else FULL_ROLE_ARMS if args.full else ROLE_ARMS
     if args.command == "predict":
         digest = os.environ.get("CONSILIUM_EXPECTED_PRIMARY_DIGEST")
         if os.environ.get("CONSILIUM_PRIMARY_ONLY") == "1":
