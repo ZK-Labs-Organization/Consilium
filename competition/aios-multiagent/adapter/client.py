@@ -78,19 +78,23 @@ class AdapterConfig:
                 "http://127.0.0.1:8088/award-log"
             )
 
+        return cls(
+            base_url=base_url,
+            timeout_seconds=cls.timeout_from_env(),
+            api_key=os.environ.get("THRESHCORE_API_KEY") or None,
+            session_cookie=os.environ.get("THRESHCORE_SESSION_COOKIE") or None,
+        )
+
+
+    @staticmethod
+    def timeout_from_env() -> float:
         try:
             timeout = float(os.environ.get("THRESHCORE_TIMEOUT_SECONDS", "15"))
         except ValueError as exc:
             raise AdapterError("THRESHCORE_TIMEOUT_SECONDS 必须是数字") from exc
         if not 1 <= timeout <= 120:
             raise AdapterError("THRESHCORE_TIMEOUT_SECONDS 必须在 1 到 120 秒之间")
-
-        return cls(
-            base_url=base_url,
-            timeout_seconds=timeout,
-            api_key=os.environ.get("THRESHCORE_API_KEY") or None,
-            session_cookie=os.environ.get("THRESHCORE_SESSION_COOKIE") or None,
-        )
+        return timeout
 
 
 @dataclass(frozen=True)

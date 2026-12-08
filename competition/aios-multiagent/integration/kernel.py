@@ -120,7 +120,8 @@ def client():
                 _session.cookies.clear()
                 raise RuntimeError("pre-provisioned ThreshCore integration account must be a standard non-admin user")
             cookie = "; ".join(f"{k}={v}" for k, v in _session.cookies.items())
-            _client = ThreshCoreClient(AdapterConfig(BASE, session_cookie=cookie))
+            _client = ThreshCoreClient(AdapterConfig(
+                BASE, timeout_seconds=AdapterConfig.timeout_from_env(), session_cookie=cookie))
             event(kind="auth_session", auth_mode="preprovisioned_credentials")
         return _client
 

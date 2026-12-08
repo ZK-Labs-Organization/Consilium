@@ -260,6 +260,8 @@ class AdaptiveRun:
             if time.monotonic() >= self.deadline:
                 raise TimeoutError("time budget closed admission")
             raw = json.loads(checked(agent.call_tool_query("threshcore/read_only", params, self.kernel)))
+            if raw.get("ok") is not True:
+                raise ValueError("live tool call failed; see Kernel tool events")
             if raw.get("provenance", {}).get("kernel_sha256") != self.identity["code_sha256"]:
                 raise ValueError("Kernel changed during collection")
             context, facts = normalize_observation(domain, action, raw, self.unit)
