@@ -83,3 +83,20 @@ bash "$p/validation_20261129/kylin-live/run.sh" /path/to/new-live-run "$(git rev
 首轮消融的两个「上级路径异常＋只读挂载」案例都拿到了候选。一个案例把只读挂载内的 `actual.log` 作为根因对象，另一个把失败的 `release.conf` 作为路径根因对象。可从原始预测中定位 `h56f1513553` 与 `h60c0875245` 的 `OPERATION_CANDIDATE_MERGE`。对应批次三轮均未同时定位到正确对象。[逐例评分](validation_20261208/ablation/score.json) · [原始预测](validation_20261208/ablation/predictions.zip)
 
 下一批验收要分开核对失败操作路径、实际阻断的路径组件和只读挂载点。验证用例应包含嵌套挂载、可写的邻近挂载、路径观测不足及健康对照。挂载判断以该操作命中的实际挂载及其只读选项为依据。逐项解除故障并记录真值，另采新实例计分。本批案例可作回归检查，历史得分按原版本保留。
+
+新批次可只运行协作组，生成原始预测后另存校验派生结果。该过程使用每次专员调用记录中的原始证据快照，评分阶段再读取冻结真值。
+
+~~~bash
+p=competition/aios-multiagent
+f="$p/validation_20261129/adaptive/conclusion"
+export CONSILIUM_ROOT_VERIFICATION_STUDY=1
+export CONSILIUM_BENCHMARK_RUNNER="$f/compare_roles.py"
+export CONSILIUM_PRIMARY_ONLY=1
+export CONSILIUM_EXPECTED_PRIMARY_DIGEST=<模型SHA256>
+export PYTHONPATH="$PWD/$p/integration:$PWD/$p/tools"
+bash "$p/validation_20261129/adaptive/contrast/run.sh" /path/to/frozen /path/to/baseline
+python "$f/verify_operation_roots.py" --source /path/to/baseline/comparison --out /path/to/verified
+python "$f/compare_roles.py" score --cooperative-only --data /path/to/frozen --out /path/to/verified
+~~~
+
+基准和派生成绩以各自的 `score.json` 为准。比较相同案例的严格得分、双根因命中和误报，并核对模型调用数一致。现场调用的权限和串并行计时仍按现场协议另行复验。
