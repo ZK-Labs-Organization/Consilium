@@ -75,6 +75,18 @@ CONSILIUM_KERNEL_URL=http://127.0.0.1:8004 CONSILIUM_AUDIT_DIR="$session_dir/aud
 
 现场运行超过演示时间时，可点「历史记录」回看工作台自带的 T6 历史记录，同时打开对应当前版的 JSON 核对细节。每种记录的来源和测试版本以文件清单为准。
 
+### 三轮复现的协作案例
+
+答辩时先展示本例的冻结评测，再切到工作台的现场取证。评测编号为 **haa7fe88ea6**，同一份麒麟服务观测分别交给独立专员和收到协调消息的专员。两组的角色、证据与模型调用次数一致。三轮中独立组都保留「原因待查」，协作组都确认两个根因。
+
+| 步骤 | 展示内容 |
+|---|---|
+| 找到失败操作 | 服务状态 E3 显示失败。A2 记录读取 `snapshots/manifest.json` 返回 ENOENT，读取 `secrets/config` 返回 EACCES。 |
+| 查看协调消息 | 首轮原始记录中的 `operation_review_2_question` 把 `secrets/config` 的权限异常候选交给专员复核。 |
+| 从候选追到实际阻断点 | A3 的路径观测支持 `secrets` 目录阻断访问，也支持 `snapshots` 目录缺失。最终证据链为每个根因同时保留服务状态、失败操作和实际阻断点。 |
+
+[首轮逐案评分](validation_20261208/ablation/score.json) · [首轮原始记录](validation_20261208/ablation/predictions.zip) · [三轮汇总](validation_20261208/REPORT.md)
+
 ## 3. 被问到赛题要求时看哪里
 
 | 赛题要求 | 证据位置 |

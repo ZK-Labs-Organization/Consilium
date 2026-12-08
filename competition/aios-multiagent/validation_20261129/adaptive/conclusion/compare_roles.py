@@ -104,8 +104,8 @@ class MatchedRoleReplay(EvidenceReviewReplay):
 
 def summarize_repeats(root, numbers, arms):
     count = len(numbers)
-    runs = [json.loads((root / f"repeat-{i + 1:02d}" / "score.json").read_bytes())
-            for i in range(count)]
+    score_paths = [f"repeat-{number:02d}/score.json" for number in numbers]
+    runs = [json.loads((root / path).read_bytes()) for path in score_paths]
     cases = {row["case"] for row in runs[0]["rows"]}
     if any({row["case"] for row in report["rows"]} != cases for report in runs):
         raise ValueError("repeats must use the same case set")
@@ -119,7 +119,7 @@ def summarize_repeats(root, numbers, arms):
               "strict_correct": {arm: sum(row[arm] for row in per_case.values()) for arm in arms},
               "all_repeats_correct_cases": {
                   arm: sum(row[arm] == count for row in per_case.values()) for arm in arms},
-              "score_paths": [f"repeat-{i:02d}/score.json" for i in numbers]}
+              "score_paths": score_paths}
     with (root / "summary.json").open("x", encoding="utf-8") as stream:
         json.dump(result, stream, ensure_ascii=False, indent=2)
         stream.write("\n")
