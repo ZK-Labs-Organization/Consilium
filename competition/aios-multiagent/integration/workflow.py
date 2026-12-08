@@ -29,6 +29,7 @@ class Task:
     fn: object
     phase: str = "analysis"
     evidence_refs: tuple = ()
+    assigned_role: str | None = None
 
 
 class Runtime:
@@ -67,9 +68,11 @@ class Runtime:
             if isinstance(agent, ProcessAgentHandle):
                 agent.close()
 
-    def assign(self, capability, task_id=None):
+    def assign(self, capability, task_id=None, assigned_role=None):
         matches = sorted((agent for agent in self.agents.values()
-                          if capability in agent.capabilities), key=lambda agent: agent.agent_id)
+                          if capability in agent.capabilities
+                          and (assigned_role is None or agent.role == assigned_role)),
+                         key=lambda agent: agent.agent_id)
         if not matches:
             raise ValueError("missing capability: " + capability)
         available = [agent for agent in matches if not agent.busy]
@@ -102,7 +105,7 @@ class Runtime:
                                       selected=agent, reason="deterministic application aggregation; no LLM agent")
                         else:
                             try:
-                                agent = self.assign(task.capability, tid)
+                                agent = self.assign(task.capability, tid, task.assigned_role)
                             except ValueError as exc:
                                 self.state[tid] = "FAILED"
                                 self.emit("FAILED", task=tid, error=str(exc))

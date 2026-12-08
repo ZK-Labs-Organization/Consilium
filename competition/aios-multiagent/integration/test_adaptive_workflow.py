@@ -203,6 +203,12 @@ class AdaptiveWorkflowTests(TestCase):
         self.assertEqual(4, len(wave["model_tasks"]))
         self.assertEqual(4, sum(event["event"] == "START" and event.get("task") in wave["model_tasks"]
                                 for event in events))
+        routing = [event for event in events if event["event"] == "ROUTE"
+                   and event.get("task") in wave["model_tasks"]]
+        self.assertEqual(4, len(routing))
+        self.assertTrue(all(len(event["candidates"]) == 1 for event in routing))
+        self.assertCountEqual(["generalist", "log", "service", "safety"],
+                              [event["candidates"][0]["role"] for event in routing])
 
     def test_final_report_keeps_unverified_candidates_out_of_confirmed_roots(self):
         from adaptive_workflow import publishable_conclusion

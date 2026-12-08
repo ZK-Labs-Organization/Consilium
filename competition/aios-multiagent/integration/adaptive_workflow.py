@@ -409,7 +409,7 @@ class AdaptiveRun:
 
         self.emit("MODEL_ROUTE", task=phase, model=model)
         capability = "diagnosis" if actor == "generalist" else DOMAINS[actor][0]
-        return Task(phase, capability, (), work, phase=phase, evidence_refs=tuple(refs))
+        return Task(phase, capability, (), work, phase=phase, evidence_refs=tuple(refs), assigned_role=actor)
 
     def signals(self):
         disk = self.evidence.get("E1", {}).get("facts", {})
