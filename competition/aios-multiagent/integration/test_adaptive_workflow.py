@@ -1,5 +1,6 @@
 """Regression coverage for the four adaptive execution paths and their gates."""
 import json
+import os
 import tempfile
 import time
 from unittest import TestCase
@@ -173,6 +174,35 @@ class AdaptiveWorkflowTests(TestCase):
                 else:
                     self.assertFalse(final["root_candidates"])
                     self.assertNotIn("peer_review_ids", final)
+
+    def test_parallel_initial_review_uses_scoped_peer_evidence_and_preserves_verdict(self):
+        rows = [
+            {"operation_path": "/stage/config", "errno": 20,
+             "components": [{"path": "/stage", "mode": "-rw-r--r--"}]},
+            {"operation_path": "/queue/job", "errno": 2,
+             "components": [{"path": "/queue", "missing": True}]},
+        ]
+        request = {"target_unit": "demo.service", "domains": ["disk", "log", "service", "safety"],
+                   "model_calls": 8, "output_tokens": 3072}
+        claims = {
+            "peer_log_to_service": [{"path": "/stage/config", "errno": 20, "evidence_ref": "E3"}],
+            "peer_service_to_safety": [{"path": "/queue/job", "errno": 2, "evidence_ref": "E3"}],
+        }
+        results = {}
+        for enabled in ("0", "1"):
+            with patch.dict(os.environ, {"AIOS_OVERLAP_INITIAL_REVIEW": enabled}):
+                report, tools, calls, _ = self.execute(
+                    request, failed=True, path_rows=rows, peer_claims=claims)
+            results[enabled] = report
+            self.assertEqual(4, len(tools))
+            self.assertEqual(4, len(calls))
+            self.assertEqual("supported", report["final"]["cause_status"])
+        self.assertEqual(results["0"]["final"]["root_candidates"], results["1"]["final"]["root_candidates"])
+        events = results["1"]["events"]
+        wave = next(event for event in events if event["event"] == "INITIAL_REVIEW_OVERLAP")
+        self.assertEqual(4, len(wave["model_tasks"]))
+        self.assertEqual(4, sum(event["event"] == "START" and event.get("task") in wave["model_tasks"]
+                                for event in events))
 
     def test_final_report_keeps_unverified_candidates_out_of_confirmed_roots(self):
         from adaptive_workflow import publishable_conclusion

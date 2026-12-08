@@ -3,6 +3,7 @@ import argparse
 import errno
 from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import re
 import time
@@ -191,6 +192,7 @@ class AdaptiveRun:
         self.unit = request.target_unit
         self.identity = {}
         self.peer_review_enabled = False
+        self.early_peer_reviews = None
 
     def record(self, event):
         self.events.append(event)
@@ -457,7 +459,7 @@ class AdaptiveRun:
         if not self.evidence:
             return
         self.before_assessment()
-        assessment = self.assess(PRIMARY, "initial_assessment")
+        assessment = self.initial_assessment()
         wave = 0
         while wave < FOLLOWUP_LIMIT:
             requested, _ = self.signals()
@@ -493,26 +495,15 @@ class AdaptiveRun:
         self.results["summary"] = {"assessment": assessment, "independent_review": reviewed,
                                    "needs_human_review": bool(human), "limitations": self.limits}
 
-    def review_cross_domain(self):
-        summary = self.results.get("summary", {})
-        assessment = summary.get("assessment")
-        service = self.evidence.get("E3", {})
-        if (not assessment or service.get("facts", {}).get("unit_state") != "failed"
-                or not set(DOMAINS) <= self.agents.keys()
-                or not {"E1", "E2", "E3", "E4"} <= self.evidence.keys()):
-            return
-        if not self.can_infer(len(PEER_REVIEWS)):
-            self.limit("peer_review_budget")
-            summary["needs_human_review"] = True
-            return
+    def peer_inputs_ready(self):
+        return (self.evidence.get("E3", {}).get("facts", {}).get("unit_state") == "failed"
+                and set(DOMAINS) <= self.agents.keys()
+                and {"E1", "E2", "E3", "E4"} <= self.evidence.keys())
 
-        proposals = []
-        review_ids = []
-        review_tasks = []
-        review_context = []
-        before = self.conclusion(assessment)
+    def plan_cross_domain_reviews(self, suffix=""):
+        review_tasks, review_context = [], []
         for sender, receiver, refs, question in PEER_REVIEWS:
-            task = f"peer_{sender}_to_{receiver}"
+            task = f"peer_{sender}_to_{receiver}{suffix}"
             scoped = {ref: self.evidence[ref] for ref in refs}
             fingerprints = {ref: row["raw_sha256"] for ref, row in scoped.items()}
             self.exchange(sender, receiver, task, refs, "question",
@@ -522,12 +513,70 @@ class AdaptiveRun:
                 review_tasks.append(plan)
             review_context.append((sender, receiver, task, refs, fingerprints))
 
-        receivers = tuple(receiver for _, receiver, *_ in review_context)
-        results = self.tasks(review_tasks, receivers, min(self.workers, len(receivers))) if review_tasks else {}
+        return review_tasks, review_context
+
+    def initial_assessment(self):
+        rows = self.evidence.get("E3", {}).get("model_input", {}).get("path_evidence", [])
+        extra_actions, conflict = self.signals()
+        overlap = (os.environ.get("AIOS_OVERLAP_INITIAL_REVIEW") == "1"
+                   and self.peer_review_enabled and self.workers >= 4
+                   and self.request.risk == "low" and self.peer_inputs_ready()
+                   and not extra_actions and not conflict and len(rows) == 2
+                   and all(row["errno"] in (errno.ENOENT, errno.ENOTDIR)
+                           and observed_blocker(row["errno"], row["operation_path"], "unknown", row["components"], None)
+                           for row in rows)
+                   and self.can_infer(1 + 2 * len(PEER_REVIEWS)))
+        if not overlap:
+            return self.assess(PRIMARY, "initial_assessment")
+
+        initial = self.assessment_task(PRIMARY, "initial_assessment")
+        if initial is None:
+            return None
+        tasks, context = self.plan_cross_domain_reviews()
+        actors = ("generalist", *(receiver for _, receiver, *_ in context))
+        self.emit("INITIAL_REVIEW_OVERLAP", task="diagnosis", model_tasks=[initial.id, *(task.id for task in tasks)])
+        results = self.tasks([initial, *tasks], actors, self.workers)
+        self.early_peer_reviews = (context, results)
+        assessment = results.get(initial.id)
+        if not assessment:
+            self.limit("primary_assessment_failed")
+        return assessment
+
+    def review_versions_match(self, fingerprints):
+        return all(self.evidence.get(key, {}).get("raw_sha256") == version
+                   for key, version in fingerprints.items())
+
+    def review_cross_domain(self):
+        summary = self.results.get("summary", {})
+        assessment = summary.get("assessment")
+        if not assessment or not self.peer_inputs_ready():
+            return
+
+        reused = self.early_peer_reviews
+        suffix = ""
+        if reused is not None and not all(self.review_versions_match(fingerprints)
+                                          for *_, fingerprints in reused[0]):
+            self.emit("PEER_REVIEW_VERSION_CHANGED", task="diagnosis")
+            reused = None
+            suffix = "_fresh"
+        if reused is None:
+            if not self.can_infer(len(PEER_REVIEWS)):
+                self.limit("peer_review_budget")
+                summary["needs_human_review"] = True
+                return
+            tasks, review_context = self.plan_cross_domain_reviews(suffix)
+            receivers = tuple(receiver for _, receiver, *_ in review_context)
+            results = self.tasks(tasks, receivers, min(self.workers, len(receivers))) if tasks else {}
+        else:
+            review_context, results = reused
+
+        proposals = []
+        review_ids = []
+        before = self.conclusion(assessment)
+        service = self.evidence["E3"]
         for sender, receiver, task, refs, fingerprints in review_context:
             report = results.get(task)
-            current = all(self.evidence[key]["raw_sha256"] == version
-                          for key, version in fingerprints.items())
+            current = self.review_versions_match(fingerprints)
             self.exchange(receiver, sender, task, refs, "reply", {
                 "report": report or {"summary": "复核未返回可用结论。"},
                 "evidence_versions": fingerprints, "current_evidence": current, "review_valid": bool(report),
