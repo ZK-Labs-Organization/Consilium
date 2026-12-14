@@ -19,6 +19,7 @@ const roleInfo = {
   generalist: {label: "主诊断", short: "诊", capability: "证据汇总与复核"},
 };
 const taskLabels = {
+  diagnosis: "诊断汇总",
   disk: "磁盘取证", log: "日志取证", service: "服务取证", safety: "策略取证",
   disk_to_log: "磁盘 → 日志", log_to_service: "日志 → 服务",
   service_to_safety: "服务 → 安全", summary: "汇总诊断",
@@ -163,7 +164,7 @@ async function api(path, options) {
 
 function eventCategory(event) {
   if (event.event === "MESSAGE") return "message";
-  if (event.event === "EVIDENCE") return "evidence";
+  if (event.event === "EVIDENCE" || event.event === "EVIDENCE_VERIFICATION") return "evidence";
   if (event.event === "MODEL_RESPONSE" && event.success === false) return "error";
   if (event.event === "MODEL_VALIDATION" && ["REJECTED", "RESPONSE_ERROR", "NOT_EVALUATED"].includes(event.validation_status)) return "error";
   if (event.event.startsWith("MODEL_")) return "model";
@@ -310,7 +311,10 @@ function renderAgents(report, events) {
   const evidence = events.filter((event) => event.evidence).map((event) => event.evidence);
   const html = Object.entries(roleInfo).filter(([role]) => adaptive ? activeRoles.has(role) : role !== "generalist").map(([role, info]) => {
     const state = roleStatus[role] || "PENDING";
-    const analysis = role === "generalist" ? report?.final?.summary : report?.analyses?.[role]?.summary;
+    const verification = report?.final?.evidence_verification;
+    const analysis = role === "generalist"
+      ? (verification ? "后置证据校验：" + (verificationReasons[verification.reason] || verification.reason) : report?.final?.summary)
+      : report?.analyses?.[role]?.summary;
     const evidenceItem = evidence.find((item) => item.role === role);
     const summary = analysis || (evidenceItem
       ? "已完成 " + evidenceItem.id + " 取证，等待汇总分析。"
@@ -527,7 +531,7 @@ function renderResult(snapshot, evidence, pairedReviews, callStats) {
     ' · ' + escapeHtml(verificationReasons[verification.reason] || verification.reason) + '</p>' +
     '<details><summary>查看模型原始候选与校验记录</summary>' +
     '<p>模型原始候选：' + escapeHtml(safeArray(verification.model_candidates).map(item => item.path + " (" + item.errno + ")").join("；") || "无") +
-    '</p><p>校验未增加模型调用</p><p class="result-audit">输入 SHA-256 · ' + escapeHtml(verification.input_sha256) +
+    '</p><p>模型原始说明：' + escapeHtml(final.summary || '无') + '</p><p>校验未增加模型调用</p><p class="result-audit">输入 SHA-256 · ' + escapeHtml(verification.input_sha256) +
     '</p></details></section>' : '';
   const conclusionHtml = target?.unit ? '<section class="result-description"><p>目标服务 ' +
     escapeHtml(target.unit) + ' · ' + escapeHtml(states[target.status] || states.unknown) + '</p><p>' +
@@ -541,8 +545,8 @@ function renderResult(snapshot, evidence, pairedReviews, callStats) {
     '</section>' : '';
   const html = '<div class="finding-label ' + (status === "passed" ? "needs-review" : "") + '">' + escapeHtml(label) + "</div>" +
     '<div class="result-label">' + escapeHtml(title) + "</div>" +
-    conclusionHtml + verificationHtml + '<p class="result-description">' +
-    escapeHtml(target?.unit && final.summary ? "模型分析：" + explanation : explanation) + "</p>" +
+    conclusionHtml + verificationHtml + (verification ? "" : '<p class="result-description">' +
+    escapeHtml(target?.unit && final.summary ? "模型分析：" + explanation : explanation) + "</p>") +
     strategyHtml + rootsHtml + planHtml + scenarioAudit +
     '<div class="result-facts">' + facts + "</div>" +
     '<div class="result-links">' + refs(evidenceLinks, "evidence") + refs(messageIds, "message") + "</div>" +
