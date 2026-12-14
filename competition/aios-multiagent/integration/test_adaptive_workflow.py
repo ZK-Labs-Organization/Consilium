@@ -41,7 +41,7 @@ class AdaptiveWorkflowTests(TestCase):
                 elif action == "service_detail":
                     business = {"tool": "service-status", "success": True,
                                 "output": f"{params['unit']}\nActive: {'failed' if failed else 'active'}",
-                                **({"path_evidence": list(path_rows)} if path_rows else {})}
+                                **({"path_evidence_source": "unit_invocation_stderr", "path_evidence": list(path_rows)} if path_rows else {})}
                 else:
                     business = {"tool": "systemd-failed", "success": True,
                                 "output": "\u25cf demo.service loaded failed failed demo" if failed else ""}
@@ -115,13 +115,13 @@ class AdaptiveWorkflowTests(TestCase):
         runner = AdaptiveRun("http://127.0.0.1", DiagnosticRequest(target_unit="demo.service"))
         rows = [
             {"operation_path": "/stage/config", "errno": 20,
-             "components": [{"path": "/stage", "mode": "-rw-r--r--"}]},
+             "components": [{"path": "/", "mode": "drwxr-xr-x"}, {"path": "/stage", "mode": "-rw-r--r--"}]},
             {"operation_path": "/queue/job", "errno": 2,
-             "components": [{"path": "/queue", "missing": True}]},
+             "components": [{"path": "/", "mode": "drwxr-xr-x"}, {"path": "/queue", "missing": True}]},
         ]
         service = {"id": "E3", "source_scope": "service_detail",
                    "facts": {"unit_state": "failed", "directory_failure_observed": True},
-                   "model_input": {"path_evidence": rows}}
+                   "model_input": {"path_evidence_source": "unit_invocation_stderr", "path_evidence": rows}}
         runner.evidence = {"E3": service, "E2": {"source_scope": "log"}}
         claims = [{"path": row["operation_path"], "errno": row["errno"], "evidence_ref": "E3"}
                   for row in rows]
@@ -143,9 +143,9 @@ class AdaptiveWorkflowTests(TestCase):
     def test_live_peer_reviews_promote_only_a_complete_cited_cause_chain(self):
         rows = [
             {"operation_path": "/stage/config", "errno": 20,
-             "components": [{"path": "/stage", "mode": "-rw-r--r--"}]},
+             "components": [{"path": "/", "mode": "drwxr-xr-x"}, {"path": "/stage", "mode": "-rw-r--r--"}]},
             {"operation_path": "/queue/job", "errno": 2,
-             "components": [{"path": "/queue", "missing": True}]},
+             "components": [{"path": "/", "mode": "drwxr-xr-x"}, {"path": "/queue", "missing": True}]},
         ]
         request = {"target_unit": "demo.service", "domains": ["disk", "log", "service", "safety"],
                    "model_calls": 8, "output_tokens": 3072}
@@ -178,9 +178,9 @@ class AdaptiveWorkflowTests(TestCase):
     def test_parallel_initial_review_uses_scoped_peer_evidence_and_preserves_verdict(self):
         rows = [
             {"operation_path": "/stage/config", "errno": 20,
-             "components": [{"path": "/stage", "mode": "-rw-r--r--"}]},
+             "components": [{"path": "/", "mode": "drwxr-xr-x"}, {"path": "/stage", "mode": "-rw-r--r--"}]},
             {"operation_path": "/queue/job", "errno": 2,
-             "components": [{"path": "/queue", "missing": True}]},
+             "components": [{"path": "/", "mode": "drwxr-xr-x"}, {"path": "/queue", "missing": True}]},
         ]
         request = {"target_unit": "demo.service", "domains": ["disk", "log", "service", "safety"],
                    "model_calls": 8, "output_tokens": 3072}

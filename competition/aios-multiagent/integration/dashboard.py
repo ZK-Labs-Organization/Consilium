@@ -35,7 +35,8 @@ def public_event(event):
                  "call_id", "role", "success", "duration_seconds", "error_type",
                  "validation_status", "reconstructed", "capability", "evidence_refs", "dependencies",
                  "selected", "candidates", "reason", "error", "mode", "model", "resources",
-                 "peer_review_ids", "candidates_before", "candidates_after", "evidence_versions")
+                 "peer_review_ids", "candidates_before", "candidates_after", "evidence_versions",
+                 "verification_status", "input_sha256")
     if "evidence" in event:
         row["evidence"] = fields(event["evidence"], "id", "role", "collected_from",
                                  "collected_until", "raw_sha256", "facts", "source_scope")
@@ -66,7 +67,7 @@ def public_report(report):
                         "confirmed_root_causes", "evidence_quality", "write_authorized",
                         "fixture_root_cause_chain", "proposed_plan", "summary", "needs_human_review",
                         "observed_target", "cause_status", "root_candidates", "evidence_chain", "cause_origin",
-                        "peer_review_ids"),
+                        "peer_review_ids", "evidence_verification"),
         "scenario_score": fields(score, "scenario_pass", "overall_fact_accuracy", "agent_fact_accuracy",
                                   "agents", "review_scores", "final_root_cause_correct",
                                   "plan_dependencies_correct", "plan_write_gates_correct",

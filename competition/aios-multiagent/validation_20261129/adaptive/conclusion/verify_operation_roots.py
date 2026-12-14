@@ -7,68 +7,7 @@ from pathlib import Path, PurePosixPath
 
 from compare_conclusion import COOPERATIVE_ARM, FULL_ROLE_ARMS, decode_response
 from capture_batch import write
-from path_evidence import observed_blocker
-
-
-def readonly_mount_for(target, observations):
-    target_path = PurePosixPath(target)
-    matches = []
-    for observation in observations:
-        if observation["operation_path"] != target:
-            continue
-        fields = observation["mount"].split(maxsplit=3)
-        if len(fields) != 4 or not fields[0].startswith("/"):
-            return None
-        path = PurePosixPath(fields[0])
-        if path not in (target_path, *target_path.parents):
-            return None
-        modes = set(fields[3].split(",")) & {"ro", "rw"}
-        if len(modes) != 1:
-            return None
-        matches.append((path, "ro" in modes))
-    if not matches:
-        return None
-    depth = max(len(path.parts) for path, _ in matches)
-    deepest = {(path, readonly) for path, readonly in matches if len(path.parts) == depth}
-    if len(deepest) != 1:
-        return None
-    path, readonly = deepest.pop()
-    return str(path) if readonly else None
-
-
-def verify_one(operation, candidate, evidence):
-    targets = operation.get("paths", [])
-    code = operation.get("errno")
-    if len(targets) != 1 or candidate["errno"] != code or candidate["evidence_ref"] not in evidence:
-        return None
-    target = targets[0]
-    path = PurePosixPath(target)
-    if not path.is_absolute() or ".." in path.parts or str(path) != target:
-        return None
-    if code == errno.EROFS:
-        blocker = readonly_mount_for(target, evidence.get("A1", []))
-        ref, field = "A1", "mount_ref"
-    elif code in (errno.EACCES, errno.ENOENT, errno.ENOTDIR):
-        rows = [row["components"] for row in evidence.get("A3", []) if row["operation_path"] == target]
-        if len(rows) != 1:
-            return None
-        components = rows[0]
-        lineage = [str(part) for part in (*reversed(path.parents), path)]
-        paths = [item["path"] for item in components]
-        if paths != lineage[:len(paths)]:
-            return None
-        blocker = observed_blocker(code, target, operation["action"], components,
-                                   evidence["E3"].get("effective_user"))
-        ref, field = "A3", "path_ref"
-    else:
-        return None
-    if blocker is None or candidate["path"] not in (target, blocker):
-        return None
-    return (
-        {"path": blocker, "errno": code, "evidence_ref": ref},
-        {"path": blocker, "operation_path": target, "errno": code,
-         "status_ref": "E3", "operation_ref": "A2", field: ref},
-    )
+from evidence_verifier import readonly_mount_for, verify_one
 
 
 def user_payload(call):

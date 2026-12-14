@@ -14,7 +14,8 @@ import requests
 from agents import create_agent_team
 from live_workflow import ROLES, digest, observation
 from model_resources import PRIMARY, SECONDARY
-from path_evidence import observed_blocker, path_chain
+from path_evidence import observed_blocker
+from evidence_verifier import verify_live_conclusion
 from probe import checked
 from role_access import register_agent_team, valid_service_unit
 from workflow import Runtime, Task
@@ -603,7 +604,7 @@ class AdaptiveRun:
                         if candidate["errno"] == error and candidate["path"] in (path, blocker)]
             if not matching:
                 return
-            candidates[blocker, error] = {**matching[0][1], "path": blocker}
+            candidates[blocker, error] = dict(matching[0][1])
             review_ids.extend(reply_id for reply_id, _ in matching)
         proposed = {
             **assessment, "state": "sufficient", "followup": [],
@@ -630,59 +631,7 @@ class AdaptiveRun:
         service = self.evidence.get("E3", {})
         pending = self.pending_evidence(assessment)
         final = diagnostic_conclusion(self.unit, service, assessment, pending, self.evidence)
-        if service.get("facts", {}).get("directory_failure_observed"):
-            rows = service["model_input"].get("path_evidence", [])
-            proposed = final["root_candidates"]
-            if any(item["evidence_ref"] != "E3" for item in proposed):
-                final["cause_status"] = "unresolved"
-                return final
-
-            if (assessment and not pending and final["observed_target"]["status"] == "failed"
-                    and assessment["state"] == "sufficient"):
-                corrections = {}
-                for row in rows:
-                    target, error = row["operation_path"], row["errno"]
-                    if error in (errno.ENOENT, errno.ENOTDIR):
-                        blocker = observed_blocker(error, target, "unknown", row["components"], None)
-                        if blocker:
-                            corrections[target, error] = blocker
-                corrected = []
-                for item in proposed:
-                    path = corrections.get((item["path"], item["errno"]), item["path"])
-                    candidate = {**item, "path": path}
-                    if candidate not in corrected:
-                        corrected.append(candidate)
-                # Preserve the single-operation fallback for a directly observed blocker.
-                if not proposed and len(rows) == 1 and corrections:
-                    (_, error), blocker = next(iter(corrections.items()))
-                    corrected = [{"path": blocker, "errno": error, "evidence_ref": "E3"}]
-                if corrected != proposed:
-                    final["root_candidates"] = corrected
-                    final["cause_origin"] = "validated_path_observation"
-                if corrected:
-                    operations = [{"paths": [row["operation_path"]], "errno": row["errno"], "action": "unknown"}
-                                  for row in rows]
-                    chain = path_chain(corrected, operations,
-                                       {row["operation_path"]: row["components"] for row in rows},
-                                       None, "E3", "E3", "E3")
-                    final["evidence_chain"] = chain
-                    final["cause_status"] = "supported" if chain else "unresolved"
-            return final
-        if final["cause_status"] != "supported":
-            return final
-        for candidate in final["root_candidates"]:
-            observation = self.evidence[candidate["evidence_ref"]]
-            rendered = json.dumps(observation["model_input"], ensure_ascii=False)[:3200]
-            pattern = r"(?<![\w/-])" + re.escape(candidate["path"]) + r"(?=$|[^\w.-])"
-            if observation["source_scope"] == "service_detail":
-                # The service header can list ExecStart paths even when the cause is unobserved.
-                _, _, rendered = observation["model_input"].get("output", "").partition("\n\n")
-            elif not (self.unit and self.unit in rendered):
-                rendered = ""
-            if not re.search(pattern, rendered):
-                final["cause_status"] = "unresolved"
-                break
-        return final
+        return verify_live_conclusion(final, assessment or {}, service, pending)
 
     def report(self):
         try:
@@ -692,6 +641,11 @@ class AdaptiveRun:
             summary = self.results.get("summary", {})
             assessment = summary.get("assessment") or {}
             conclusion = publishable_conclusion(self.conclusion(assessment), assessment.get("summary"))
+            verification = conclusion["evidence_verification"]
+            self.emit("EVIDENCE_VERIFICATION", task="diagnosis",
+                      verification_status=verification["status"], reason=verification["reason"],
+                      input_sha256=verification["input_sha256"],
+                      evidence_refs=["E3"] if "E3" in self.evidence else [])
             cited = list(assessment.get("evidence_refs", []))
             if conclusion.get("cause_origin") == "validated_path_observation" and "E3" not in cited:
                 cited.append("E3")

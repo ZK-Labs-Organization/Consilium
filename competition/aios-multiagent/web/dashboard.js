@@ -1,3 +1,14 @@
+const verificationReasons = {
+  complete_operation_chain: "全部失败操作都有对应证据",
+  target_healthy: "目标服务正常，无需归因",
+  target_unobserved: "尚未观测到目标状态",
+  assessment_incomplete: "诊断未完成或仍有待取证项",
+  no_model_candidates: "模型尚未提出候选原因",
+  incomplete_evidence: "缺少可核对的操作与路径证据",
+  operation_not_uniquely_supported: "存在缺失、冲突或不支持的操作证据",
+  uncorroborated_candidate: "候选原因包含证据未支持的对象"
+};
+
 const $ = (id) => document.getElementById(id);
 
 const roleInfo = {
@@ -13,6 +24,7 @@ const taskLabels = {
   service_to_safety: "服务 → 安全", summary: "汇总诊断",
 };
 const eventLabels = {
+  EVIDENCE_VERIFICATION: "后置证据校验",
   RUN_STARTED: "提交运行", ROUTE: "任务分派", START: "开始执行",
   STRATEGY: "选择诊断策略", STRATEGY_LIMIT: "资源或证据限制", MODEL_ROUTE: "选择模型", PEER_CAUSE_ACCEPTED: "跨角色复核更新根因", RESOURCE_DECISION: "检查模型资源",
   SUCCEEDED: "子任务完成", FAILED: "子任务失败", BLOCKED: "依赖未满足",
@@ -160,6 +172,7 @@ function eventCategory(event) {
 }
 
 function eventDescription(event) {
+  if (event.event === "EVIDENCE_VERIFICATION") return verificationReasons[event.reason] || event.reason;
   if (event.event === "STRATEGY") return [event.mode, event.reason].filter(Boolean).join(" · ");
   if (event.event === "MODEL_ROUTE") return event.model || "";
   if (event.event === "PEER_CAUSE_ACCEPTED") {
@@ -506,8 +519,16 @@ function renderResult(snapshot, evidence, pairedReviews, callStats) {
   const evidenceChain = safeArray(final.evidence_chain);
   const chainHtml = evidenceChain.length ? '<ul class="root-cause-list">' + evidenceChain.map(item =>
     '<li>' + escapeHtml("失败操作路径 " + item.operation_path + " · 致因对象 " + item.path) +
-    ' · ' + refs([...new Set([item.status_ref, item.operation_ref, item.path_ref].filter(Boolean))], "evidence") +
+    ' · ' + refs([...new Set([item.status_ref, item.operation_ref, item.path_ref, item.mount_ref].filter(Boolean))], "evidence") +
     '</li>').join('') + '</ul>' : '';
+  const verification = final.evidence_verification;
+  const verificationHtml = verification ? '<section class="result-description"><p>后置证据校验 · ' +
+    escapeHtml(({verified: "已通过", rejected: "待补证据", not_applicable: "无需归因"})[verification.status] || "待核对") +
+    ' · ' + escapeHtml(verificationReasons[verification.reason] || verification.reason) + '</p>' +
+    '<details><summary>查看模型原始候选与校验记录</summary>' +
+    '<p>模型原始候选：' + escapeHtml(safeArray(verification.model_candidates).map(item => item.path + " (" + item.errno + ")").join("；") || "无") +
+    '</p><p>校验未增加模型调用</p><p class="result-audit">输入 SHA-256 · ' + escapeHtml(verification.input_sha256) +
+    '</p></details></section>' : '';
   const conclusionHtml = target?.unit ? '<section class="result-description"><p>目标服务 ' +
     escapeHtml(target.unit) + ' · ' + escapeHtml(states[target.status] || states.unknown) + '</p><p>' +
     escapeHtml(causeStates[final.cause_status] || causeStates.unresolved) +
@@ -520,7 +541,7 @@ function renderResult(snapshot, evidence, pairedReviews, callStats) {
     '</section>' : '';
   const html = '<div class="finding-label ' + (status === "passed" ? "needs-review" : "") + '">' + escapeHtml(label) + "</div>" +
     '<div class="result-label">' + escapeHtml(title) + "</div>" +
-    conclusionHtml + '<p class="result-description">' +
+    conclusionHtml + verificationHtml + '<p class="result-description">' +
     escapeHtml(target?.unit && final.summary ? "模型分析：" + explanation : explanation) + "</p>" +
     strategyHtml + rootsHtml + planHtml + scenarioAudit +
     '<div class="result-facts">' + facts + "</div>" +

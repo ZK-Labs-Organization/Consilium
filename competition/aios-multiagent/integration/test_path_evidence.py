@@ -57,6 +57,7 @@ drwxr-xr-x root root work
                       [{"path": symptom, "errno": errno.ENOTDIR, "evidence_ref": "E3"}]}
         self.assertEqual("unresolved", run.conclusion(assessment)["cause_status"])
         service["facts"]["directory_failure_observed"] = True
+        service["model_input"]["path_evidence_source"] = "unit_invocation_stderr"
         service["model_input"]["path_evidence"] = [
             {"operation_path": symptom, "errno": errno.ENOTDIR,
              "components": [{"path": parent, "mode": "-rw-r--r--", "owner": "app"}]}]
@@ -82,8 +83,10 @@ drwxr-xr-x root root work
         self.assertEqual(final["evidence_chain"], public_report({"final": final})["final"]["evidence_chain"])
 
         observation_based = run.conclusion({**assessment, "root_candidates": []})
-        self.assertEqual("validated_path_observation", observation_based["cause_origin"])
-        self.assertEqual(parent, observation_based["root_candidates"][0]["path"])
+        self.assertEqual("unresolved", observation_based["cause_status"])
+        self.assertEqual("no_model_candidates", observation_based["evidence_verification"]["reason"])
+        self.assertFalse(observation_based["root_candidates"])
+        service["model_input"]["path_evidence_source"] = "unit_invocation_stderr"
         service["model_input"]["path_evidence"] = []
         unresolved = run.conclusion({**assessment, "root_candidates": []})
         self.assertEqual("unresolved", unresolved["cause_status"])
