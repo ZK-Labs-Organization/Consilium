@@ -8,6 +8,8 @@ Consilium 面向 Linux 服务故障与跨域运维排查。它按任务范围、
 
 现场集成的只读 HTTP 查询默认时限为 40 秒，可用 `THRESHCORE_TIMEOUT_SECONDS` 在 1–120 秒内覆盖。低风险、无证据冲突、完整双路径故障且预算足够时，默认同批调度初判与三组独立复核；`AIOS_OVERLAP_INITIAL_REVIEW=0` 可关闭。已请求的任一初始观测缺失时停止推理，保留其他已取得证据和预算限制并要求复核。Linux 固定 `df -h` 观测使用独立的 20 秒进程时限，超时不会自动重放命令。上述改动针对旧严格对照中的取证超时与阶段等待，不代表新的性能达标结论。
 
+配置 `THRESHCORE_SERVICE_EVIDENCE_DIR` 后，Linux 服务巡检通过一次固定 `systemctl show` 查询同时读取状态和 InvocationID，再读取对应调用的 stderr；不再单独发起 5 秒的身份查询。未配置该采集目录时仍使用原有 `systemctl status` 入口。查询失败、单元不匹配或必要属性缺失时拒绝发布有效状态。
+
 **评审入口** · [Consilium 诊断工作台](competition/aios-multiagent/web/) · [现场启动与演示](competition/aios-multiagent/DEMO_RUNBOOK.md)
 
 浏览器打开 `http://127.0.0.1:8766/` 后，可查看四角色任务图、并行取证、智能体问答和运行审计。工作台由 Consilium 的 Python 服务提供。真实 Linux 场景通过只读适配器调用 ThreshCore 取证 API。

@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
@@ -29,6 +30,8 @@ public class SystemdTool extends AbstractCommandExecutor {
 
     private static final Pattern SERVICE_NAME = Pattern.compile("^[a-zA-Z0-9@._\\-]{1,128}$");
     private static final int MAX_OUTPUT = 80_000;
+    private static final Set<String> ACTIVE_STATES = Set.of(
+            "active", "inactive", "activating", "deactivating", "failed", "reloading", "maintenance", "refreshing");
 
     private final ObjectMapper objectMapper;
     private final MinPrivilegeExecutor minPrivilegeExecutor;
@@ -46,6 +49,10 @@ public class SystemdTool extends AbstractCommandExecutor {
         this.minPrivilegeExecutor = minPrivilegeExecutor;
         this.serviceRestartTool = serviceRestartTool;
         this.opsPathPolicy = opsPathPolicy;
+    }
+
+    String evidenceDirectory() {
+        return System.getenv("THRESHCORE_SERVICE_EVIDENCE_DIR");
     }
 
     @Tool(name = "listFailedSystemdUnits",
@@ -86,6 +93,12 @@ public class SystemdTool extends AbstractCommandExecutor {
         List<String> cmd;
         if (OsRuntime.isWindows()) {
             cmd = List.of("sc", "query", svc.replace(".service", ""));
+        } else if (evidenceDirectory() != null && !evidenceDirectory().isBlank()) {
+            // Obtain status and the stderr binding in one bounded, read-only query.
+            // A second invocation lookup could time out independently of status.
+            cmd = List.of("systemctl", "show", unit,
+                    MinPrivilegeExecutor.SYSTEMD_OBSERVATION_PROPERTIES,
+                    "--no-pager");
         } else {
             cmd = List.of("systemctl", "status", unit, "--no-pager");
         }
@@ -114,24 +127,39 @@ public class SystemdTool extends AbstractCommandExecutor {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("tool", tool);
         body.put("command", String.join(" ", cmd));
+        boolean scopedShow = "service-status".equals(tool) && !OsRuntime.isWindows()
+                && "show".equals(cmd.get(1));
+        String invocationProperties = scopedShow ? r.output() : null;
         boolean ok = r.success() || (r.output() != null && !r.output().isBlank());
+        String out = r.output();
+        if (scopedShow) {
+            Map<String, String> properties = new LinkedHashMap<>();
+            if (out != null) {
+                out.lines().forEach(line -> {
+                    int separator = line.indexOf('=');
+                    if (separator > 0) properties.put(line.substring(0, separator), line.substring(separator + 1));
+                });
+            }
+            String state = properties.get("ActiveState");
+            ok = r.success() && cmd.get(2).equals(properties.get("Id"))
+                    && properties.get("LoadState") != null && !"not-found".equals(properties.get("LoadState"))
+                    && state != null && ACTIVE_STATES.contains(state);
+            out = ok ? cmd.get(2) + "\n Active: " + state + "\n\n" + out : "";
+        }
         body.put("success", ok);
         body.put("durationMs", System.currentTimeMillis() - start);
-        String out = r.output();
         if (out != null && out.length() > MAX_OUTPUT) {
             out = out.substring(0, MAX_OUTPUT) + "\n...[truncated]";
         }
         body.put("output", out != null ? out : "");
         if ("service-status".equals(tool) && !OsRuntime.isWindows()) {
             var observations = ServicePathEvidence.fromStatus(out, opsPathPolicy::isAllowedLogReadPath);
-            String directory = System.getenv("THRESHCORE_SERVICE_EVIDENCE_DIR");
+            String directory = evidenceDirectory();
             if (directory != null && !directory.isBlank() && out != null
                     && ServicePathEvidence.failedHeader(out) && observations.isEmpty()) {
                 String unit = cmd.get(2);
-                var identity = minPrivilegeExecutor.executeSafely(
-                        List.of("systemctl", "show", unit, "--property=InvocationID,ActiveState", "--no-pager"), 5000L);
-                String stderr = identity.success() ? ScopedUnitStderr.read(directory, unit, identity.output(),
-                        opsPathPolicy::isAllowedLogReadPath) : "";
+                String stderr = ScopedUnitStderr.read(directory, unit, invocationProperties,
+                        opsPathPolicy::isAllowedLogReadPath);
                 if (!stderr.isBlank()) {
                     observations = ServicePathEvidence.fromStatus(
                             out.split("\\R\\h*\\R", 2)[0] + "\n\n" + stderr, opsPathPolicy::isAllowedLogReadPath);

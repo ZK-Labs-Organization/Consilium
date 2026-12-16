@@ -20,6 +20,8 @@ import java.util.concurrent.ExecutorService;
 @Slf4j
 @Component
 public class MinPrivilegeExecutor extends AbstractCommandExecutor {
+    public static final String SYSTEMD_OBSERVATION_PROPERTIES =
+            "--property=Id,LoadState,ActiveState,SubState,Result,ExecMainCode,ExecMainStatus,InvocationID";
 
     private static final String DEFAULT_RUN_AS_USER = "award-agent";
 
@@ -167,7 +169,9 @@ public class MinPrivilegeExecutor extends AbstractCommandExecutor {
         }
         return command.subList(1, command.size()).equals(List.of("status", command.get(2), "--no-pager"))
                 || command.subList(1, command.size()).equals(
-                        List.of("show", command.get(2), "--property=InvocationID,ActiveState", "--no-pager"));
+                        List.of("show", command.get(2), "--property=InvocationID,ActiveState", "--no-pager"))
+                || command.subList(1, command.size()).equals(
+                        List.of("show", command.get(2), SYSTEMD_OBSERVATION_PROPERTIES, "--no-pager"));
     }
 
     @Override

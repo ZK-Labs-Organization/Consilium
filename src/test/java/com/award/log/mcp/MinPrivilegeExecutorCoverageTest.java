@@ -78,6 +78,8 @@ class MinPrivilegeExecutorCoverageTest {
         assertFalse(executor.requiresRootPrivilege(List.of("systemctl", "status", unit, "--no-pager")));
         assertFalse(executor.requiresRootPrivilege(List.of(
                 "systemctl", "show", unit, "--property=InvocationID,ActiveState", "--no-pager")));
+        assertFalse(executor.requiresRootPrivilege(List.of("systemctl", "show", unit,
+                "--property=Id,LoadState,ActiveState,SubState,Result,ExecMainCode,ExecMainStatus,InvocationID", "--no-pager")));
         assertFalse(executor.requiresRootPrivilege(List.of("systemctl", "--failed", "--no-pager", "--no-legend")));
         assertTrue(executor.requiresRootPrivilege(List.of("systemctl", "restart", unit)));
         assertTrue(executor.requiresRootPrivilege(List.of("systemctl", "status", "--unsafe.service", "--no-pager")));
