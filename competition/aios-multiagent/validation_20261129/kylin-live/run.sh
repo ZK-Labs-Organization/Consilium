@@ -115,7 +115,8 @@ if [[ -n "${KYLIN_SERVICE_PROBE:-}" ]]; then
   [[ "${KYLIN_LIVE_TIMING:-0}" == 1 ]] || exit 0
 fi
 if [[ -n "${KYLIN_COLLECTION_PROBE:-}" ]]; then
-  "$python" "$p/validation_20261216/collection_probe.py" --kernel "$kernel_url" --out "$out" --unit "$KYLIN_COLLECTION_PROBE"
+  read -r -a collection_widths <<< "${KYLIN_COLLECTION_WIDTHS:-4 1 2}"
+  "$python" "$p/validation_20261216/collection_probe.py" --kernel "$kernel_url" --out "$out" --unit "$KYLIN_COLLECTION_PROBE" --workers "${collection_widths[@]}"
 elif [[ -n "${KYLIN_CONTEST_CASES:-}" ]]; then
   export CONSILIUM_KERNEL_URL="$kernel_url" CONSILIUM_AUDIT_DIR="$out/dashboard"
   "$python" "$p/validation_20261129/kylin-live/contest_live_check.py" --cases "$KYLIN_CONTEST_CASES" --out "$out"

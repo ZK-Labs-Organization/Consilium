@@ -38,6 +38,16 @@ class LiveModelRetryContracts(unittest.TestCase):
 
 
 class RuntimeContracts(unittest.TestCase):
+    def test_model_queue_workers_require_isolated_stateless_model_route(self):
+        from model_resources import llm_queue_workers
+        for mode, isolated, stateful, expected in (
+                ("auto", True, False, 4), ("auto", False, False, 1), ("auto", True, True, 1),
+                ("1", True, False, 1), ("4", True, False, 4)):
+            self.assertEqual(expected, llm_queue_workers(mode, isolated=isolated, context_manager=stateful))
+        for mode, isolated, stateful in (("4", False, False), ("4", True, True), ("2", True, False)):
+            with self.assertRaises(ValueError):
+                llm_queue_workers(mode, isolated=isolated, context_manager=stateful)
+
     def test_live_timeout_default_and_explicit_overrides_remain_bounded(self):
         with patch.dict(os.environ, {}, clear=False):
             os.environ.pop("THRESHCORE_TIMEOUT_SECONDS", None)

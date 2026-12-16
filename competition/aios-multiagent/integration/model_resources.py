@@ -10,6 +10,16 @@ SECONDARY = "llama3.1:8b"
 SECONDARY_MIN_FREE_MIB = 6144
 
 
+def llm_queue_workers(mode, *, isolated, context_manager):
+    """Use independent queue consumers only on the isolated stateless route."""
+    if mode not in {"auto", "1", "4"}:
+        raise ValueError("AIOS_INTEGRATION_LLM_WORKERS must be auto, 1 or 4")
+    eligible = isolated and not context_manager
+    if mode == "4" and not eligible:
+        raise ValueError("Concurrent LLM dispatch requires isolated Ollama and stateless AIOS")
+    return 4 if mode == "4" or (mode == "auto" and eligible) else 1
+
+
 def gpu_free_mib():
     wsl_binary = Path("/usr/lib/wsl/lib/nvidia-smi")
     binary = shutil.which("nvidia-smi") or (str(wsl_binary) if wsl_binary.is_file() else None)
