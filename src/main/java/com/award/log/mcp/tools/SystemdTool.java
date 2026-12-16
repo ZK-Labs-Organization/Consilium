@@ -161,6 +161,9 @@ public class SystemdTool extends AbstractCommandExecutor {
                 String stderr = ScopedUnitStderr.read(directory, unit, invocationProperties,
                         opsPathPolicy::isAllowedLogReadPath);
                 if (!stderr.isBlank()) {
+                    String capturedOutput = out + "\n\n" + stderr;
+                    body.put("output", capturedOutput.length() > MAX_OUTPUT
+                            ? capturedOutput.substring(0, MAX_OUTPUT) + "\n...[truncated]" : capturedOutput);
                     observations = ServicePathEvidence.fromStatus(
                             out.split("\\R\\h*\\R", 2)[0] + "\n\n" + stderr, opsPathPolicy::isAllowedLogReadPath);
                     if (!observations.isEmpty()) {

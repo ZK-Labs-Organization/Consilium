@@ -40,6 +40,7 @@ class SystemdSingleObservationTest {
             JsonNode body = mapper.readTree(outer.path("data").asText());
             assertTrue(outer.path("success").asBoolean());
             assertTrue(body.path("output").asText().contains("Active: failed"));
+            assertTrue(body.path("output").asText().contains("cat: /fixture/config: No such file or directory"));
             assertTrue(body.path("command").asText().startsWith("systemctl show "));
             capture.verify(() -> ScopedUnitStderr.read(eq("/capture"), eq(UNIT), eq(properties), any()), times(1));
             verify(min, times(1)).executeSafely(QUERY, 30_000L);
