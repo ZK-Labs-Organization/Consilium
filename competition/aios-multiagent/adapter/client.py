@@ -90,9 +90,9 @@ class AdapterConfig:
 
 
     @staticmethod
-    def timeout_from_env() -> float:
+    def timeout_from_env(*, default: float = 15.0) -> float:
         try:
-            timeout = float(os.environ.get("THRESHCORE_TIMEOUT_SECONDS", "15"))
+            timeout = float(os.environ.get("THRESHCORE_TIMEOUT_SECONDS", str(default)))
         except ValueError as exc:
             raise AdapterError("THRESHCORE_TIMEOUT_SECONDS 必须是数字") from exc
         if not 1 <= timeout <= 120:

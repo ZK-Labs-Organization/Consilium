@@ -108,7 +108,9 @@ for _ in $(seq 1 50); do
   sleep 1
 done
 [[ -s "$out/kernel-status.json" ]]
-if [[ -n "${KYLIN_CONTEST_CASES:-}" ]]; then
+if [[ -n "${KYLIN_COLLECTION_PROBE:-}" ]]; then
+  "$python" "$p/validation_20261216/collection_probe.py" --kernel "$kernel_url" --out "$out" --unit "$KYLIN_COLLECTION_PROBE"
+elif [[ -n "${KYLIN_CONTEST_CASES:-}" ]]; then
   export CONSILIUM_KERNEL_URL="$kernel_url" CONSILIUM_AUDIT_DIR="$out/dashboard"
   "$python" "$p/validation_20261129/kylin-live/contest_live_check.py" --cases "$KYLIN_CONTEST_CASES" --out "$out"
 elif [[ "${KYLIN_LIVE_TIMING:-0}" == 1 ]]; then

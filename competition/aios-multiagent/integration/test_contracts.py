@@ -1,4 +1,5 @@
 import json
+import os
 import unittest
 from unittest.mock import Mock, patch
 from pathlib import Path
@@ -37,6 +38,18 @@ class LiveModelRetryContracts(unittest.TestCase):
 
 
 class RuntimeContracts(unittest.TestCase):
+    def test_live_timeout_default_and_explicit_overrides_remain_bounded(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("THRESHCORE_TIMEOUT_SECONDS", None)
+            self.assertEqual(40, AdapterConfig.timeout_from_env(default=40))
+            self.assertEqual(15, AdapterConfig.timeout_from_env())
+            os.environ["THRESHCORE_TIMEOUT_SECONDS"] = "23"
+            self.assertEqual(23, AdapterConfig.timeout_from_env(default=40))
+            for bad in ("nan", "inf", "121", "0", "invalid"):
+                os.environ["THRESHCORE_TIMEOUT_SECONDS"] = bad
+                with self.assertRaises(AdapterError):
+                    AdapterConfig.timeout_from_env(default=40)
+
     def test_failure_blocks_successor_and_keeps_independent_task(self):
         def fail(agent, results):
             raise RuntimeError("injected failure")

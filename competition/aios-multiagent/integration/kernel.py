@@ -40,6 +40,7 @@ GATEWAY = next(line.split()[2] for line in subprocess.check_output(
 BASE = os.environ.get("THRESHCORE_INTEGRATION_BASE", "http://127.0.0.1:18088/award-log")
 LINUX_MODE = os.environ.get("THRESHCORE_LINUX_MODE") == "1" or BASE == "http://127.0.0.1:8088/award-log"
 COALESCE_READ_CATALOG = os.environ.get("AIOS_COALESCE_READ_CATALOG", "1") == "1"
+BACKEND_TIMEOUT_SECONDS = AdapterConfig.timeout_from_env(default=40.0)
 LOG_PATH = os.environ.get("THRESHCORE_LOG_PATH", "/tmp/threshcore-g0/fixtures/logs/demo.log")
 FIXTURES = Path(os.environ.get("THRESHCORE_FIXTURE_ROOT", "/tmp/threshcore-g0/fixtures"))
 LINUX_ACTIONS = {"log", "log_detail", "service", "service_detail", "service_fixture", "policy",
@@ -122,7 +123,7 @@ def client():
                 raise RuntimeError("pre-provisioned ThreshCore integration account must be a standard non-admin user")
             cookie = "; ".join(f"{k}={v}" for k, v in _session.cookies.items())
             _client = ThreshCoreClient(AdapterConfig(
-                BASE, timeout_seconds=AdapterConfig.timeout_from_env(), session_cookie=cookie),
+                BASE, timeout_seconds=BACKEND_TIMEOUT_SECONDS, session_cookie=cookie),
                 coalesce_read_catalog=COALESCE_READ_CATALOG)
             event(kind="auth_session", auth_mode="preprovisioned_credentials")
         return _client
@@ -371,6 +372,7 @@ async def integration_status():
     return {"integration": "threshcore-readonly-v2-evidence", "kernel": "AIOS",
             "code_sha256": CODE_SHA256,
             "coalesce_read_catalog": COALESCE_READ_CATALOG,
+            "backend_timeout_seconds": BACKEND_TIMEOUT_SECONDS,
             "tools": ["threshcore/read_only"], "actions": ["catalog", "disk"] + (
                 sorted(LINUX_ACTIONS) if LINUX_MODE else []),
             "backend": BASE, "model_endpoint": MODEL_ENDPOINT, "tool_queue_workers": 4,

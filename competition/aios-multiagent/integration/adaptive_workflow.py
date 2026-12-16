@@ -459,6 +459,11 @@ class AdaptiveRun:
         self.collect(selected, "initial_task_dependencies")
         if not self.evidence:
             return
+        if "service_detail" in selected and "E3" not in self.evidence:
+            # Missing target observations cannot be repaired by model inference.
+            # Keep successful evidence and stop before spending any model budget.
+            self.limit("target_observation_unavailable")
+            return
         self.before_assessment()
         assessment = self.initial_assessment()
         wave = 0
@@ -519,7 +524,7 @@ class AdaptiveRun:
     def initial_assessment(self):
         rows = self.evidence.get("E3", {}).get("model_input", {}).get("path_evidence", [])
         extra_actions, conflict = self.signals()
-        overlap = (os.environ.get("AIOS_OVERLAP_INITIAL_REVIEW") == "1"
+        overlap = (os.environ.get("AIOS_OVERLAP_INITIAL_REVIEW", "auto") in {"1", "auto"}
                    and self.peer_review_enabled and self.workers >= 4
                    and self.request.risk == "low" and self.peer_inputs_ready()
                    and not extra_actions and not conflict and len(rows) == 2

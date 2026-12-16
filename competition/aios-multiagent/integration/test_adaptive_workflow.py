@@ -2,6 +2,7 @@
 import json
 import os
 import tempfile
+import threading
 import time
 from unittest import TestCase
 from unittest.mock import Mock, patch
@@ -17,7 +18,8 @@ from role_access import role_action_allowed, valid_service_unit
 
 class AdaptiveWorkflowTests(TestCase):
     def execute(self, request=None, *, failed=False, ready=True, review_followup=(),
-                model_failure=False, unhealthy_log=False, path_rows=(), peer_claims=None):
+                model_failure=False, unhealthy_log=False, path_rows=(), peer_claims=None, failed_actions=(),
+                model_gate=None):
         tool_calls, model_calls, agents = [], [], []
         fixture = {"ok": True, "provenance": {"kernel_sha256": "source"}}
 
@@ -28,6 +30,8 @@ class AdaptiveWorkflowTests(TestCase):
             def call_tool_query(self, tool, params, kernel):
                 action = params["action"]
                 tool_calls.append((self.role, action, params.get("unit")))
+                if action in failed_actions:
+                    return json.dumps({"ok": False, "error_type": "AdapterError", "error": "timeout"})
                 if action == "policy":
                     return json.dumps({**fixture, "data": {"platform": {"osName": "Linux"},
                         "integration_write_enabled": False, "tools": [
@@ -52,6 +56,8 @@ class AdaptiveWorkflowTests(TestCase):
                 model = payload["llms"][0]["name"]
                 model_calls.append((self.role, phase, model))
                 def invoke(_):
+                    if model_gate:
+                        model_gate(phase)
                     if model_failure and model == SECONDARY:
                         raise RuntimeError("secondary unavailable after reading telemetry")
                     return json.dumps({"summary": phase, "state": "sufficient", "evidence_refs": refs,
@@ -86,6 +92,18 @@ class AdaptiveWorkflowTests(TestCase):
         self.assertEqual("unresolved", report["final"]["cause_status"])
         self.assertTrue(report["final"]["needs_human_review"])
         self.assertIsNone(report["final"]["confirmed_root_cause"])
+
+    def test_target_timeout_stops_before_inference_and_preserves_other_observations(self):
+        report, tools, models, _ = self.execute(
+            {"target_unit": "demo.service", "domains": ["disk", "log", "service", "safety"]},
+            failed=True, failed_actions=("service_detail",))
+        self.assertEqual(4, len(tools))
+        self.assertFalse(models)
+        self.assertEqual({"E1", "E2", "E4"}, set(report["evidence"]))
+        self.assertEqual("failed", report["status"])
+        self.assertEqual("unknown", report["final"]["observed_target"]["status"])
+        self.assertTrue(report["final"]["needs_human_review"])
+        self.assertIn("target_observation_unavailable", [e.get("reason") for e in report["events"]])
 
     def test_only_cited_candidates_with_sufficient_evidence_get_supported_status(self):
         from adaptive_workflow import assessment_json, diagnostic_conclusion
@@ -209,6 +227,35 @@ class AdaptiveWorkflowTests(TestCase):
         self.assertTrue(all(len(event["candidates"]) == 1 for event in routing))
         self.assertCountEqual(["generalist", "log", "service", "safety"],
                               [event["candidates"][0]["role"] for event in routing])
+
+    def test_auto_overlap_dispatches_all_peers_before_initial_model_returns(self):
+        peers_started = threading.Event()
+        lock = threading.Lock()
+        seen = set()
+
+        def gate(phase):
+            if phase == "initial_assessment":
+                if not peers_started.wait(3):
+                    raise RuntimeError("independent peers were blocked behind the initial assessment")
+            elif phase.startswith("peer_"):
+                with lock:
+                    seen.add(phase)
+                    if len(seen) == 3:
+                        peers_started.set()
+
+        rows = [{"operation_path": "/stage/config", "errno": 20,
+                 "components": [{"path": "/stage", "mode": "-rw-r--r--"}]},
+                {"operation_path": "/missing/config", "errno": 2,
+                 "components": [{"path": "/missing", "missing": True}]}]
+        request = {"target_unit": "demo.service", "domains": ["disk", "log", "service", "safety"],
+                   "model_calls": 8, "output_tokens": 3072}
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("AIOS_OVERLAP_INITIAL_REVIEW", None)
+            report, _, calls, _ = self.execute(request, failed=True, path_rows=rows, model_gate=gate)
+        self.assertEqual(3, len(seen))
+        self.assertEqual(4, len(calls))
+        self.assertIn("INITIAL_REVIEW_OVERLAP", [event["event"] for event in report["events"]])
+        self.assertTrue(report["agents"]["generalist"]["llm_calls"][0]["success"])
 
     def test_final_report_keeps_unverified_candidates_out_of_confirmed_roots(self):
         from adaptive_workflow import publishable_conclusion
