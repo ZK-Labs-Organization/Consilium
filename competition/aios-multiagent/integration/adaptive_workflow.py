@@ -459,10 +459,15 @@ class AdaptiveRun:
         self.collect(selected, "initial_task_dependencies")
         if not self.evidence:
             return
-        if "service_detail" in selected and "E3" not in self.evidence:
-            # Missing target observations cannot be repaired by model inference.
-            # Keep successful evidence and stop before spending any model budget.
-            self.limit("target_observation_unavailable")
+        required_refs = {DOMAINS[ACTIONS[action][0]][1] for action in selected}
+        if required_refs - self.evidence.keys():
+            # Missing observations cannot be repaired by model inference.
+            # Preserve successful evidence and all earlier budget limitations.
+            self.limit("target_observation_unavailable"
+                       if "service_detail" in selected and "E3" not in self.evidence
+                       else "requested_observation_unavailable")
+            self.results["summary"] = {"assessment": None, "independent_review": None,
+                                       "needs_human_review": True, "limitations": list(self.limits)}
             return
         self.before_assessment()
         assessment = self.initial_assessment()

@@ -105,6 +105,16 @@ class AdaptiveWorkflowTests(TestCase):
         self.assertTrue(report["final"]["needs_human_review"])
         self.assertIn("target_observation_unavailable", [e.get("reason") for e in report["events"]])
 
+    def test_disk_timeout_does_not_spend_models_on_an_incomplete_requested_graph(self):
+        report, tools, models, _ = self.execute(
+            {"target_unit": "demo.service", "domains": ["disk", "log", "service", "safety"]},
+            failed=True, failed_actions=("disk",))
+        self.assertEqual(4, len(tools))
+        self.assertFalse(models)
+        self.assertEqual({"E2", "E3", "E4"}, set(report["evidence"]))
+        self.assertEqual("failed", report["status"])
+        self.assertIn("requested_observation_unavailable", [e.get("reason") for e in report["events"]])
+
     def test_only_cited_candidates_with_sufficient_evidence_get_supported_status(self):
         from adaptive_workflow import assessment_json, diagnostic_conclusion
 
