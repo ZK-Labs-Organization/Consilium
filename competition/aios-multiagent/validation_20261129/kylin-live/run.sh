@@ -108,6 +108,13 @@ for _ in $(seq 1 50); do
   sleep 1
 done
 [[ -s "$out/kernel-status.json" ]]
+if [[ -n "${KYLIN_EXPECTED_LLM_WORKERS:-}" ]]; then
+  "$python" - "$out/kernel-status.json" <<'PYLLM'
+import json, os, sys
+status = json.load(open(sys.argv[1]))
+assert status["llm_queue_workers"] == int(os.environ["KYLIN_EXPECTED_LLM_WORKERS"]), "unexpected LLM worker policy; skip inference"
+PYLLM
+fi
 if [[ -n "${KYLIN_SERVICE_PROBE:-}" ]]; then
   service_probe_args=(--kernel "$kernel_url" --out "$out" --cases "$KYLIN_SERVICE_PROBE")
   if [[ "${KYLIN_LIVE_TIMING:-0}" == 1 ]]; then service_probe_args+=(--prepare-model); fi
@@ -122,6 +129,7 @@ elif [[ -n "${KYLIN_CONTEST_CASES:-}" ]]; then
   "$python" "$p/validation_20261129/kylin-live/contest_live_check.py" --cases "$KYLIN_CONTEST_CASES" --out "$out"
 elif [[ "${KYLIN_LIVE_TIMING:-0}" == 1 ]]; then
   timing_args=(--pairs "${KYLIN_LIVE_PAIRS:-3}")
+  if [[ "${KYLIN_PARALLEL_FIRST:-0}" == 1 ]]; then timing_args+=(--parallel-first); fi
   if [[ "${KYLIN_LIVE_WARMUP:-0}" == 1 ]]; then timing_args+=(--warmup); fi
   if [[ -n "${KYLIN_LIVE_ORACLE:-}" ]]; then timing_args+=(--oracle "$KYLIN_LIVE_ORACLE"); fi
   "$python" "$p/validation_20261129/kylin-live/live_pair_timing.py" --kernel "$kernel_url" --output-dir "$out/pairs" "${timing_args[@]}"

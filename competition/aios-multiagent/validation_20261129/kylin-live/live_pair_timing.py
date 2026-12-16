@@ -70,6 +70,7 @@ def main():
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--pairs", type=int, choices=range(1, 13), default=3)
     parser.add_argument("--warmup", action="store_true")
+    parser.add_argument("--parallel-first", action="store_true")
     parser.add_argument("--oracle", type=Path, help="independently witnessed two-root live case")
     args = parser.parse_args()
     oracle = None
@@ -90,12 +91,14 @@ def main():
         write(args.output_dir / "protocol.json", {
             "oracle": oracle, "oracle_sha256": hashlib.sha256(raw).hexdigest(),
             "scope": "fresh live observations with a fixed independent correctness oracle",
-            "pairs_requested": args.pairs, "warmup": args.warmup,
+            "pairs_requested": args.pairs, "warmup": args.warmup, "parallel_first": args.parallel_first,
         })
     measurements = []
     warmup = None
     for pair in range(0 if args.warmup else 1, args.pairs + 1):
         order = (1, 4) if pair % 2 else (4, 1)
+        if args.parallel_first:
+            order = tuple(reversed(order))
         grouped = {}
         for workers in order:
             filename = f"pair-{pair:02d}-w{workers}.json"
