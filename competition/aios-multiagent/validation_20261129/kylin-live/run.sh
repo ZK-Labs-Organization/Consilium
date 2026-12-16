@@ -109,7 +109,9 @@ for _ in $(seq 1 50); do
 done
 [[ -s "$out/kernel-status.json" ]]
 if [[ -n "${KYLIN_SERVICE_PROBE:-}" ]]; then
-  "$python" "$p/validation_20261216/service_probe.py" --kernel "$kernel_url" --out "$out" --cases "$KYLIN_SERVICE_PROBE"
+  service_probe_args=(--kernel "$kernel_url" --out "$out" --cases "$KYLIN_SERVICE_PROBE")
+  if [[ "${KYLIN_LIVE_TIMING:-0}" == 1 ]]; then service_probe_args+=(--prepare-model); fi
+  "$python" "$p/validation_20261216/service_probe.py" "${service_probe_args[@]}"
   [[ "${KYLIN_LIVE_TIMING:-0}" == 1 ]] || exit 0
 fi
 if [[ -n "${KYLIN_COLLECTION_PROBE:-}" ]]; then

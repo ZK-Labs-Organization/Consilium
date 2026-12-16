@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "integration"))
 import requests
@@ -14,6 +15,7 @@ def main():
     parser.add_argument("--kernel", required=True)
     parser.add_argument("--cases", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--prepare-model", action="store_true")
     args = parser.parse_args()
     records = []
     for case in json.loads(args.cases.read_bytes()):
@@ -40,8 +42,22 @@ def main():
         finally:
             run.close(run.agents)
     (args.out / "service-probe.json").write_text(json.dumps(records, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    if not all(record["passed"] for record in records):
+    if not records or not all(record["passed"] for record in records):
         raise SystemExit("service collector probe failed; skip model timing")
+    if args.prepare_model:
+        session = requests.Session()
+        session.trust_env = False
+        started = time.time()
+        response = session.post(run.identity["model_endpoint"] + "/api/generate", json={
+            "model": "qwen2.5:7b", "prompt": "", "stream": False, "keep_alive": "15m"}, timeout=60)
+        response.raise_for_status()
+        loaded = response.json()
+        if not loaded.get("done") or loaded.get("eval_count", 0) != 0 or loaded.get("response"):
+            raise SystemExit("model preload unexpectedly generated output; skip timing")
+        (args.out / "model-preload.json").write_text(json.dumps({
+            "started_at": started, "finished_at": time.time(), "model": loaded.get("model"),
+            "done_reason": loaded.get("done_reason"), "eval_count": loaded.get("eval_count", 0),
+            "prompt_eval_count": loaded.get("prompt_eval_count", 0)}, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
