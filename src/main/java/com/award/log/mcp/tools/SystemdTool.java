@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 /**
@@ -72,7 +73,7 @@ public class SystemdTool extends AbstractCommandExecutor {
             cmd = List.of("systemctl", "--failed", "--no-pager", "--no-legend");
         }
         CommandResult r = minPrivilegeExecutor.executeSafely(cmd, 45_000L);
-        return wrap(OsRuntime.isWindows() ? "windows-service-anomaly" : "systemd-failed", cmd, r, start);
+        return wrap(OsRuntime.isWindows() ? "windows-service-anomaly" : "systemd-failed", cmd, r, start, null);
     }
 
     @Tool(name = "getServiceStatus",
@@ -102,8 +103,10 @@ public class SystemdTool extends AbstractCommandExecutor {
         } else {
             cmd = List.of("systemctl", "status", unit, "--no-pager");
         }
+        long commandStart = System.nanoTime();
         CommandResult r = minPrivilegeExecutor.executeSafely(cmd, 30_000L);
-        return wrap("service-status", cmd, r, start);
+        long commandMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - commandStart);
+        return wrap("service-status", cmd, r, start, commandMillis);
     }
 
     /** MCP HTTP 网关：operation = failed | status | restart */
@@ -123,7 +126,9 @@ public class SystemdTool extends AbstractCommandExecutor {
         };
     }
 
-    private String wrap(String tool, List<String> cmd, CommandResult r, long start) throws JsonProcessingException {
+    private String wrap(String tool, List<String> cmd, CommandResult r, long start, Long commandMillis)
+            throws JsonProcessingException {
+        long processingStart = System.nanoTime();
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("tool", tool);
         body.put("command", String.join(" ", cmd));
@@ -179,6 +184,10 @@ public class SystemdTool extends AbstractCommandExecutor {
             body.put("stderr", r.error());
         }
         long duration = System.currentTimeMillis() - start;
+        if (commandMillis != null) {
+            body.put("commandDurationMs", commandMillis);
+            body.put("processingDurationMs", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - processingStart));
+        }
         String dataJson = objectMapper.writeValueAsString(body);
         if (ok) {
             return McpToolResponses.success(objectMapper, dataJson, duration);

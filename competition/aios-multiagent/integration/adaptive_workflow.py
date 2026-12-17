@@ -79,6 +79,9 @@ def normalize_observation(domain, action, raw, unit):
         facts["pressure_mounts"] = [r["mountedOn"] for r in rows if int(r["usePercent"].rstrip("%")) >= 90]
         context = {"filesystems": rows}
     elif detailed_service:
+        # Performance counters stay in the raw receipt and out of model prompts.
+        context = {key: value for key, value in context.items()
+                   if key not in {"commandDurationMs", "processingDurationMs"}}
         match = re.search(r"^\s*Active:\s*(\w+)", context.get("output", "").split("\n\n", 1)[0], re.M)
         facts["unit_state"] = match.group(1) if match else "unknown"
         if facts["unit_state"] == "failed":
