@@ -279,6 +279,11 @@ class AdaptiveRun:
                 "collected_until": time.time(), "raw_sha256": checksum, "raw": raw,
                 "model_input": context, "facts": facts, "source_scope": action}
 
+    def prioritize_service_observation(self, actions):
+        return (os.environ.get("AIOS_PRIORITIZE_SERVICE_OBSERVATION") == "1"
+                and self.workers > 1 and self.request.risk == "low"
+                and {"disk", "service_detail"}.issubset(actions))
+
     def collect(self, names, reason):
         pending = []
         for name in dict.fromkeys(names):
@@ -304,6 +309,10 @@ class AdaptiveRun:
         self.ensure_agents(("generalist", *roles))
         self.strategy(reason)
         planned = []
+        service_first = self.prioritize_service_observation({action for _, _, action in pending})
+        if service_first:
+            self.emit("SERVICE_OBSERVATION_PRIORITY", task="service_detail", evidence_refs=["E3"],
+                      reason="start disk observation after the target service observation returns")
         for task_id, domain, action in pending:
             capability, ref = DOMAINS[domain]
             if self.multi:
@@ -313,7 +322,8 @@ class AdaptiveRun:
             def work(agent, results, domain=domain, ref=ref, action=action):
                 return self.observe(agent, domain, ref, action)
 
-            planned.append(Task(task_id, capability, (), work, phase="collection", evidence_refs=(ref,)))
+            planned.append(Task(task_id, capability, (), work, phase="collection", evidence_refs=(ref,),
+                                after=("service_detail",) if service_first and action == "disk" else ()))
             self.attempted.add(action)
         self.tool_count += len(planned)
         observations = self.tasks(planned, roles, min(self.workers, len(roles)))
@@ -467,6 +477,10 @@ class AdaptiveRun:
         remaining = ("disk", "log", "service", "safety")
         self.tool_count += len(remaining)
         planned, review_context = [], {}
+        service_first = self.prioritize_service_observation({"disk", "service_detail"})
+        if service_first:
+            self.emit("SERVICE_OBSERVATION_PRIORITY", task="service", evidence_refs=["E3"],
+                      reason="start disk observation after the target service observation returns")
         for name in remaining:
             capability, ref = DOMAINS[name]
             action = "service_detail" if name == "service" else ACTIONS[name][1]
@@ -480,7 +494,8 @@ class AdaptiveRun:
                 return row
 
             planned.append(Task(name, capability, (), collect_one, phase="collection",
-                                evidence_refs=(ref,), assigned_role=name))
+                                evidence_refs=(ref,), assigned_role=name,
+                                after=("service",) if service_first and name == "disk" else ()))
             self.attempted.add("service_detail" if name == "service" else ACTIONS[name][1])
 
         def scoped_rows(results, refs):

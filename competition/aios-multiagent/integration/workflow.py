@@ -30,6 +30,7 @@ class Task:
     phase: str = "analysis"
     evidence_refs: tuple = ()
     assigned_role: str | None = None
+    after: tuple = ()  # Ordering only: the earlier task may fail.
 
 
 class Runtime:
@@ -52,7 +53,7 @@ class Runtime:
         self.state = {t.id: "PENDING" for t in tasks}
         done = set()
         while len(done) < len(tasks):
-            ready = [t for t in tasks if t.id not in done and set(t.deps) <= done]
+            ready = [t for t in tasks if t.id not in done and set(t.deps + t.after) <= done]
             if not ready:
                 raise ValueError("cyclic or missing dependency")
             done.update(t.id for t in ready)
@@ -98,7 +99,8 @@ class Runtime:
                     if any(self.state[d] in {"FAILED", "BLOCKED"} for d in task.deps):
                         self.state[tid] = "BLOCKED"
                         self.emit("BLOCKED", task=tid, dependencies=task.deps)
-                    elif all(self.state[d] == "SUCCEEDED" for d in task.deps):
+                    elif (all(self.state[d] == "SUCCEEDED" for d in task.deps)
+                          and all(self.state[d] in {"SUCCEEDED", "FAILED", "BLOCKED"} for d in task.after)):
                         if task.capability is None:
                             agent = "application-runtime"
                             self.emit("ROUTE", task=tid, capability=None, candidates=[],

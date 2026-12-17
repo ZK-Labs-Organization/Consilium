@@ -123,7 +123,9 @@ if [[ -n "${KYLIN_SERVICE_PROBE:-}" ]]; then
 fi
 if [[ -n "${KYLIN_COLLECTION_PROBE:-}" ]]; then
   read -r -a collection_widths <<< "${KYLIN_COLLECTION_WIDTHS:-4 1 2}"
-  "$python" "$p/validation_20261216/collection_probe.py" --kernel "$kernel_url" --out "$out" --unit "$KYLIN_COLLECTION_PROBE" --workers "${collection_widths[@]}"
+  comparison_args=()
+  if [[ "${KYLIN_COMPARE_SERVICE_PRIORITY:-0}" == 1 ]]; then comparison_args+=(--compare-service-priority); fi
+  "$python" "$p/validation_20261216/collection_probe.py" --kernel "$kernel_url" --out "$out" --unit "$KYLIN_COLLECTION_PROBE" --workers "${collection_widths[@]}" "${comparison_args[@]}"
 elif [[ -n "${KYLIN_CONTEST_CASES:-}" ]]; then
   export CONSILIUM_KERNEL_URL="$kernel_url" CONSILIUM_AUDIT_DIR="$out/dashboard"
   "$python" "$p/validation_20261129/kylin-live/contest_live_check.py" --cases "$KYLIN_CONTEST_CASES" --out "$out"

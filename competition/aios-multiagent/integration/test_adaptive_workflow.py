@@ -309,6 +309,18 @@ class AdaptiveWorkflowTests(TestCase):
             self.assertEqual({ref: report["evidence"][ref]["raw_sha256"] for ref in reply["evidence_refs"]},
                              reply["evidence_versions"])
 
+    def test_service_priority_releases_disk_even_when_the_target_query_fails(self):
+        with patch.dict(os.environ, {"AIOS_PRIORITIZE_SERVICE_OBSERVATION": "1",
+                                     "AIOS_PIPELINE_TARGET_REVIEW": "0"}):
+            report, tools, models, _ = self.execute(
+                {"target_unit": "demo.service", "domains": ["disk", "log", "service", "safety"]},
+                failed=True, failed_actions=("service_detail",))
+        events = [(event["event"], event.get("task")) for event in report["events"]]
+        self.assertLess(events.index(("FAILED", "service_detail")), events.index(("START", "disk")))
+        self.assertEqual(4, len(tools))
+        self.assertEqual(0, len(models))
+        self.assertEqual({"E1", "E2", "E4"}, set(report["evidence"]))
+
     def test_final_report_keeps_unverified_candidates_out_of_confirmed_roots(self):
         from adaptive_workflow import publishable_conclusion
 
