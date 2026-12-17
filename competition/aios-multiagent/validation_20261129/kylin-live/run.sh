@@ -130,6 +130,7 @@ elif [[ -n "${KYLIN_CONTEST_CASES:-}" ]]; then
 elif [[ "${KYLIN_LIVE_TIMING:-0}" == 1 ]]; then
   timing_args=(--pairs "${KYLIN_LIVE_PAIRS:-3}")
   if [[ "${KYLIN_PARALLEL_FIRST:-0}" == 1 ]]; then timing_args+=(--parallel-first); fi
+  if [[ "${KYLIN_PARALLEL_ONLY:-0}" == 1 ]]; then timing_args+=(--parallel-only); fi
   if [[ "${KYLIN_LIVE_WARMUP:-0}" == 1 ]]; then timing_args+=(--warmup); fi
   if [[ -n "${KYLIN_LIVE_ORACLE:-}" ]]; then timing_args+=(--oracle "$KYLIN_LIVE_ORACLE"); fi
   "$python" "$p/validation_20261129/kylin-live/live_pair_timing.py" --kernel "$kernel_url" --output-dir "$out/pairs" "${timing_args[@]}"

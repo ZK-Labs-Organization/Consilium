@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import threading
 import time
 
 from cerebrum.llm.apis import LLMQuery
@@ -194,6 +195,7 @@ class AdaptiveRun:
         self.identity = {}
         self.peer_review_enabled = False
         self.early_peer_reviews = None
+        self._model_budget_lock = threading.RLock()
 
     def record(self, event):
         self.events.append(event)
@@ -351,10 +353,11 @@ class AdaptiveRun:
         return result
 
     def assessment_task(self, model, phase, prior=None, *, actor="generalist", evidence=None, instruction=""):
-        if not self.can_infer():
-            self.limit("inference_or_time_budget")
-            return None
-        self.model_count += 1
+        with self._model_budget_lock:
+            if not self.can_infer():
+                self.limit("inference_or_time_budget")
+                return None
+            self.model_count += 1
         evidence = self.evidence if evidence is None else evidence
         refs = sorted(evidence)
         data = {ref: {"facts": row["facts"], "source": row["source_scope"],
@@ -446,6 +449,102 @@ class AdaptiveRun:
     def before_assessment(self):
         """Allow a workflow to retrieve discriminating evidence before its first hypothesis."""
 
+    def pipeline_initial_observations(self, selected):
+        """Overlap scoped reviews with remaining reads after a trusted failed target.
+
+        This optional DAG uses exactly the existing observations and prompts.
+        Reviews cannot run before their own source observations have completed.
+        """
+        if (os.environ.get("AIOS_PIPELINE_TARGET_REVIEW") != "1" or not self.unit
+                or set(selected) != {"disk", "log", "service_detail", "safety"}
+                or self.workers != 4 or self.request.risk != "low" or self.request.tool_calls < 4
+                or self.identity.get("llm_queue_workers") != 4 or not self.can_infer(7)
+                or type(self).before_assessment is not AdaptiveRun.before_assessment):
+            return False
+        self.multi = True
+        self.ensure_agents(("generalist", *DOMAINS))
+        self.strategy("initial_task_dependencies")
+        remaining = ("disk", "log", "service", "safety")
+        self.tool_count += len(remaining)
+        planned, review_context = [], {}
+        for name in remaining:
+            capability, ref = DOMAINS[name]
+            action = "service_detail" if name == "service" else ACTIONS[name][1]
+            self.exchange("generalist", name, name, [ref], "question",
+                          {"question": f"Collect the authorized {action} observation."})
+
+            def collect_one(agent, results, domain=name, evidence_ref=ref):
+                action = "service_detail" if domain == "service" else ACTIONS[domain][1]
+                row = self.observe(agent, domain, evidence_ref, action)
+                self.emit("EVIDENCE", task=domain, evidence=row)
+                return row
+
+            planned.append(Task(name, capability, (), collect_one, phase="collection",
+                                evidence_refs=(ref,), assigned_role=name))
+            self.attempted.add("service_detail" if name == "service" else ACTIONS[name][1])
+
+        def scoped_rows(results, refs):
+            available = {DOMAINS[name][1]: results[name] for name in remaining if name in results}
+            return {ref: available[ref] for ref in refs}
+
+        def deferred_model(phase, actor, refs, deps, instruction="", peers=None, task_id=None):
+            task_id = task_id or phase
+            def infer(agent, results):
+                evidence = scoped_rows(results, refs)
+                if peers:
+                    service = results["service"]
+                    rows = service.get("model_input", {}).get("path_evidence", [])
+                    if (service.get("facts", {}).get("unit_state") != "failed"
+                            or service.get("model_input", {}).get("path_evidence_source") != "unit_invocation_stderr"
+                            or len(rows) != 2
+                            or any(row["errno"] not in (errno.ENOENT, errno.ENOTDIR)
+                                   or not observed_blocker(row["errno"], row["operation_path"], "unknown",
+                                                           row["components"], None) for row in rows)):
+                        return None
+                    fingerprints = {ref: row["raw_sha256"] for ref, row in evidence.items()}
+                    review_context[task_id] = (*peers, task_id, refs, fingerprints)
+                    self.emit("PEER_EVIDENCE_READY", task=task_id, evidence_refs=refs,
+                              evidence_versions=fingerprints)
+                task = self.assessment_task(PRIMARY, phase, actor=actor, evidence=evidence, instruction=instruction)
+                if task is None:
+                    raise RuntimeError("inference budget closed before scoped evidence was ready")
+                return task.fn(agent, results)
+
+            capability = "diagnosis" if actor == "generalist" else DOMAINS[actor][0]
+            return Task(task_id, capability, deps, infer, phase=phase, evidence_refs=refs, assigned_role=actor)
+
+        planned.append(deferred_model("initial_assessment", "generalist", tuple(sorted(DOMAINS[r][1] for r in DOMAINS)),
+                                      remaining))
+        for sender, receiver, refs, question in PEER_REVIEWS:
+            phase = f"peer_{sender}_to_{receiver}"
+            task_id = phase + "_pipeline"
+            # Questions may precede observations; the ready event binds their
+            # actual versions before inference. No busy role RPC is needed here.
+            self.exchange(sender, receiver, task_id, refs, "question",
+                          {"question": question, "awaiting_evidence": True})
+            deps = tuple(name for name in remaining if name == "service" or DOMAINS[name][1] in refs)
+            planned.append(deferred_model(phase, receiver, refs, deps, question, (sender, receiver), task_id))
+
+        self.emit("TARGET_REVIEW_PIPELINE", task="diagnosis",
+                  reason="scoped reviews depend on their own completed observations")
+        results = self.tasks(planned, ("generalist", *DOMAINS), self.workers)
+        for name in remaining:
+            row = results.get(name)
+            if not row:
+                self.limit("evidence_collection_failed")
+                continue
+            self.evidence[row["id"]] = row
+            self.results[name] = {"facts": row["facts"], "evidence_refs": [row["id"]]}
+            self.exchange(name, "generalist", name, [row["id"]], "reply",
+                          {"report": {"summary": f"Completed {row['source_scope']}.", "facts": row["facts"]}})
+        contexts = [review_context[key] for key in
+                    (f"peer_{sender}_to_{receiver}_pipeline" for sender, receiver, *_ in PEER_REVIEWS)
+                    if key in review_context]
+        # Failed or blocked reviews are not treated as a complete reusable batch.
+        if len(contexts) == len(PEER_REVIEWS):
+            self.early_peer_reviews = (contexts, results)
+        return True
+
     def perform(self):
         response = requests.get(self.kernel + "/integration/status", timeout=10)
         response.raise_for_status()
@@ -456,9 +555,9 @@ class AdaptiveRun:
         selected = ["service_detail" if self.unit and r == "service" else r for r in self.request.domains]
         if self.request.risk == "high":
             selected = ["safety", *selected]
-        self.collect(selected, "initial_task_dependencies")
-        if not self.evidence:
-            return
+        pipelined = self.pipeline_initial_observations(selected)
+        if not pipelined:
+            self.collect(selected, "initial_task_dependencies")
         required_refs = {DOMAINS[ACTIONS[action][0]][1] for action in selected}
         if required_refs - self.evidence.keys():
             # Missing observations cannot be repaired by model inference.
@@ -469,8 +568,11 @@ class AdaptiveRun:
             self.results["summary"] = {"assessment": None, "independent_review": None,
                                        "needs_human_review": True, "limitations": list(self.limits)}
             return
-        self.before_assessment()
-        assessment = self.initial_assessment()
+        if pipelined:
+            assessment = self.results.get("initial_assessment")
+        else:
+            self.before_assessment()
+            assessment = self.initial_assessment()
         wave = 0
         while wave < FOLLOWUP_LIMIT:
             requested, _ = self.signals()

@@ -71,6 +71,7 @@ def main():
     parser.add_argument("--pairs", type=int, choices=range(1, 13), default=3)
     parser.add_argument("--warmup", action="store_true")
     parser.add_argument("--parallel-first", action="store_true")
+    parser.add_argument("--parallel-only", action="store_true", help="one correctness and overlap check, without a timing claim")
     parser.add_argument("--oracle", type=Path, help="independently witnessed two-root live case")
     args = parser.parse_args()
     oracle = None
@@ -86,6 +87,8 @@ def main():
             "target_unit": oracle["unit"], "domains": ["disk", "log", "service", "safety"],
             "model_calls": 8, "output_tokens": 3072,
         })
+    if args.parallel_only and (not oracle or args.warmup):
+        parser.error("--parallel-only requires --oracle and no --warmup")
     args.output_dir.mkdir()
     if oracle:
         write(args.output_dir / "protocol.json", {
@@ -93,6 +96,24 @@ def main():
             "scope": "fresh live observations with a fixed independent correctness oracle",
             "pairs_requested": args.pairs, "warmup": args.warmup, "parallel_first": args.parallel_first,
         })
+    if args.parallel_only:
+        data = diagnose(args.kernel, request, workers=4)
+        write(args.output_dir / "parallel-check.json", data)
+        events = data["events"]
+        collection_tasks = {e["task"] for e in events if e["event"] == "START" and e.get("phase") == "collection"}
+        last_collection = max((e["time"] for e in events if e["event"] in ("SUCCEEDED", "FAILED")
+                               and e.get("task") in collection_tasks), default=float("inf"))
+        overlapped = [e["phase"] for e in events if e["event"] == "MODEL_REQUEST"
+                      and e.get("phase", "").startswith("peer_") and e["time"] < last_collection]
+        budget = data["strategy"]["budget"]
+        summary = {"scope": "one live parallel correctness and overlap check",
+                   "correct": oracle_match(data, oracle), "workload": workload(data),
+                   "seconds": data["finished_at"] - data["started_at"],
+                   "stages": measured_stages(data), "peer_requests_before_collection_ended": overlapped,
+                   "model_calls": budget["model_calls"], "tool_calls": budget["tool_calls"]}
+        write(args.output_dir / "summary.json", summary)
+        print(json.dumps(summary), flush=True)
+        return 0 if summary["correct"] and overlapped and budget["model_calls"] == budget["tool_calls"] == 4 else 2
     measurements = []
     warmup = None
     for pair in range(0 if args.warmup else 1, args.pairs + 1):
@@ -155,4 +176,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

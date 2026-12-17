@@ -19,7 +19,7 @@ from role_access import role_action_allowed, valid_service_unit
 class AdaptiveWorkflowTests(TestCase):
     def execute(self, request=None, *, failed=False, ready=True, review_followup=(),
                 model_failure=False, unhealthy_log=False, path_rows=(), peer_claims=None, failed_actions=(),
-                model_gate=None):
+                model_gate=None, tool_gate=None):
         tool_calls, model_calls, agents = [], [], []
         fixture = {"ok": True, "provenance": {"kernel_sha256": "source"}}
 
@@ -30,6 +30,8 @@ class AdaptiveWorkflowTests(TestCase):
             def call_tool_query(self, tool, params, kernel):
                 action = params["action"]
                 tool_calls.append((self.role, action, params.get("unit")))
+                if tool_gate:
+                    tool_gate(action)
                 if action in failed_actions:
                     return json.dumps({"ok": False, "error_type": "AdapterError", "error": "timeout"})
                 if action == "policy":
@@ -74,7 +76,7 @@ class AdaptiveWorkflowTests(TestCase):
             response = Mock()
             response.json.return_value = (
                 {"write_enabled": False, "code_sha256": "source", "role_acl_enabled": True,
-                 "role_action_allowlist": {"generalist": []}} if url.endswith("/status") else
+                 "role_action_allowlist": {"generalist": []}, "llm_queue_workers": 4} if url.endswith("/status") else
                 {"secondary_model": SECONDARY, "secondary_ready": ready,
                  "reason": "vram_budget" if not ready else "secondary_on_gpu"})
             return response
@@ -266,6 +268,46 @@ class AdaptiveWorkflowTests(TestCase):
         self.assertEqual(4, len(calls))
         self.assertIn("INITIAL_REVIEW_OVERLAP", [event["event"] for event in report["events"]])
         self.assertTrue(report["agents"]["generalist"]["llm_calls"][0]["success"])
+
+    def test_opt_in_pipeline_reviews_complete_scope_before_unrelated_disk_read(self):
+        review_started = threading.Event()
+        disk_finished = threading.Event()
+
+        def tool_gate(action):
+            if action == "disk":
+                if not review_started.wait(3):
+                    raise RuntimeError("scoped review could not start during the disk read")
+                disk_finished.set()
+
+        def model_gate(phase):
+            if phase == "peer_service_to_safety" and not disk_finished.is_set():
+                review_started.set()
+
+        rows = [{"operation_path": "/stage/config", "errno": 20,
+                 "components": [{"path": "/stage", "mode": "-rw-r--r--"}]},
+                {"operation_path": "/missing/config", "errno": 2,
+                 "components": [{"path": "/missing", "missing": True}]}]
+        claims = {"initial_assessment": [
+            {"path": row["operation_path"], "errno": row["errno"], "evidence_ref": "E3"}
+            for row in rows]}
+        request = {"target_unit": "demo.service", "domains": ["disk", "log", "service", "safety"],
+                   "model_calls": 8, "output_tokens": 3072}
+        with patch.dict(os.environ, {"AIOS_PIPELINE_TARGET_REVIEW": "1"}):
+            report, tools, calls, _ = self.execute(request, failed=True, path_rows=rows,
+                peer_claims=claims, model_gate=model_gate, tool_gate=tool_gate)
+        self.assertTrue(review_started.is_set())
+        self.assertEqual("supported", report["final"]["cause_status"])
+        self.assertEqual(4, len(tools))
+        self.assertCountEqual(["initial_assessment", "peer_disk_to_log", "peer_log_to_service",
+                               "peer_service_to_safety"], [phase for _, phase, _ in calls])
+        replies = [message for message in report["messages"] if message["type"] == "reply"
+                   and message["message_id"].startswith("peer_")]
+        self.assertEqual(3, len(replies))
+        for reply in replies:
+            self.assertTrue(reply["current_evidence"])
+            self.assertTrue(reply["review_valid"])
+            self.assertEqual({ref: report["evidence"][ref]["raw_sha256"] for ref in reply["evidence_refs"]},
+                             reply["evidence_versions"])
 
     def test_final_report_keeps_unverified_candidates_out_of_confirmed_roots(self):
         from adaptive_workflow import publishable_conclusion

@@ -257,7 +257,7 @@ _aios_agent_hooks.useFactory = use_process_factory
 # The native FIFO path releases a model group only after its slowest call.
 # On the isolated, stateless Ollama endpoint, dequeue one request per worker
 # so completed agents can unblock dependent tasks immediately.
-LLM_QUEUE_WORKERS = llm_queue_workers(os.environ.get("AIOS_INTEGRATION_LLM_WORKERS", "auto"),
+LLM_QUEUE_WORKERS = llm_queue_workers(os.environ.get("AIOS_INTEGRATION_LLM_WORKERS", "1"),
     isolated=bool(os.environ.get("AIOS_OLLAMA_HOST_OVERRIDE")),
     context_manager=config.get_llms_config().get("use_context_manager"))
 if LLM_QUEUE_WORKERS == 4:

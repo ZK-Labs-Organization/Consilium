@@ -104,6 +104,11 @@ class Runtime:
                             self.emit("ROUTE", task=tid, capability=None, candidates=[],
                                       selected=agent, reason="deterministic application aggregation; no LLM agent")
                         else:
+                            # A busy child holds its RPC channel until its current call returns.
+                            # Let the completion loop release it without blocking other dispatches.
+                            if task.assigned_role and any(isinstance(agent, (Agent, ProcessAgentHandle))
+                                    and agent.role == task.assigned_role for _, agent in active.values()):
+                                continue
                             try:
                                 agent = self.assign(task.capability, tid, task.assigned_role)
                             except ValueError as exc:
