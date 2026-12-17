@@ -10,7 +10,7 @@ Consilium 面向 Linux 服务故障与跨域运维排查。它按任务范围、
 
 配置 `THRESHCORE_SERVICE_EVIDENCE_DIR` 后，Linux 服务巡检通过一次固定 `systemctl show` 查询同时读取状态和 InvocationID，再读取对应调用的 stderr；不再单独发起 5 秒的身份查询。未配置该采集目录时仍使用原有 `systemctl status` 入口。查询失败、单元不匹配或必要属性缺失时拒绝发布有效状态。
 
-隔离麒麟环境可用 `AIOS_PRIORITIZE_SERVICE_OBSERVATION=1` 试用目标服务优先取证。日志与策略继续并行，服务查询返回后再发起磁盘查询。结果和适用范围见[服务优先取证验证](competition/aios-multiagent/validation_20261216/REPORT.md#12-月-17-日服务优先取证)。 服务取证支持独立分段验证，见[服务取证分段复测](competition/aios-multiagent/validation_20261216/REPORT.md#12-月-17-日服务取证分段复测)。 隔离麒麟首查可提前准备专用账号的用户管理器，步骤与耗时见[服务首查会话冷启动记录](competition/aios-multiagent/validation_20261216/REPORT.md#服务首查的-pam-会话冷启动)。
+隔离麒麟环境可用 `AIOS_PRIORITIZE_SERVICE_OBSERVATION=1` 试用目标服务优先取证。日志与策略继续并行，服务查询返回后再发起磁盘查询。结果和适用范围见[服务优先取证验证](competition/aios-multiagent/validation_20261216/REPORT.md#12-月-17-日服务优先取证)。 服务取证支持独立分段验证，见[服务取证分段复测](competition/aios-multiagent/validation_20261216/REPORT.md#12-月-17-日服务取证分段复测)。 隔离麒麟首查可提前准备专用账号的用户管理器，步骤与耗时见[服务首查会话冷启动记录](competition/aios-multiagent/validation_20261216/REPORT.md#服务首查的-pam-会话冷启动)。 模型初判与复核使用紧凑提示，调用级路径观测及权限字段保留；同目标最小配对结果见[模型初判与复核减负](competition/aios-multiagent/validation_20261216/REPORT.md#12-月-17-日模型初判与复核减负)。
 
 **评审入口** · [Consilium 诊断工作台](competition/aios-multiagent/web/) · [现场启动与演示](competition/aios-multiagent/DEMO_RUNBOOK.md)
 
