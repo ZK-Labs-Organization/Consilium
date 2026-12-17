@@ -102,6 +102,33 @@ def normalize_observation(domain, action, raw, unit):
     return context, facts
 
 
+def model_observation(row):
+    """Keep report metadata in receipts and give the model the diagnostic fields."""
+    context = row["model_input"]
+    scope = row["source_scope"]
+    if scope == "policy":
+        platform = context.get("platform", {})
+        context = {
+            **{key: context[key] for key in
+               ("integration_write_enabled", "integration_actions", "policy_scope") if key in context},
+            "platform": {key: platform[key] for key in
+                         ("osName", "distributionId", "distributionVersion", "osArch") if key in platform},
+            "tools": [{**{key: tool[key] for key in ("name", "status", "operationPermissions") if key in tool},
+                       "platformSupport": {key: value for key, value in tool.get("platformSupport", {}).items()
+                                           if key in {"available", "currentPlatform", "requiredCapabilities", "reason"}}}
+                      for tool in context.get("tools", [])],
+        }
+    elif scope == "service_detail" and context.get("path_evidence_source") == "unit_invocation_stderr":
+        context = {key: value for key, value in context.items() if key not in {"tool", "command", "success", "durationMs"}}
+    # Keep structured path observations intact even when a long status transcript needs clipping.
+    if (scope == "service_detail" and context.get("path_evidence_source") == "unit_invocation_stderr"
+            and "path_evidence" in context):
+        details = {key: value for key, value in context.items() if key != "output"}
+        details["output"] = context.get("output", "")[:1200]
+        return json.dumps(details, ensure_ascii=False, separators=(",", ":"))
+    return json.dumps(context, ensure_ascii=False, separators=(",", ":"))[:3200]
+
+
 def candidate_schema(refs):
     return {"type": "array", "maxItems": 3, "items": {
         "type": "object", "additionalProperties": False,
@@ -374,10 +401,10 @@ class AdaptiveRun:
         evidence = self.evidence if evidence is None else evidence
         refs = sorted(evidence)
         data = {ref: {"facts": row["facts"], "source": row["source_scope"],
-                       "observation": json.dumps(row["model_input"], ensure_ascii=False)[:3200]}
+                       "observation": model_observation(row)}
                 for ref, row in evidence.items()}
         schema = {"type": "object", "additionalProperties": False,
-                  "properties": {"summary": {"type": "string", "maxLength": 320},
+                  "properties": {"summary": {"type": "string", "maxLength": 96},
                                  "state": {"type": "string", "enum": ["sufficient", "insufficient", "conflict"]},
                                  "evidence_refs": {"type": "array", "minItems": 1, "maxItems": len(refs),
                                                    "items": {"type": "string", "enum": refs}},
@@ -402,11 +429,12 @@ class AdaptiveRun:
                        "Leave root_candidates empty for routine healthy or unknown-target observations. "
                        "Cite observed IDs and request only missing evidence. A routine status request with a known state "
                        "can be sufficient without proving a cause. Keep an unresolved incident provisional. "
-                       "Use an empty followup array when no more observations are required. Keep the summary within "
-                       "two short sentences so all JSON fields fit the generation budget. " + instruction},
+                       "Use an empty followup array when no more observations are required. In summary state the finding "
+                       "in one Chinese sentence of at most 80 characters. Put full paths and errno only in "
+                       "root_candidates. Include all supported roots even when the summary is short. " + instruction},
                       {"role": "user", "content": json.dumps({"target_unit": self.unit,
                           "requested_domains": self.request.domains, "risk": self.request.risk,
-                          "stage": phase, "evidence": data, "prior": prior}, ensure_ascii=False)}])
+                          "stage": phase, "evidence": data, "prior": prior}, ensure_ascii=False, separators=(",", ":"))}])
 
         def work(agent, results):
             response = agent.call_model_query(phase, refs, query.model_dump(), self.kernel)

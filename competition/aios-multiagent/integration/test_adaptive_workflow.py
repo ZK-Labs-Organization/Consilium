@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 
 from fastapi.testclient import TestClient
 
-from adaptive_workflow import DiagnosticRequest, run
+from adaptive_workflow import DiagnosticRequest, model_observation, run
 from agents import AGENT_SPECS, Agent, create_agent_team
 from dashboard import create_app
 from model_resources import PRIMARY, SECONDARY, resource_snapshot
@@ -86,6 +86,30 @@ class AdaptiveWorkflowTests(TestCase):
               patch("adaptive_workflow.requests.get", side_effect=get)):
             result = run("http://localhost:8007", DiagnosticRequest.parse(request or {}))
         return result, tool_calls, model_calls, agents
+
+    def test_compact_prompt_keeps_path_evidence_and_policy_permissions(self):
+        paths = [{"operation_path": "/broken/config", "errno": 20,
+                  "components": [{"path": "/broken", "mode": "-rw-r--r--"}]},
+                 {"operation_path": "/missing/config", "errno": 2,
+                  "components": [{"path": "/missing", "missing": True}]}]
+        observation = {"command": "systemctl show", "durationMs": 123,
+                       "output": "Active: failed\n" + "a" * 4800,
+                       "path_evidence": paths, "path_evidence_source": "unit_invocation_stderr"}
+        result = json.loads(model_observation({"source_scope": "service_detail", "model_input": observation}))
+        self.assertEqual(paths, result["path_evidence"])
+        self.assertEqual("unit_invocation_stderr", result["path_evidence_source"])
+        self.assertTrue(result["output"].startswith("Active: failed"))
+        self.assertGreater(len(observation["output"]), len(result["output"]))
+        self.assertNotIn("command", result)
+        tools = [{"name": "SystemdTool", "status": "online",
+                  "operationPermissions": {"status": "READ_ONLY", "restart": "WRITE_REQUESTED"},
+                  "platformSupport": {"available": True, "currentPlatform": "linux",
+                                      "capabilities": {"systemctl": True}}}]
+        result = json.loads(model_observation({"source_scope": "policy", "model_input": {
+            "platform": {"osName": "Linux"}, "integration_write_enabled": False, "tools": tools}}))
+        self.assertFalse(result["integration_write_enabled"])
+        self.assertEqual(tools[0]["operationPermissions"], result["tools"][0]["operationPermissions"])
+        self.assertTrue(result["tools"][0]["platformSupport"]["available"])
 
     def test_failed_target_is_distinct_from_an_unresolved_cause(self):
         report, _, _, _ = self.execute({"target_unit": "demo.service"}, failed=True)
