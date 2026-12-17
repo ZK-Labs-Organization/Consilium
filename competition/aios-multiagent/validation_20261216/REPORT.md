@@ -101,3 +101,33 @@ Java 定向检查包括 DiskToolReadBudgetTest 与 DiskToolCoverageTest 共 4 �
 只验证了命令阶段的两种替代方案。普通账号和查询参数保持一致，交叉比较 sudo 和 runuser，各两条，输出摘要与账号组相同，耗时有交叉。独立 Java 小程序比较 POSIX_SPAWN 与 VFORK，按 A→B→B→A 启动四次 JVM，每次两条同样的服务命令，八次输出摘要一致。POSIX_SPAWN 的命令全段中位数 1.219 秒，VFORK 为 2.092 秒。独立 Java 探针不包含应用服务器的完整开销，未再现 8.928 秒的慢请求，故不能把慢请求归因于 JVM 进程创建。保留当前最小权限执行链和默认进程创建方式，暂无验证通过的单请求提速改动。
 
 分段接口和冷、热两个服务回执已验证并归档。本轮模型调用 0，完整串并行配对 0。重跑分段测量可使用 measure_service_stages.py，参数为隔离后端地址、受信证书、已有双根因目标和新输出路径。原始回执和独立进程实验见 service-stage-measurements.zip，数值汇总见 service-stage-summary.json。
+
+## 服务首查的 PAM 会话冷启动
+
+复用前述 8.928 秒回执和隔离麒麟 journal。按服务名、后端工作目录和相邻第二次查询匹配 sudo PID 935384。后端进入命令执行到 sudo 记录目标命令约 0.59 秒，包含 JVM 启动子进程及 sudo 写审计前的步骤。这段无法进一步拆分。sudo 审计到 PAM 会话打开花了 **7.817 秒**，占命令阶段约 **88%**。其中 systemd 启动 UID 980 的用户管理器花了 **4.461 秒**。PAM 会话从打开到关闭为 **0.275 秒**，涵盖 systemctl 调用及其邻近步骤。第二条原始查询复用了已运行的用户管理器，PAM 打开前的间隔约 0.248 秒。
+
+仅在隔离麒麟验证实例为专用普通账号 consiliume2e 预先启动用户管理器并启用 linger。准备前确认该用户未登录、用户管理器未运行。准备耗时 5.739 秒，作为启动成本单独记录。原 sudo、PAM、服务权限和证据校验继续应用。
+
+| 指标 | 历史冷首查 | 准备用户管理器后的独立首查 |
+| --- | ---: | ---: |
+| sudo 审计到 PAM 打开 | 7.817 秒 | 1.195 秒 |
+| PAM 打开到关闭 | 0.275 秒 | 0.301 秒 |
+| 命令阶段 | 8.928 秒 | 2.723 秒 |
+| HTTP 端到端 | 11.124 秒 | 4.326 秒 |
+
+补跑仅一条服务取证，两个路径和 errno、调用级 stderr 来源与原回执一致。单对首查的命令降幅约 69.5%，其中一部分原成本移到了用户管理器准备阶段。结果用于验证首查原因与准备措施，正式性能仍以原串并行记录为准。新增模型调用为零。原日志和新回执见 service-pam-cold-start.zip。
+
+### 隔离麒麟实例复现
+
+在该验证实例上以管理员身份执行，账号只用于隔离验证。先完成准备，再开始记录首条服务请求的耗时。linger 会让专用账号的用户管理器在没有活动登录会话时保持运行，并在实例启动时自动拉起。
+
+```bash
+account=consiliume2e
+uid="$(id -u "$account")"
+test "$uid" -ne 0 || exit 1
+loginctl enable-linger "$account"
+systemctl start "user@$uid.service"
+systemctl is-active "user@$uid.service"
+```
+
+结束该隔离实例的首查验证后，可用 `loginctl disable-linger consiliume2e` 恢复原会话生命周期。生产部署配置继续由各环境维护。
