@@ -14,6 +14,8 @@ Consilium 面向 Linux 服务故障与跨域运维排查。它按任务范围、
 
 带评分基准的现场计时会先做一次不计时的只读服务查询，确认目标故障仍符合双根因样本；样本漂移时在模型调用前退出。隔离推理端已验证三组复核可占用独立槽，本次配对因样本漂移未通过严格计分。[槽位诊断和现场校验](competition/aios-multiagent/validation_20261216/REPORT.md#推理槽位定位与计时前现场校验)
 
+恢复现场样本后，四槽配对的双根因取证通过，日志查询触发隔离环境的路径门控，两侧均在调用模型前停止。复现该样本时应显式指定与隔离后端匹配的 `THRESHCORE_LOG_PATH`。[本次验收及复现记录](competition/aios-multiagent/validation_20261216/REPORT.md#恢复样本后的四槽一对验收)
+
 **评审入口** · [Consilium 诊断工作台](competition/aios-multiagent/web/) · [现场启动与演示](competition/aios-multiagent/DEMO_RUNBOOK.md)
 
 浏览器打开 `http://127.0.0.1:8766/` 后，可查看四角色任务图、并行取证、智能体问答和运行审计。工作台由 Consilium 的 Python 服务提供。真实 Linux 场景通过只读适配器调用 ThreshCore 取证 API。
