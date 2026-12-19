@@ -9,6 +9,7 @@ import threading
 import time
 from urllib.parse import urlsplit
 from uuid import uuid4
+from zipfile import ZipFile
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -23,6 +24,10 @@ for import_root in (str(PROJECT / "integration"), str(TOOLS)):
 ARCHIVE = PROJECT / "validation_20261107"
 REPLAY = ARCHIVE / "T6_repro_20261107_222343_29513/workflow/live-workflow-20261107-222400-82a6a8.json"
 BENCHMARK = ARCHIVE / "T5_benchmark/statistics/summary.json"
+LIVE_BENCHMARKS = {
+    "缺失＋非目录": "ollama-four-slot-accepted-pair.zip",
+    "缺失＋权限拒绝": "ollama-four-slot-h17b51cb7b2-pair.zip",
+}
 ROLES = ("disk", "log", "service", "safety")
 
 
@@ -280,11 +285,21 @@ def create_app():
     @app.get("/api/benchmark")
     def benchmark():
         data = json.loads(BENCHMARK.read_bytes())
+        live_rows = []
+        for scenario, filename in LIVE_BENCHMARKS.items():
+            with ZipFile(PROJECT / "validation_20261216" / filename) as archive:
+                summary = json.loads(archive.read("pairs/summary.json"))
+            live_rows.append({
+                "scenario": scenario, "serial": summary["serial_median_seconds"],
+                "parallel": summary["parallel_median_seconds"],
+                "reduction": summary["median_paired_savings_fraction"],
+                "pairs": summary["pairs_passed"], "passes_20_percent": summary["passes_20_percent_gate"],
+            })
         return {"source": "archive", "date": "2026-11-07", "rows": [
             {"scenario": name, "serial": float(data["scenarios"][name]["multi1"]["median_seconds"]),
              "parallel": float(data["scenarios"][name]["multi4"]["median_seconds"]),
              "reduction": row["r"], "ci95": row["ci95"], "pairs": len(row["paired_trials"])}
             for name, row in data["parallel4_vs_parallel1"].items()
-        ]}
+        ], "live_rows": live_rows}
 
     return app

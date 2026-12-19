@@ -702,7 +702,16 @@ $("start").addEventListener("click", async () => {
 });
 
 const pct = (value) => (100 * Number(value)).toFixed(2) + "%";
-api("/api/benchmark").then(({rows}) => {
+api("/api/benchmark").then(({rows, live_rows: liveRows}) => {
+  const liveHtml = '<div class="table-scroll"><table><thead><tr>' +
+    '<th scope="col">故障组合</th><th scope="col">串行</th><th scope="col">并发</th>' +
+    '<th scope="col">耗时下降</th><th scope="col">20% 门槛</th></tr></thead><tbody>' +
+    liveRows.map((row) => '<tr><th scope="row">' + escapeHtml(row.scenario) + "</th>" +
+      '<td class="benchmark-cell">' + seconds(row.serial) + "</td>" +
+      '<td class="benchmark-cell parallel">' + seconds(row.parallel) + "</td>" +
+      '<td class="benchmark-reduction">' + pct(row.reduction) + "</td><td>" +
+      (row.passes_20_percent ? "达到" : "未达到") + "</td></tr>").join("") + "</tbody></table></div>";
+  update("live-benchmark-table", liveHtml);
   const html = '<div class="table-scroll"><table><thead><tr>' +
     '<th scope="col">场景</th><th scope="col">4 Agent 串行</th><th scope="col">4 Agent 并发</th>' +
     '<th scope="col">耗时下降</th><th scope="col">95% 区间</th><th scope="col">配对轮次</th></tr></thead><tbody>' +
@@ -714,6 +723,7 @@ api("/api/benchmark").then(({rows}) => {
     "</tbody></table></div>";
   update("benchmark-table", html);
 }).catch((error) => {
+  $("live-benchmark-table").textContent = "现场配对暂时不可用：" + error.message;
   $("benchmark-table").textContent = "基准数据暂时不可用：" + error.message;
 });
 
