@@ -31,6 +31,8 @@ bash competition/aios-multiagent/scripts/repro.sh --fixture
 
 现场结论发布前使用确定性校验，只有模型候选与本次证据一致时才发布根因。证据不足时保留待查。现场 EROFS 的只读挂载证据仍待接入。两组四槽配对的适用范围、历史实采和固定演练数据见[证据索引](competition/aios-multiagent/EVIDENCE_INDEX.md)。
 
+独立权限样本另用默认并行取证复验一对，取消服务优先等待后节时 39.35%，双根因和三组复核均通过。[复验与归档](competition/aios-multiagent/validation_20261216/REPORT.md#权限样本取消服务优先等待的配对)
+
 ## 系统与源码
 
 工作台按目标、风险和证据需求分派角色，必要时使用第二模型复核。固定四角色任务图承担赛题验证，保留任务依赖、三组问答和调用回执供核对。[自适应策略](competition/aios-multiagent/integration/ADAPTIVE_SCHEDULER.md) · [Agent Factory 与 Kernel 分工](competition/aios-multiagent/integration/AIOS_NATIVE_AGENT_FACTORY.md)
