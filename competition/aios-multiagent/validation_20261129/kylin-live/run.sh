@@ -115,6 +115,9 @@ status = json.load(open(sys.argv[1]))
 assert status["llm_queue_workers"] == int(os.environ["KYLIN_EXPECTED_LLM_WORKERS"]), "unexpected LLM worker policy; skip inference"
 PYLLM
 fi
+if [[ "${KYLIN_LIVE_TIMING:-0}" == 1 && -n "${KYLIN_LIVE_ORACLE:-}" ]]; then
+  "$python" "$p/validation_20261216/service_probe.py" --kernel "$kernel_url" --out "$out" --oracle "$KYLIN_LIVE_ORACLE"
+fi
 if [[ -n "${KYLIN_SERVICE_PROBE:-}" ]]; then
   service_probe_args=(--kernel "$kernel_url" --out "$out" --cases "$KYLIN_SERVICE_PROBE")
   if [[ "${KYLIN_LIVE_TIMING:-0}" == 1 ]]; then service_probe_args+=(--prepare-model); fi
