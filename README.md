@@ -16,7 +16,7 @@ Consilium 面向 Linux 服务故障与跨域运维排查。它按任务范围、
 
 恢复现场样本后，显式指定隔离后端准许的 `THRESHCORE_LOG_PATH`，并在计时前核对日志与双根因取证。四槽严格配对两侧均通过双根因和三组复核，每侧四次取证、四次模型调用，工作流耗时从 22.20 秒降到 15.28 秒，单对缩时 31.18%。[本次验收及复现记录](competition/aios-multiagent/validation_20261216/REPORT.md#日志路径校正后的四槽严格配对)
 
-隔离采集器可在受信的调用级 stderr 目录中为同一单元及 InvocationID 写入 `.euser` 旁证，内容为测得的非 root 生效用户名。后端在原服务查询中读取旁证，为获准的权限错误路径附上连续元数据。计时前预检和现场结论共用严格路径校验。
+隔离采集器可在受信的调用级 stderr 目录中为同一单元及 InvocationID 写入 `.euser` 旁证，内容为测得的非 root 生效用户名。后端在原服务查询中读取旁证，为获准的权限错误路径附上连续元数据。计时前预检和现场结论共用严格路径校验。独立的缺失与权限拒绝样本完成四槽严格配对，两侧均通过双根因和三组复核，单对缩时 4.49%。[独立样本验收](competition/aios-multiagent/validation_20261216/REPORT.md#独立权限双根因的现场取证)
 
 **评审入口** · [Consilium 诊断工作台](competition/aios-multiagent/web/) · [现场启动与演示](competition/aios-multiagent/DEMO_RUNBOOK.md)
 
