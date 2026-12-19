@@ -12,6 +12,8 @@ Consilium 面向 Linux 服务故障与跨域运维排查。它按任务范围、
 
 隔离麒麟环境可用 `AIOS_PRIORITIZE_SERVICE_OBSERVATION=1` 试用目标服务优先取证。日志与策略继续并行，服务查询返回后再发起磁盘查询。结果和适用范围见[服务优先取证验证](competition/aios-multiagent/validation_20261216/REPORT.md#12-月-17-日服务优先取证)。 服务取证支持独立分段验证，见[服务取证分段复测](competition/aios-multiagent/validation_20261216/REPORT.md#12-月-17-日服务取证分段复测)。 隔离麒麟首查可提前准备专用账号的用户管理器，步骤与耗时见[服务首查会话冷启动记录](competition/aios-multiagent/validation_20261216/REPORT.md#服务首查的-pam-会话冷启动)。 模型初判与复核使用紧凑提示，调用级路径观测及权限字段保留；同目标最小配对结果见[模型初判与复核减负](competition/aios-multiagent/validation_20261216/REPORT.md#12-月-17-日模型初判与复核减负)。
 
+带评分基准的现场计时会先做一次不计时的只读服务查询，确认目标故障仍符合双根因样本；样本漂移时在模型调用前退出。隔离推理端已验证三组复核可占用独立槽，本次配对因样本漂移未通过严格计分。[槽位诊断和现场校验](competition/aios-multiagent/validation_20261216/REPORT.md#推理槽位定位与计时前现场校验)
+
 **评审入口** · [Consilium 诊断工作台](competition/aios-multiagent/web/) · [现场启动与演示](competition/aios-multiagent/DEMO_RUNBOOK.md)
 
 浏览器打开 `http://127.0.0.1:8766/` 后，可查看四角色任务图、并行取证、智能体问答和运行审计。工作台由 Consilium 的 Python 服务提供。真实 Linux 场景通过只读适配器调用 ThreshCore 取证 API。
