@@ -20,6 +20,8 @@ import java.util.concurrent.ExecutorService;
 @Slf4j
 @Component
 public class MinPrivilegeExecutor extends AbstractCommandExecutor {
+    public static final String SYSTEMD_OBSERVATION_PROPERTIES =
+            "--property=Id,LoadState,ActiveState,SubState,Result,ExecMainCode,ExecMainStatus,InvocationID";
 
     private static final String DEFAULT_RUN_AS_USER = "award-agent";
 
@@ -139,6 +141,9 @@ public class MinPrivilegeExecutor extends AbstractCommandExecutor {
     /** 在父类启发式之外，补充 Windows {@code net stop}/{@code sc}/{@code Remove-Item} 等写命令。 */
     @Override
     protected boolean requiresRootPrivilege(List<String> command) {
+        if (isSystemdObservation(command)) {
+            return false;
+        }
         if (super.requiresRootPrivilege(command)) {
             return true;
         }
@@ -151,6 +156,22 @@ public class MinPrivilegeExecutor extends AbstractCommandExecutor {
                 || first.equals("sc") && (joined.contains(" stop ") || joined.contains(" start "))
                 || joined.contains("restart-computer")
                 || joined.contains("remove-item") && joined.contains("-recurse");
+    }
+
+    /** These exact SystemdTool reads work under the configured unprivileged account. */
+    private static boolean isSystemdObservation(List<String> command) {
+        if (command.equals(List.of("systemctl", "--failed", "--no-pager", "--no-legend"))) {
+            return true;
+        }
+        if (command.size() < 4 || !command.get(0).equals("systemctl")
+                || !command.get(2).matches("[a-zA-Z0-9@._][a-zA-Z0-9@._-]{0,127}\\.service")) {
+            return false;
+        }
+        return command.subList(1, command.size()).equals(List.of("status", command.get(2), "--no-pager"))
+                || command.subList(1, command.size()).equals(
+                        List.of("show", command.get(2), "--property=InvocationID,ActiveState", "--no-pager"))
+                || command.subList(1, command.size()).equals(
+                        List.of("show", command.get(2), SYSTEMD_OBSERVATION_PROPERTIES, "--no-pager"));
     }
 
     @Override

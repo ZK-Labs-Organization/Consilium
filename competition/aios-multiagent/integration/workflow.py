@@ -29,6 +29,8 @@ class Task:
     fn: object
     phase: str = "analysis"
     evidence_refs: tuple = ()
+    assigned_role: str | None = None
+    after: tuple = ()  # Ordering only: the earlier task may fail.
 
 
 class Runtime:
@@ -51,7 +53,7 @@ class Runtime:
         self.state = {t.id: "PENDING" for t in tasks}
         done = set()
         while len(done) < len(tasks):
-            ready = [t for t in tasks if t.id not in done and set(t.deps) <= done]
+            ready = [t for t in tasks if t.id not in done and set(t.deps + t.after) <= done]
             if not ready:
                 raise ValueError("cyclic or missing dependency")
             done.update(t.id for t in ready)
@@ -67,9 +69,11 @@ class Runtime:
             if isinstance(agent, ProcessAgentHandle):
                 agent.close()
 
-    def assign(self, capability, task_id=None):
+    def assign(self, capability, task_id=None, assigned_role=None):
         matches = sorted((agent for agent in self.agents.values()
-                          if capability in agent.capabilities), key=lambda agent: agent.agent_id)
+                          if capability in agent.capabilities
+                          and (assigned_role is None or agent.role == assigned_role)),
+                         key=lambda agent: agent.agent_id)
         if not matches:
             raise ValueError("missing capability: " + capability)
         available = [agent for agent in matches if not agent.busy]
@@ -95,14 +99,20 @@ class Runtime:
                     if any(self.state[d] in {"FAILED", "BLOCKED"} for d in task.deps):
                         self.state[tid] = "BLOCKED"
                         self.emit("BLOCKED", task=tid, dependencies=task.deps)
-                    elif all(self.state[d] == "SUCCEEDED" for d in task.deps):
+                    elif (all(self.state[d] == "SUCCEEDED" for d in task.deps)
+                          and all(self.state[d] in {"SUCCEEDED", "FAILED", "BLOCKED"} for d in task.after)):
                         if task.capability is None:
                             agent = "application-runtime"
                             self.emit("ROUTE", task=tid, capability=None, candidates=[],
                                       selected=agent, reason="deterministic application aggregation; no LLM agent")
                         else:
+                            # A busy child holds its RPC channel until its current call returns.
+                            # Let the completion loop release it without blocking other dispatches.
+                            if task.assigned_role and any(isinstance(agent, (Agent, ProcessAgentHandle))
+                                    and agent.role == task.assigned_role for _, agent in active.values()):
+                                continue
                             try:
-                                agent = self.assign(task.capability, tid)
+                                agent = self.assign(task.capability, tid, task.assigned_role)
                             except ValueError as exc:
                                 self.state[tid] = "FAILED"
                                 self.emit("FAILED", task=tid, error=str(exc))

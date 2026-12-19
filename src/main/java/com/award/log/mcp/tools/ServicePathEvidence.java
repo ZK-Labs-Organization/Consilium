@@ -34,6 +34,11 @@ final class ServicePathEvidence {
     }
 
     static List<Map<String, Object>> fromStatus(String output, Predicate<String> allowed) {
+        return fromStatus(output, allowed, false);
+    }
+
+    static List<Map<String, Object>> fromStatus(String output, Predicate<String> allowed,
+                                                boolean verifiedCaptureUser) {
         if (!failedHeader(output)) {
             return List.of();
         }
@@ -54,16 +59,23 @@ final class ServicePathEvidence {
                 default -> 13;
             };
             observations.put(source, Map.of("operation_path", source, "errno", errno,
-                    "components", inspect(path, allowed)));
+                    "components", inspect(path, allowed, errno == 13 && verifiedCaptureUser)));
         }
         return List.copyOf(observations.values());
     }
 
-    private static List<Map<String, Object>> inspect(Path path, Predicate<String> allowed) {
+    private static List<Map<String, Object>> inspect(Path path, Predicate<String> allowed, boolean completeChain) {
         try (DirectoryStream<Path> root = Files.newDirectoryStream(path.getRoot())) {
             if (root instanceof SecureDirectoryStream<Path> directory) {
                 List<Map<String, Object>> rows = new ArrayList<>();
-                inspect(directory, path, path.getRoot(), 0, allowed, rows);
+                if (completeChain) {
+                    var view = directory.getFileAttributeView(PosixFileAttributeView.class);
+                    if (view == null) {
+                        return List.of();
+                    }
+                    rows.add(component(path.getRoot(), view.readAttributes()));
+                }
+                inspect(directory, path, path.getRoot(), 0, allowed, completeChain, rows);
                 return rows;
             }
         } catch (IOException | UnsupportedOperationException | SecurityException ignored) {
@@ -73,10 +85,11 @@ final class ServicePathEvidence {
     }
 
     private static void inspect(SecureDirectoryStream<Path> directory, Path target, Path current, int index,
-                                Predicate<String> allowed, List<Map<String, Object>> rows) throws IOException {
+                                Predicate<String> allowed, boolean completeChain,
+                                List<Map<String, Object>> rows) throws IOException {
         Path name = target.getName(index);
         Path path = current.resolve(name);
-        boolean inScope = allowed.test(path.toString());
+        boolean inScope = completeChain || allowed.test(path.toString());
         PosixFileAttributes attrs;
         try {
             var view = directory.getFileAttributeView(name, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
@@ -96,14 +109,18 @@ final class ServicePathEvidence {
             return;
         }
         if (inScope) {
-            rows.add(Map.of("path", path.toString(),
-                    "mode", (attrs.isDirectory() ? "d" : "-") + PosixFilePermissions.toString(attrs.permissions()),
-                    "owner", attrs.owner().getName(), "group", attrs.group().getName()));
+            rows.add(component(path, attrs));
         }
         if (attrs.isDirectory() && index + 1 < target.getNameCount()) {
             try (var child = directory.newDirectoryStream(name, LinkOption.NOFOLLOW_LINKS)) {
-                inspect(child, target, path, index + 1, allowed, rows);
+                inspect(child, target, path, index + 1, allowed, completeChain, rows);
             }
         }
+    }
+
+    private static Map<String, Object> component(Path path, PosixFileAttributes attrs) {
+        return Map.of("path", path.toString(),
+                "mode", (attrs.isDirectory() ? "d" : "-") + PosixFilePermissions.toString(attrs.permissions()),
+                "owner", attrs.owner().getName(), "group", attrs.group().getName());
     }
 }

@@ -1,13 +1,15 @@
 """Regression coverage for the four adaptive execution paths and their gates."""
 import json
+import os
 import tempfile
+import threading
 import time
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from fastapi.testclient import TestClient
 
-from adaptive_workflow import DiagnosticRequest, run
+from adaptive_workflow import DiagnosticRequest, model_observation, run
 from agents import AGENT_SPECS, Agent, create_agent_team
 from dashboard import create_app
 from model_resources import PRIMARY, SECONDARY, resource_snapshot
@@ -16,7 +18,8 @@ from role_access import role_action_allowed, valid_service_unit
 
 class AdaptiveWorkflowTests(TestCase):
     def execute(self, request=None, *, failed=False, ready=True, review_followup=(),
-                model_failure=False, unhealthy_log=False):
+                model_failure=False, unhealthy_log=False, path_rows=(), peer_claims=None, failed_actions=(),
+                model_gate=None, tool_gate=None):
         tool_calls, model_calls, agents = [], [], []
         fixture = {"ok": True, "provenance": {"kernel_sha256": "source"}}
 
@@ -27,6 +30,10 @@ class AdaptiveWorkflowTests(TestCase):
             def call_tool_query(self, tool, params, kernel):
                 action = params["action"]
                 tool_calls.append((self.role, action, params.get("unit")))
+                if tool_gate:
+                    tool_gate(action)
+                if action in failed_actions:
+                    return json.dumps({"ok": False, "error_type": "AdapterError", "error": "timeout"})
                 if action == "policy":
                     return json.dumps({**fixture, "data": {"platform": {"osName": "Linux"},
                         "integration_write_enabled": False, "tools": [
@@ -39,7 +46,8 @@ class AdaptiveWorkflowTests(TestCase):
                                 "sourceEvidence": {"sampleSha256": "log"}}
                 elif action == "service_detail":
                     business = {"tool": "service-status", "success": True,
-                                "output": f"{params['unit']}\nActive: {'failed' if failed else 'active'}"}
+                                "output": f"{params['unit']}\nActive: {'failed' if failed else 'active'}",
+                                **({"path_evidence_source": "unit_invocation_stderr", "path_evidence": list(path_rows)} if path_rows else {})}
                 else:
                     business = {"tool": "systemd-failed", "success": True,
                                 "output": "\u25cf demo.service loaded failed failed demo" if failed else ""}
@@ -50,9 +58,12 @@ class AdaptiveWorkflowTests(TestCase):
                 model = payload["llms"][0]["name"]
                 model_calls.append((self.role, phase, model))
                 def invoke(_):
+                    if model_gate:
+                        model_gate(phase)
                     if model_failure and model == SECONDARY:
                         raise RuntimeError("secondary unavailable after reading telemetry")
                     return json.dumps({"summary": phase, "state": "sufficient", "evidence_refs": refs,
+                                       "root_candidates": (peer_claims or {}).get(phase, []),
                                        "followup": list(review_followup) if model == SECONDARY else []})
                 return self.call_model(phase, refs, invoke)
 
@@ -65,7 +76,7 @@ class AdaptiveWorkflowTests(TestCase):
             response = Mock()
             response.json.return_value = (
                 {"write_enabled": False, "code_sha256": "source", "role_acl_enabled": True,
-                 "role_action_allowlist": {"generalist": []}} if url.endswith("/status") else
+                 "role_action_allowlist": {"generalist": []}, "llm_queue_workers": 4} if url.endswith("/status") else
                 {"secondary_model": SECONDARY, "secondary_ready": ready,
                  "reason": "vram_budget" if not ready else "secondary_on_gpu"})
             return response
@@ -76,6 +87,30 @@ class AdaptiveWorkflowTests(TestCase):
             result = run("http://localhost:8007", DiagnosticRequest.parse(request or {}))
         return result, tool_calls, model_calls, agents
 
+    def test_compact_prompt_keeps_path_evidence_and_policy_permissions(self):
+        paths = [{"operation_path": "/broken/config", "errno": 20,
+                  "components": [{"path": "/broken", "mode": "-rw-r--r--"}]},
+                 {"operation_path": "/missing/config", "errno": 2,
+                  "components": [{"path": "/missing", "missing": True}]}]
+        observation = {"command": "systemctl show", "durationMs": 123,
+                       "output": "Active: failed\n" + "a" * 4800,
+                       "path_evidence": paths, "path_evidence_source": "unit_invocation_stderr"}
+        result = json.loads(model_observation({"source_scope": "service_detail", "model_input": observation}))
+        self.assertEqual(paths, result["path_evidence"])
+        self.assertEqual("unit_invocation_stderr", result["path_evidence_source"])
+        self.assertTrue(result["output"].startswith("Active: failed"))
+        self.assertGreater(len(observation["output"]), len(result["output"]))
+        self.assertNotIn("command", result)
+        tools = [{"name": "SystemdTool", "status": "online",
+                  "operationPermissions": {"status": "READ_ONLY", "restart": "WRITE_REQUESTED"},
+                  "platformSupport": {"available": True, "currentPlatform": "linux",
+                                      "capabilities": {"systemctl": True}}}]
+        result = json.loads(model_observation({"source_scope": "policy", "model_input": {
+            "platform": {"osName": "Linux"}, "integration_write_enabled": False, "tools": tools}}))
+        self.assertFalse(result["integration_write_enabled"])
+        self.assertEqual(tools[0]["operationPermissions"], result["tools"][0]["operationPermissions"])
+        self.assertTrue(result["tools"][0]["platformSupport"]["available"])
+
     def test_failed_target_is_distinct_from_an_unresolved_cause(self):
         report, _, _, _ = self.execute({"target_unit": "demo.service"}, failed=True)
         self.assertEqual({"unit": "demo.service", "status": "failed", "evidence_ref": "E3"},
@@ -83,6 +118,28 @@ class AdaptiveWorkflowTests(TestCase):
         self.assertEqual("unresolved", report["final"]["cause_status"])
         self.assertTrue(report["final"]["needs_human_review"])
         self.assertIsNone(report["final"]["confirmed_root_cause"])
+
+    def test_target_timeout_stops_before_inference_and_preserves_other_observations(self):
+        report, tools, models, _ = self.execute(
+            {"target_unit": "demo.service", "domains": ["disk", "log", "service", "safety"]},
+            failed=True, failed_actions=("service_detail",))
+        self.assertEqual(4, len(tools))
+        self.assertFalse(models)
+        self.assertEqual({"E1", "E2", "E4"}, set(report["evidence"]))
+        self.assertEqual("failed", report["status"])
+        self.assertEqual("unknown", report["final"]["observed_target"]["status"])
+        self.assertTrue(report["final"]["needs_human_review"])
+        self.assertIn("target_observation_unavailable", [e.get("reason") for e in report["events"]])
+
+    def test_disk_timeout_does_not_spend_models_on_an_incomplete_requested_graph(self):
+        report, tools, models, _ = self.execute(
+            {"target_unit": "demo.service", "domains": ["disk", "log", "service", "safety"]},
+            failed=True, failed_actions=("disk",))
+        self.assertEqual(4, len(tools))
+        self.assertFalse(models)
+        self.assertEqual({"E2", "E3", "E4"}, set(report["evidence"]))
+        self.assertEqual("failed", report["status"])
+        self.assertIn("requested_observation_unavailable", [e.get("reason") for e in report["events"]])
 
     def test_only_cited_candidates_with_sufficient_evidence_get_supported_status(self):
         from adaptive_workflow import assessment_json, diagnostic_conclusion
@@ -112,13 +169,13 @@ class AdaptiveWorkflowTests(TestCase):
         runner = AdaptiveRun("http://127.0.0.1", DiagnosticRequest(target_unit="demo.service"))
         rows = [
             {"operation_path": "/stage/config", "errno": 20,
-             "components": [{"path": "/stage", "mode": "-rw-r--r--"}]},
+             "components": [{"path": "/", "mode": "drwxr-xr-x"}, {"path": "/stage", "mode": "-rw-r--r--"}]},
             {"operation_path": "/queue/job", "errno": 2,
-             "components": [{"path": "/queue", "missing": True}]},
+             "components": [{"path": "/", "mode": "drwxr-xr-x"}, {"path": "/queue", "missing": True}]},
         ]
         service = {"id": "E3", "source_scope": "service_detail",
                    "facts": {"unit_state": "failed", "directory_failure_observed": True},
-                   "model_input": {"path_evidence": rows}}
+                   "model_input": {"path_evidence_source": "unit_invocation_stderr", "path_evidence": rows}}
         runner.evidence = {"E3": service, "E2": {"source_scope": "log"}}
         claims = [{"path": row["operation_path"], "errno": row["errno"], "evidence_ref": "E3"}
                   for row in rows]
@@ -136,6 +193,157 @@ class AdaptiveWorkflowTests(TestCase):
 
         service["facts"]["unit_state"] = "active"
         self.assertEqual("unresolved", runner.conclusion(assessment)["cause_status"])
+
+    def test_live_peer_reviews_promote_only_a_complete_cited_cause_chain(self):
+        rows = [
+            {"operation_path": "/stage/config", "errno": 20,
+             "components": [{"path": "/", "mode": "drwxr-xr-x"}, {"path": "/stage", "mode": "-rw-r--r--"}]},
+            {"operation_path": "/queue/job", "errno": 2,
+             "components": [{"path": "/", "mode": "drwxr-xr-x"}, {"path": "/queue", "missing": True}]},
+        ]
+        request = {"target_unit": "demo.service", "domains": ["disk", "log", "service", "safety"],
+                   "model_calls": 8, "output_tokens": 3072}
+        one = {"path": "/stage/config", "errno": 20, "evidence_ref": "E3"}
+        two = {"path": "/queue/job", "errno": 2, "evidence_ref": "E3"}
+        for claims, expected in (([two], "supported"), ([], "unresolved")):
+            with self.subTest(expected=expected):
+                report, _, calls, _ = self.execute(
+                    request, failed=True, path_rows=rows,
+                    peer_claims={"peer_log_to_service": [one], "peer_service_to_safety": claims},
+                )
+                final = report["final"]
+                self.assertEqual(expected, final["cause_status"])
+                self.assertFalse(final["write_authorized"])
+                observed = [(actor, phase) for actor, phase, _ in calls if phase.startswith("peer_")]
+                self.assertCountEqual(observed, [("log", "peer_disk_to_log"),
+                                                ("service", "peer_log_to_service"),
+                                                ("safety", "peer_service_to_safety")])
+                messages = [item for item in report["messages"]
+                            if item["type"] == "reply" and item["message_id"].startswith("peer_")]
+                self.assertEqual(3, len(messages))
+                self.assertTrue(all(row["current_evidence"] and row["evidence_versions"] for row in messages))
+                if expected == "supported":
+                    self.assertCountEqual(["/stage", "/queue"], [x["path"] for x in final["root_candidates"]])
+                    self.assertTrue(final["peer_review_ids"])
+                else:
+                    self.assertFalse(final["root_candidates"])
+                    self.assertNotIn("peer_review_ids", final)
+
+    def test_parallel_initial_review_uses_scoped_peer_evidence_and_preserves_verdict(self):
+        rows = [
+            {"operation_path": "/stage/config", "errno": 20,
+             "components": [{"path": "/", "mode": "drwxr-xr-x"}, {"path": "/stage", "mode": "-rw-r--r--"}]},
+            {"operation_path": "/queue/job", "errno": 2,
+             "components": [{"path": "/", "mode": "drwxr-xr-x"}, {"path": "/queue", "missing": True}]},
+        ]
+        request = {"target_unit": "demo.service", "domains": ["disk", "log", "service", "safety"],
+                   "model_calls": 8, "output_tokens": 3072}
+        claims = {
+            "peer_log_to_service": [{"path": "/stage/config", "errno": 20, "evidence_ref": "E3"}],
+            "peer_service_to_safety": [{"path": "/queue/job", "errno": 2, "evidence_ref": "E3"}],
+        }
+        results = {}
+        for enabled in ("0", "1"):
+            with patch.dict(os.environ, {"AIOS_OVERLAP_INITIAL_REVIEW": enabled}):
+                report, tools, calls, _ = self.execute(
+                    request, failed=True, path_rows=rows, peer_claims=claims)
+            results[enabled] = report
+            self.assertEqual(4, len(tools))
+            self.assertEqual(4, len(calls))
+            self.assertEqual("supported", report["final"]["cause_status"])
+        self.assertEqual(results["0"]["final"]["root_candidates"], results["1"]["final"]["root_candidates"])
+        events = results["1"]["events"]
+        wave = next(event for event in events if event["event"] == "INITIAL_REVIEW_OVERLAP")
+        self.assertEqual(4, len(wave["model_tasks"]))
+        self.assertEqual(4, sum(event["event"] == "START" and event.get("task") in wave["model_tasks"]
+                                for event in events))
+        routing = [event for event in events if event["event"] == "ROUTE"
+                   and event.get("task") in wave["model_tasks"]]
+        self.assertEqual(4, len(routing))
+        self.assertTrue(all(len(event["candidates"]) == 1 for event in routing))
+        self.assertCountEqual(["generalist", "log", "service", "safety"],
+                              [event["candidates"][0]["role"] for event in routing])
+
+    def test_auto_overlap_dispatches_all_peers_before_initial_model_returns(self):
+        peers_started = threading.Event()
+        lock = threading.Lock()
+        seen = set()
+
+        def gate(phase):
+            if phase == "initial_assessment":
+                if not peers_started.wait(3):
+                    raise RuntimeError("independent peers were blocked behind the initial assessment")
+            elif phase.startswith("peer_"):
+                with lock:
+                    seen.add(phase)
+                    if len(seen) == 3:
+                        peers_started.set()
+
+        rows = [{"operation_path": "/stage/config", "errno": 20,
+                 "components": [{"path": "/stage", "mode": "-rw-r--r--"}]},
+                {"operation_path": "/missing/config", "errno": 2,
+                 "components": [{"path": "/missing", "missing": True}]}]
+        request = {"target_unit": "demo.service", "domains": ["disk", "log", "service", "safety"],
+                   "model_calls": 8, "output_tokens": 3072}
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("AIOS_OVERLAP_INITIAL_REVIEW", None)
+            report, _, calls, _ = self.execute(request, failed=True, path_rows=rows, model_gate=gate)
+        self.assertEqual(3, len(seen))
+        self.assertEqual(4, len(calls))
+        self.assertIn("INITIAL_REVIEW_OVERLAP", [event["event"] for event in report["events"]])
+        self.assertTrue(report["agents"]["generalist"]["llm_calls"][0]["success"])
+
+    def test_opt_in_pipeline_reviews_complete_scope_before_unrelated_disk_read(self):
+        review_started = threading.Event()
+        disk_finished = threading.Event()
+
+        def tool_gate(action):
+            if action == "disk":
+                if not review_started.wait(3):
+                    raise RuntimeError("scoped review could not start during the disk read")
+                disk_finished.set()
+
+        def model_gate(phase):
+            if phase == "peer_service_to_safety" and not disk_finished.is_set():
+                review_started.set()
+
+        rows = [{"operation_path": "/stage/config", "errno": 20,
+                 "components": [{"path": "/stage", "mode": "-rw-r--r--"}]},
+                {"operation_path": "/missing/config", "errno": 2,
+                 "components": [{"path": "/missing", "missing": True}]}]
+        claims = {"initial_assessment": [
+            {"path": row["operation_path"], "errno": row["errno"], "evidence_ref": "E3"}
+            for row in rows]}
+        request = {"target_unit": "demo.service", "domains": ["disk", "log", "service", "safety"],
+                   "model_calls": 8, "output_tokens": 3072}
+        with patch.dict(os.environ, {"AIOS_PIPELINE_TARGET_REVIEW": "1"}):
+            report, tools, calls, _ = self.execute(request, failed=True, path_rows=rows,
+                peer_claims=claims, model_gate=model_gate, tool_gate=tool_gate)
+        self.assertTrue(review_started.is_set())
+        self.assertEqual("supported", report["final"]["cause_status"])
+        self.assertEqual(4, len(tools))
+        self.assertCountEqual(["initial_assessment", "peer_disk_to_log", "peer_log_to_service",
+                               "peer_service_to_safety"], [phase for _, phase, _ in calls])
+        replies = [message for message in report["messages"] if message["type"] == "reply"
+                   and message["message_id"].startswith("peer_")]
+        self.assertEqual(3, len(replies))
+        for reply in replies:
+            self.assertTrue(reply["current_evidence"])
+            self.assertTrue(reply["review_valid"])
+            self.assertEqual({ref: report["evidence"][ref]["raw_sha256"] for ref in reply["evidence_refs"]},
+                             reply["evidence_versions"])
+
+    def test_service_priority_releases_disk_even_when_the_target_query_fails(self):
+        with patch.dict(os.environ, {"AIOS_PRIORITIZE_SERVICE_OBSERVATION": "1",
+                                     "AIOS_PIPELINE_TARGET_REVIEW": "0"}):
+            report, tools, models, _ = self.execute(
+                {"target_unit": "demo.service", "domains": ["disk", "log", "service", "safety"]},
+                failed=True, failed_actions=("service_detail",))
+        events = [(event["event"], event.get("task")) for event in report["events"]]
+        self.assertLess(events.index(("FAILED", "service_detail")), events.index(("START", "disk")))
+        self.assertEqual(4, len(tools))
+        self.assertEqual(0, len(models))
+        self.assertEqual({"E1", "E2", "E4"}, set(report["evidence"]))
 
     def test_final_report_keeps_unverified_candidates_out_of_confirmed_roots(self):
         from adaptive_workflow import publishable_conclusion

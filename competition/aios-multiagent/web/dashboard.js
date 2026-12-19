@@ -1,3 +1,14 @@
+const verificationReasons = {
+  complete_operation_chain: "全部失败操作都有对应证据",
+  target_healthy: "目标服务正常，无需归因",
+  target_unobserved: "尚未观测到目标状态",
+  assessment_incomplete: "诊断未完成或仍有待取证项",
+  no_model_candidates: "模型尚未提出候选原因",
+  incomplete_evidence: "缺少可核对的操作与路径证据",
+  operation_not_uniquely_supported: "存在缺失、冲突或不支持的操作证据",
+  uncorroborated_candidate: "候选原因包含证据未支持的对象"
+};
+
 const $ = (id) => document.getElementById(id);
 
 const roleInfo = {
@@ -8,13 +19,15 @@ const roleInfo = {
   generalist: {label: "主诊断", short: "诊", capability: "证据汇总与复核"},
 };
 const taskLabels = {
+  diagnosis: "诊断汇总",
   disk: "磁盘取证", log: "日志取证", service: "服务取证", safety: "策略取证",
   disk_to_log: "磁盘 → 日志", log_to_service: "日志 → 服务",
   service_to_safety: "服务 → 安全", summary: "汇总诊断",
 };
 const eventLabels = {
+  EVIDENCE_VERIFICATION: "后置证据校验",
   RUN_STARTED: "提交运行", ROUTE: "任务分派", START: "开始执行",
-  STRATEGY: "选择诊断策略", STRATEGY_LIMIT: "资源或证据限制", MODEL_ROUTE: "选择模型", RESOURCE_DECISION: "检查模型资源",
+  STRATEGY: "选择诊断策略", STRATEGY_LIMIT: "资源或证据限制", MODEL_ROUTE: "选择模型", PEER_CAUSE_ACCEPTED: "跨角色复核更新根因", RESOURCE_DECISION: "检查模型资源",
   SUCCEEDED: "子任务完成", FAILED: "子任务失败", BLOCKED: "依赖未满足",
   EVIDENCE: "采集证据", MESSAGE: "智能体会诊",
   MODEL_REQUEST: "请求本地模型", MODEL_RESPONSE: "模型响应",
@@ -151,7 +164,7 @@ async function api(path, options) {
 
 function eventCategory(event) {
   if (event.event === "MESSAGE") return "message";
-  if (event.event === "EVIDENCE") return "evidence";
+  if (event.event === "EVIDENCE" || event.event === "EVIDENCE_VERIFICATION") return "evidence";
   if (event.event === "MODEL_RESPONSE" && event.success === false) return "error";
   if (event.event === "MODEL_VALIDATION" && ["REJECTED", "RESPONSE_ERROR", "NOT_EVALUATED"].includes(event.validation_status)) return "error";
   if (event.event.startsWith("MODEL_")) return "model";
@@ -160,8 +173,12 @@ function eventCategory(event) {
 }
 
 function eventDescription(event) {
+  if (event.event === "EVIDENCE_VERIFICATION") return verificationReasons[event.reason] || event.reason;
   if (event.event === "STRATEGY") return [event.mode, event.reason].filter(Boolean).join(" · ");
   if (event.event === "MODEL_ROUTE") return event.model || "";
+  if (event.event === "PEER_CAUSE_ACCEPTED") {
+    return safeArray(event.candidates_after).map(item => item.path).join(" · ");
+  }
   if (event.event === "RESOURCE_DECISION") return event.resources?.reason || "";
   if (event.event === "ROUTE") {
     const candidate = safeArray(event.candidates).find((item) => item.agent_id === event.selected);
@@ -294,7 +311,10 @@ function renderAgents(report, events) {
   const evidence = events.filter((event) => event.evidence).map((event) => event.evidence);
   const html = Object.entries(roleInfo).filter(([role]) => adaptive ? activeRoles.has(role) : role !== "generalist").map(([role, info]) => {
     const state = roleStatus[role] || "PENDING";
-    const analysis = role === "generalist" ? report?.final?.summary : report?.analyses?.[role]?.summary;
+    const verification = report?.final?.evidence_verification;
+    const analysis = role === "generalist"
+      ? (verification ? "后置证据校验：" + (verificationReasons[verification.reason] || verification.reason) : report?.final?.summary)
+      : report?.analyses?.[role]?.summary;
     const evidenceItem = evidence.find((item) => item.role === role);
     const summary = analysis || (evidenceItem
       ? "已完成 " + evidenceItem.id + " 取证，等待汇总分析。"
@@ -503,19 +523,30 @@ function renderResult(snapshot, evidence, pairedReviews, callStats) {
   const evidenceChain = safeArray(final.evidence_chain);
   const chainHtml = evidenceChain.length ? '<ul class="root-cause-list">' + evidenceChain.map(item =>
     '<li>' + escapeHtml("失败操作路径 " + item.operation_path + " · 致因对象 " + item.path) +
-    ' · ' + refs([...new Set([item.status_ref, item.operation_ref, item.path_ref].filter(Boolean))], "evidence") +
+    ' · ' + refs([...new Set([item.status_ref, item.operation_ref, item.path_ref, item.mount_ref].filter(Boolean))], "evidence") +
     '</li>').join('') + '</ul>' : '';
+  const verification = final.evidence_verification;
+  const verificationHtml = verification ? '<section class="result-description"><p>后置证据校验 · ' +
+    escapeHtml(({verified: "已通过", rejected: "待补证据", not_applicable: "无需归因"})[verification.status] || "待核对") +
+    ' · ' + escapeHtml(verificationReasons[verification.reason] || verification.reason) + '</p>' +
+    '<details><summary>查看模型原始候选与校验记录</summary>' +
+    '<p>模型原始候选：' + escapeHtml(safeArray(verification.model_candidates).map(item => item.path + " (" + item.errno + ")").join("；") || "无") +
+    '</p><p>模型原始说明：' + escapeHtml(final.summary || '无') + '</p><p>校验未增加模型调用</p><p class="result-audit">输入 SHA-256 · ' + escapeHtml(verification.input_sha256) +
+    '</p></details></section>' : '';
   const conclusionHtml = target?.unit ? '<section class="result-description"><p>目标服务 ' +
     escapeHtml(target.unit) + ' · ' + escapeHtml(states[target.status] || states.unknown) + '</p><p>' +
     escapeHtml(causeStates[final.cause_status] || causeStates.unresolved) +
     (final.cause_origin === "validated_path_observation" ? ' · 路径观测校验' : '') + '</p>' +
     (candidates.length ? '<ul class="root-cause-list">' + candidates.map(root =>
       '<li>' + escapeHtml(root.path) + (root.errno ? ' · ' + escapeHtml(root.errno) : '') +
-      ' · ' + escapeHtml(root.evidence_ref) + '</li>').join('') + '</ul>' : '') + chainHtml + '</section>' : '';
+      ' · ' + escapeHtml(root.evidence_ref) + '</li>').join('') + '</ul>' : '') + chainHtml +
+    (safeArray(final.peer_review_ids).length
+      ? '<p>促成结论更新的跨角色复核 ' + refs(final.peer_review_ids, "message") + '</p>' : '') +
+    '</section>' : '';
   const html = '<div class="finding-label ' + (status === "passed" ? "needs-review" : "") + '">' + escapeHtml(label) + "</div>" +
     '<div class="result-label">' + escapeHtml(title) + "</div>" +
-    conclusionHtml + '<p class="result-description">' +
-    escapeHtml(target?.unit && final.summary ? "模型分析：" + explanation : explanation) + "</p>" +
+    conclusionHtml + verificationHtml + (verification ? "" : '<p class="result-description">' +
+    escapeHtml(target?.unit && final.summary ? "模型分析：" + explanation : explanation) + "</p>") +
     strategyHtml + rootsHtml + planHtml + scenarioAudit +
     '<div class="result-facts">' + facts + "</div>" +
     '<div class="result-links">' + refs(evidenceLinks, "evidence") + refs(messageIds, "message") + "</div>" +
@@ -653,7 +684,9 @@ $("start").addEventListener("click", async () => {
       run = await api("/api/runs", {method: "POST", headers: {"Content-Type": "application/json"},
         body: JSON.stringify({scenario_id: $("scenario-select").value,
           ...($("scenario-select").value === "live" ? {diagnosis: {
-            domains: $("diagnosis-scope").value === "cross" ? ["disk", "log", "service", "safety"] : ["service"]
+            ...($("diagnosis-scope").value === "cross"
+              ? {domains: ["disk", "log", "service", "safety"], model_calls: 8, output_tokens: 3072}
+              : {domains: ["service"]})
           }} : {})})});
     } catch (error) {
       if (!error.active) throw error;
@@ -669,7 +702,16 @@ $("start").addEventListener("click", async () => {
 });
 
 const pct = (value) => (100 * Number(value)).toFixed(2) + "%";
-api("/api/benchmark").then(({rows}) => {
+api("/api/benchmark").then(({rows, live_rows: liveRows}) => {
+  const liveHtml = '<div class="table-scroll"><table><thead><tr>' +
+    '<th scope="col">故障组合</th><th scope="col">串行</th><th scope="col">并发</th>' +
+    '<th scope="col">耗时下降</th><th scope="col">20% 门槛</th></tr></thead><tbody>' +
+    liveRows.map((row) => '<tr><th scope="row">' + escapeHtml(row.scenario) + "</th>" +
+      '<td class="benchmark-cell">' + seconds(row.serial) + "</td>" +
+      '<td class="benchmark-cell parallel">' + seconds(row.parallel) + "</td>" +
+      '<td class="benchmark-reduction">' + pct(row.reduction) + "</td><td>" +
+      (row.passes_20_percent ? "达到" : "未达到") + "</td></tr>").join("") + "</tbody></table></div>";
+  update("live-benchmark-table", liveHtml);
   const html = '<div class="table-scroll"><table><thead><tr>' +
     '<th scope="col">场景</th><th scope="col">4 Agent 串行</th><th scope="col">4 Agent 并发</th>' +
     '<th scope="col">耗时下降</th><th scope="col">95% 区间</th><th scope="col">配对轮次</th></tr></thead><tbody>' +
@@ -681,6 +723,7 @@ api("/api/benchmark").then(({rows}) => {
     "</tbody></table></div>";
   update("benchmark-table", html);
 }).catch((error) => {
+  $("live-benchmark-table").textContent = "现场配对暂时不可用：" + error.message;
   $("benchmark-table").textContent = "基准数据暂时不可用：" + error.message;
 });
 

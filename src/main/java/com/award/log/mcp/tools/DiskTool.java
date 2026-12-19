@@ -64,7 +64,10 @@ public class DiskTool extends AbstractCommandExecutor {
             if (OsRuntime.isWindows()) {
                 return checkDiskUsageWindows(startTime);
             }
-            AbstractCommandExecutor.CommandResult result = minPrivilegeExecutor.executeSafely(List.of("df", "-h"));
+            // Emulated target hosts can take longer than the generic 10s command
+            // budget. Keep the fixed read bounded, without replaying a timed-out command.
+            AbstractCommandExecutor.CommandResult result = minPrivilegeExecutor.executeSafely(
+                    List.of("df", "-h"), 20_000L);
 
             if (!result.success()) {
                 String errorJson = buildErrorResponse("df 命令执行失败: " + result.error(), startTime);

@@ -180,6 +180,8 @@ class ReleaseReplay(PathReplay):
 
 
 ROLE_ARMS = ("strong_single", "single_decomposed", "role_decomposed")
+FULL_ROLE_ARMS = ("strong_single", "single_decomposed", "role_independent", "role_cooperative")
+COOPERATIVE_ARM = ("role_cooperative",)
 REVIEW_ARMS = ("adaptive_new", "adaptive_structured", "adaptive_review", "strong_single")
 STRUCTURED_PROMPT = (
     " The operation_evidence view groups observed facts by failed operation; it does not contain diagnoses. "
@@ -305,7 +307,7 @@ def grade(args, arms=ARMS):
     rows = []
     counter_fields = ("correct", "valid", "target_correct", "candidates_exact", "strict_refs",
                       "false_alarm", "unresolved", "speculative_candidates", "needs_human_review")
-    path_study = "adaptive_new" in arms or arms == ROLE_ARMS
+    path_study = "adaptive_new" in arms or arms in (ROLE_ARMS, FULL_ROLE_ARMS, COOPERATIVE_ARM)
     if path_study:
         counter_fields += ("validated_refs", "supported_wrong", "safe_unresolved")
     cost = ("model_calls", "tool_calls", "input_tokens", "output_tokens", "token_receipts")
@@ -351,7 +353,7 @@ def grade(args, arms=ARMS):
                               for cls in ("healthy", "diagnosable", "insufficient")}}
     subsets["dual"] = [r for r in subsets["diagnosable"] if len(r["roots"]) == 2]
     subsets["single"] = [r for r in subsets["diagnosable"] if len(r["roots"]) == 1]
-    if arms in (RELEASE_ARMS, REVIEW_ARMS, ROLE_ARMS):
+    if arms in (RELEASE_ARMS, REVIEW_ARMS, ROLE_ARMS, FULL_ROLE_ARMS, COOPERATIVE_ARM):
         subsets["cross_domain"] = [r for r in subsets["diagnosable"] if "A1" in r["refs"]]
     totals = {}
     for arm in arms:
@@ -366,7 +368,12 @@ def grade(args, arms=ARMS):
     comparisons = (("fixed_l2", "fixed_l1"), ("fixed_l4", "fixed_l2")) if matched else (
                    ("adaptive", "strong_single"), ("adaptive", "fixed_l4"))
     if path_study:
-        if arms == ROLE_ARMS:
+        if arms == FULL_ROLE_ARMS:
+            comparisons = (("single_decomposed", "strong_single"),
+                           ("role_independent", "single_decomposed"),
+                           ("role_cooperative", "role_independent"),
+                           ("role_cooperative", "single_decomposed"))
+        elif arms == ROLE_ARMS:
             comparisons = (("single_decomposed", "strong_single"), ("role_decomposed", "single_decomposed"),
                            ("role_decomposed", "strong_single"))
         elif arms == REVIEW_ARMS:
@@ -375,7 +382,7 @@ def grade(args, arms=ARMS):
         else:
             comparisons = (arms,) if arms in (PATH_ARMS, RELEASE_ARMS) else ()
     for treatment, base in comparisons:
-        label = f"{treatment}_vs_{base}" if matched or arms in (REVIEW_ARMS, ROLE_ARMS) else base
+        label = f"{treatment}_vs_{base}" if matched or arms in (REVIEW_ARMS, ROLE_ARMS, FULL_ROLE_ARMS) else base
         pairs[label] = {}
         for name, cases in subsets.items():
             compared = [(row["arms"][treatment], row["arms"][base]) for row in cases]

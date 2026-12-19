@@ -23,18 +23,18 @@ class ScopedUnitStderrTest {
         String status = "ActiveState=failed\nInvocationID=" + current + "\n";
         Files.writeString(root.resolve(unit + "." + stale + ".stderr"), "old record");
         Path capture = Files.writeString(root.resolve(unit + "." + current + ".stderr"), "observed failure");
-        assertEquals("observed failure", ScopedUnitStderr.read(root.toString(), unit, status,
-                path -> Path.of(path).startsWith(root)));
-        assertEquals("", ScopedUnitStderr.read(root.toString(), unit, status, path -> false));
+        assertEquals(new ScopedUnitStderr.Capture("observed failure", ""),
+                ScopedUnitStderr.read(root.toString(), unit, status, path -> Path.of(path).startsWith(root)));
+        assertEquals("", ScopedUnitStderr.read(root.toString(), unit, status, path -> false).stderr());
         assertEquals("", ScopedUnitStderr.read(root.toString(), unit,
-                status.replace("failed", "active"), path -> true));
+                status.replace("failed", "active"), path -> true).stderr());
         assertEquals("", ScopedUnitStderr.read(root.toString(), unit,
-                status.replace(current, "00000000000000000000000000000003"), path -> true));
+                status.replace(current, "00000000000000000000000000000003"), path -> true).stderr());
 
         Files.writeString(capture, "x".repeat(8193));
-        assertEquals("", ScopedUnitStderr.read(root.toString(), unit, status, path -> true));
+        assertEquals("", ScopedUnitStderr.read(root.toString(), unit, status, path -> true).stderr());
         Files.delete(capture);
         Files.createSymbolicLink(capture, root.resolve(unit + "." + stale + ".stderr"));
-        assertEquals("", ScopedUnitStderr.read(root.toString(), unit, status, path -> true));
+        assertEquals("", ScopedUnitStderr.read(root.toString(), unit, status, path -> true).stderr());
     }
 }

@@ -51,6 +51,15 @@ def main():
             passed = (snapshot["status"] == "passed" and observed.get("status") == case["expected"]
                       and final.get("cause_status") == case["cause"] and final.get("write_authorized") is False
                       and bool(service) and bool(service.get("raw_sha256")))
+            verification = final.get("evidence_verification", {})
+            expected_verification = {"supported": "verified", "not_applicable": "not_applicable",
+                                     "unresolved": "rejected"}[case["cause"]]
+            passed = passed and (verification.get("status") == expected_verification
+                                 and verification.get("additional_model_calls") == 0
+                                 and len(verification.get("input_sha256", "")) == 64
+                                 and any(event.get("event") == "EVIDENCE_VERIFICATION"
+                                         and event.get("input_sha256") == verification["input_sha256"]
+                                         for event in snapshot["events"]))
             if "path" in case:
                 passed = passed and source == "unit_invocation_stderr" and (
                     case["path"], case["errno"], case["operation_path"]) in confirmed
@@ -59,7 +68,7 @@ def main():
             row = {"case": case["name"], "unit": case["unit"], "expected": case["expected"],
                    "status": snapshot["status"], "observed": observed, "cause_status": final.get("cause_status"),
                    "path_evidence_source": source, "cause_origin": final.get("cause_origin"), "needs_human_review": final.get("needs_human_review"),
-                   "write_authorized": final.get("write_authorized"), "path_chain": chain, "passed": bool(passed)}
+                   "write_authorized": final.get("write_authorized"), "path_chain": chain, "evidence_verification": verification, "passed": bool(passed)}
             write(args.out / f"{case['name']}.json", snapshot)
             summary.append(row)
             print(json.dumps(row, ensure_ascii=False), flush=True)

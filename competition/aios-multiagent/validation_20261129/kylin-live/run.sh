@@ -49,6 +49,10 @@ health=http.get(backend+"/actuator/health",timeout=15)
 platform_api=http.get(backend+"/api/platform/acceptance",timeout=15)
 tags=http.get(endpoint+"/api/tags",timeout=10)
 version=http.get(endpoint+"/api/version",timeout=10)
+if any(response.status_code != 200 for response in (health, platform_api, tags, version)):
+    write("preflight-http-status.json", {"health": health.status_code, "platform": platform_api.status_code,
+                                        "model_tags": tags.status_code, "model_service": version.status_code})
+    raise RuntimeError("preflight endpoint did not return HTTP 200; see preflight-http-status.json")
 guest=(platform_api.json().get("data") or {}).get("platform") or {}
 model=next((row for row in tags.json().get("models",[]) if row.get("name")=="qwen2.5:7b"),{})
 aios=pathlib.Path(os.environ.get("AIOS_SOURCE_DIR") or pathlib.Path.home()/"aios-minimal/src/AIOS")
@@ -104,12 +108,36 @@ for _ in $(seq 1 50); do
   sleep 1
 done
 [[ -s "$out/kernel-status.json" ]]
-if [[ -n "${KYLIN_CONTEST_CASES:-}" ]]; then
+if [[ -n "${KYLIN_EXPECTED_LLM_WORKERS:-}" ]]; then
+  "$python" - "$out/kernel-status.json" <<'PYLLM'
+import json, os, sys
+status = json.load(open(sys.argv[1]))
+assert status["llm_queue_workers"] == int(os.environ["KYLIN_EXPECTED_LLM_WORKERS"]), "unexpected LLM worker policy; skip inference"
+PYLLM
+fi
+if [[ "${KYLIN_LIVE_TIMING:-0}" == 1 && -n "${KYLIN_LIVE_ORACLE:-}" ]]; then
+  "$python" "$p/validation_20261216/service_probe.py" --kernel "$kernel_url" --out "$out" --oracle "$KYLIN_LIVE_ORACLE"
+fi
+if [[ -n "${KYLIN_SERVICE_PROBE:-}" ]]; then
+  service_probe_args=(--kernel "$kernel_url" --out "$out" --cases "$KYLIN_SERVICE_PROBE")
+  if [[ "${KYLIN_LIVE_TIMING:-0}" == 1 ]]; then service_probe_args+=(--prepare-model); fi
+  "$python" "$p/validation_20261216/service_probe.py" "${service_probe_args[@]}"
+  [[ "${KYLIN_LIVE_TIMING:-0}" == 1 ]] || exit 0
+fi
+if [[ -n "${KYLIN_COLLECTION_PROBE:-}" ]]; then
+  read -r -a collection_widths <<< "${KYLIN_COLLECTION_WIDTHS:-4 1 2}"
+  comparison_args=()
+  if [[ "${KYLIN_COMPARE_SERVICE_PRIORITY:-0}" == 1 ]]; then comparison_args+=(--compare-service-priority); fi
+  "$python" "$p/validation_20261216/collection_probe.py" --kernel "$kernel_url" --out "$out" --unit "$KYLIN_COLLECTION_PROBE" --workers "${collection_widths[@]}" "${comparison_args[@]}"
+elif [[ -n "${KYLIN_CONTEST_CASES:-}" ]]; then
   export CONSILIUM_KERNEL_URL="$kernel_url" CONSILIUM_AUDIT_DIR="$out/dashboard"
   "$python" "$p/validation_20261129/kylin-live/contest_live_check.py" --cases "$KYLIN_CONTEST_CASES" --out "$out"
 elif [[ "${KYLIN_LIVE_TIMING:-0}" == 1 ]]; then
   timing_args=(--pairs "${KYLIN_LIVE_PAIRS:-3}")
+  if [[ "${KYLIN_PARALLEL_FIRST:-0}" == 1 ]]; then timing_args+=(--parallel-first); fi
+  if [[ "${KYLIN_PARALLEL_ONLY:-0}" == 1 ]]; then timing_args+=(--parallel-only); fi
   if [[ "${KYLIN_LIVE_WARMUP:-0}" == 1 ]]; then timing_args+=(--warmup); fi
+  if [[ -n "${KYLIN_LIVE_ORACLE:-}" ]]; then timing_args+=(--oracle "$KYLIN_LIVE_ORACLE"); fi
   "$python" "$p/validation_20261129/kylin-live/live_pair_timing.py" --kernel "$kernel_url" --output-dir "$out/pairs" "${timing_args[@]}"
 else
   "$python" "$p/integration/live_workflow.py" --kernel "$kernel_url" --workers 4 --output-dir "$out/workflow"

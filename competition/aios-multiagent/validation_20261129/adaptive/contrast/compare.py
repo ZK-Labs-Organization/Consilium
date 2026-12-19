@@ -263,7 +263,7 @@ def run_one(kernel, logfile, packet, arm, run_class=ReplayRun):
             "events": run.events, "actors": report.get("agents", {})}
 
 
-def predict(args, run_class=ReplayRun, runner_source=Path(__file__), arms=ARMS, model_fingerprints=None):
+def predict(args, run_class=ReplayRun, runner_source=Path(__file__), arms=ARMS, model_fingerprints=None, seed=91):
     manifest = load(args.data / "manifest.json")
     frozen = (args.data / "inputs.json").read_bytes()
     if bytes_digest(frozen) != manifest["inputs_sha256"]:
@@ -278,13 +278,13 @@ def predict(args, run_class=ReplayRun, runner_source=Path(__file__), arms=ARMS, 
     args.out.mkdir()
     write(args.out / "protocol.json", {"commit": source_head(Path.cwd()),
           "runner_sha256": bytes_digest(runner_source.read_bytes()), "input_sha256": manifest["inputs_sha256"],
-          "models": expected_models, "arms": arms, "seed": 91, "modeled_budget": DiagnosticRequest().__dict__,
+          "models": expected_models, "arms": arms, "seed": seed, "modeled_budget": DiagnosticRequest().__dict__,
           "timing_scope": "AIOS roles, local frozen evidence replay, inference, and report teardown"})
     cases = json.loads(frozen)
     if args.warmup:
         warm = next(iter(load(args.warmup).values()))
         write(args.out / "warmup.json", {arm: run_one(args.kernel, args.kernel_log, warm, arm, run_class) for arm in arms})
-    rng = random.Random(91)
+    rng = random.Random(seed)
     for case, packet in cases.items():
         order = list(arms)
         rng.shuffle(order)

@@ -1,4 +1,5 @@
 import json
+import os
 import unittest
 from unittest.mock import Mock, patch
 from pathlib import Path
@@ -37,6 +38,28 @@ class LiveModelRetryContracts(unittest.TestCase):
 
 
 class RuntimeContracts(unittest.TestCase):
+    def test_model_queue_workers_require_isolated_stateless_model_route(self):
+        from model_resources import llm_queue_workers
+        for mode, isolated, stateful, expected in (
+                ("auto", True, False, 4), ("auto", False, False, 1), ("auto", True, True, 1),
+                ("1", True, False, 1), ("4", True, False, 4)):
+            self.assertEqual(expected, llm_queue_workers(mode, isolated=isolated, context_manager=stateful))
+        for mode, isolated, stateful in (("4", False, False), ("4", True, True), ("2", True, False)):
+            with self.assertRaises(ValueError):
+                llm_queue_workers(mode, isolated=isolated, context_manager=stateful)
+
+    def test_live_timeout_default_and_explicit_overrides_remain_bounded(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("THRESHCORE_TIMEOUT_SECONDS", None)
+            self.assertEqual(40, AdapterConfig.timeout_from_env(default=40))
+            self.assertEqual(15, AdapterConfig.timeout_from_env())
+            os.environ["THRESHCORE_TIMEOUT_SECONDS"] = "23"
+            self.assertEqual(23, AdapterConfig.timeout_from_env(default=40))
+            for bad in ("nan", "inf", "121", "0", "invalid"):
+                os.environ["THRESHCORE_TIMEOUT_SECONDS"] = bad
+                with self.assertRaises(AdapterError):
+                    AdapterConfig.timeout_from_env(default=40)
+
     def test_failure_blocks_successor_and_keeps_independent_task(self):
         def fail(agent, results):
             raise RuntimeError("injected failure")

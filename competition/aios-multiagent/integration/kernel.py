@@ -39,6 +39,8 @@ GATEWAY = next(line.split()[2] for line in subprocess.check_output(
     ["ip", "route"], text=True).splitlines() if line.startswith("default "))
 BASE = os.environ.get("THRESHCORE_INTEGRATION_BASE", "http://127.0.0.1:18088/award-log")
 LINUX_MODE = os.environ.get("THRESHCORE_LINUX_MODE") == "1" or BASE == "http://127.0.0.1:8088/award-log"
+COALESCE_READ_CATALOG = os.environ.get("AIOS_COALESCE_READ_CATALOG", "1") == "1"
+BACKEND_TIMEOUT_SECONDS = AdapterConfig.timeout_from_env(default=40.0)
 LOG_PATH = os.environ.get("THRESHCORE_LOG_PATH", "/tmp/threshcore-g0/fixtures/logs/demo.log")
 FIXTURES = Path(os.environ.get("THRESHCORE_FIXTURE_ROOT", "/tmp/threshcore-g0/fixtures"))
 LINUX_ACTIONS = {"log", "log_detail", "service", "service_detail", "service_fixture", "policy",
@@ -120,7 +122,9 @@ def client():
                 _session.cookies.clear()
                 raise RuntimeError("pre-provisioned ThreshCore integration account must be a standard non-admin user")
             cookie = "; ".join(f"{k}={v}" for k, v in _session.cookies.items())
-            _client = ThreshCoreClient(AdapterConfig(BASE, session_cookie=cookie))
+            _client = ThreshCoreClient(AdapterConfig(
+                BASE, timeout_seconds=BACKEND_TIMEOUT_SECONDS, session_cookie=cookie),
+                coalesce_read_catalog=COALESCE_READ_CATALOG)
             event(kind="auth_session", auth_mode="preprovisioned_credentials")
         return _client
 
@@ -137,7 +141,7 @@ def refresh_client(stale):
 def perform_read(c, action, allowed, params):
     if action == "catalog":
         return [{k: item.get(k) for k in ("name", "status", "operationPermissions", "platformSupport")}
-                for item in c.list_tools()]
+                for item in c.read_catalog()]
     if action == "disk":
         return c.invoke_read("DiskTool", {}, user_message="AIOS first read-only integration")
     if action in {"log", "log_detail", "log_anomaly", "log_healthy"}:
@@ -150,7 +154,7 @@ def perform_read(c, action, allowed, params):
             raise RuntimeError("Backend lacks the required evidence-only log contract")
         return result
     if action == "policy":
-        descriptors = c.list_tools()
+        descriptors = c.read_catalog()
         acceptance = requests.get(BASE + "/api/platform/acceptance", timeout=10)
         acceptance.raise_for_status()
         platform = acceptance.json().get("data", {}).get("platform", {})
@@ -198,7 +202,8 @@ class ThreshCoreReadOnly:
                         raise
                     refresh_client(used_client)
             elapsed = round((time.perf_counter() - started) * 1000)
-            event(kind="tool_result", action=action, success=True, elapsed_ms=elapsed)
+            event(kind="tool_result", action=action, success=True, elapsed_ms=elapsed,
+                  read_catalog=used_client.read_catalog_stats())
             return json.dumps({"ok": True, "action": action, "data": result,
                 "provenance": {"backend": BASE, "kernel_sha256": CODE_SHA256,
                                "observed_at": time.time(), "source": "live ThreshCore HTTP response"}}, ensure_ascii=False)
@@ -215,7 +220,7 @@ class ThreshCoreReadOnly:
             event(kind="tool_leave", action=action, inflight=count)
 
 
-from model_resources import PRIMARY, SECONDARY, resource_snapshot
+from model_resources import PRIMARY, SECONDARY, resource_snapshot, llm_queue_workers
 from aios.config.config_manager import config
 config.config["storage"]["root_dir"] = os.path.join(os.environ.get("AIOS_ROOT") or os.path.expanduser("~/aios-minimal"),
                                                     "integration-storage-" + os.environ.get("AIOS_INTEGRATION_PORT", "8001"))
@@ -252,7 +257,9 @@ _aios_agent_hooks.useFactory = use_process_factory
 # The native FIFO path releases a model group only after its slowest call.
 # On the isolated, stateless Ollama endpoint, dequeue one request per worker
 # so completed agents can unblock dependent tasks immediately.
-LLM_QUEUE_WORKERS = 4 if os.environ.get("AIOS_INTEGRATION_LLM_WORKERS") == "4" else 1
+LLM_QUEUE_WORKERS = llm_queue_workers(os.environ.get("AIOS_INTEGRATION_LLM_WORKERS", "1"),
+    isolated=bool(os.environ.get("AIOS_OLLAMA_HOST_OVERRIDE")),
+    context_manager=config.get_llms_config().get("use_context_manager"))
 if LLM_QUEUE_WORKERS == 4:
     if not os.environ.get("AIOS_OLLAMA_HOST_OVERRIDE") or config.get_llms_config().get("use_context_manager"):
         raise RuntimeError("Concurrent LLM dispatch requires isolated Ollama and stateless AIOS")
@@ -366,6 +373,8 @@ app.router.routes[:] = [route for route in app.router.routes
 async def integration_status():
     return {"integration": "threshcore-readonly-v2-evidence", "kernel": "AIOS",
             "code_sha256": CODE_SHA256,
+            "coalesce_read_catalog": COALESCE_READ_CATALOG,
+            "backend_timeout_seconds": BACKEND_TIMEOUT_SECONDS,
             "tools": ["threshcore/read_only"], "actions": ["catalog", "disk"] + (
                 sorted(LINUX_ACTIONS) if LINUX_MODE else []),
             "backend": BASE, "model_endpoint": MODEL_ENDPOINT, "tool_queue_workers": 4,

@@ -70,6 +70,23 @@ class MinPrivilegeExecutorCoverageTest {
     }
 
     @Test
+    void fixedSystemdObservationsUseTheOrdinaryAccount() {
+        MinPrivilegeExecutor executor = new MinPrivilegeExecutor(
+                "agent", true, new OpsDryRunProperties(), executorService);
+        String unit = "consilium-example.service";
+
+        assertFalse(executor.requiresRootPrivilege(List.of("systemctl", "status", unit, "--no-pager")));
+        assertFalse(executor.requiresRootPrivilege(List.of(
+                "systemctl", "show", unit, "--property=InvocationID,ActiveState", "--no-pager")));
+        assertFalse(executor.requiresRootPrivilege(List.of("systemctl", "show", unit,
+                "--property=Id,LoadState,ActiveState,SubState,Result,ExecMainCode,ExecMainStatus,InvocationID", "--no-pager")));
+        assertFalse(executor.requiresRootPrivilege(List.of("systemctl", "--failed", "--no-pager", "--no-legend")));
+        assertTrue(executor.requiresRootPrivilege(List.of("systemctl", "restart", unit)));
+        assertTrue(executor.requiresRootPrivilege(List.of("systemctl", "status", "--unsafe.service", "--no-pager")));
+        assertTrue(executor.requiresRootPrivilege(List.of("systemctl", "show", unit, "--all", "--no-pager")));
+    }
+
+    @Test
     void windowsSpecificPrivilegeHeuristicsAndNullDryRunAreCovered() {
         OpsDryRunProperties dryRun = new OpsDryRunProperties();
         MinPrivilegeExecutor executor = new MinPrivilegeExecutor("agent", true, dryRun, executorService);
