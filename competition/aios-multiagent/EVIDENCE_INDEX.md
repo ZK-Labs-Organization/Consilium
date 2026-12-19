@@ -21,6 +21,8 @@
 | 缺失＋非目录 | 22.20 秒 | 15.28 秒 | 31.18% | [原始配对](validation_20261216/ollama-four-slot-accepted-pair.zip) |
 | 缺失＋权限拒绝 | 22.38 秒 | 21.37 秒 | 4.49% | [原始配对](validation_20261216/ollama-four-slot-h17b51cb7b2-pair.zip) |
 
+权限样本另做了一对默认并行取证复验。取消服务优先等待后，双根因及三组复核两侧均通过，耗时从 **23.28 秒到 14.12 秒**，节时 **39.35%**。该对单独归档并保留原对数据。[阶段分析](validation_20261216/REPORT.md#权限样本取消服务优先等待的配对) · [原始配对](validation_20261216/ollama-h17-parallel-collection-pair.zip)
+
 [阶段分析和失败记录](validation_20261216/REPORT.md) · [归档校验值](validation_20261216/checksums.json)
 
 ## 历史批次及环境
