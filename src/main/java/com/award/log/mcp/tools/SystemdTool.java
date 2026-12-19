@@ -163,16 +163,22 @@ public class SystemdTool extends AbstractCommandExecutor {
             if (directory != null && !directory.isBlank() && out != null
                     && ServicePathEvidence.failedHeader(out) && observations.isEmpty()) {
                 String unit = cmd.get(2);
-                String stderr = ScopedUnitStderr.read(directory, unit, invocationProperties,
+                var capture = ScopedUnitStderr.read(directory, unit, invocationProperties,
                         opsPathPolicy::isAllowedLogReadPath);
+                String effectiveUser = capture.effectiveUser();
+                String stderr = capture.stderr();
                 if (!stderr.isBlank()) {
                     String capturedOutput = out + "\n\n" + stderr;
                     body.put("output", capturedOutput.length() > MAX_OUTPUT
                             ? capturedOutput.substring(0, MAX_OUTPUT) + "\n...[truncated]" : capturedOutput);
                     observations = ServicePathEvidence.fromStatus(
-                            out.split("\\R\\h*\\R", 2)[0] + "\n\n" + stderr, opsPathPolicy::isAllowedLogReadPath);
+                            out.split("\\R\\h*\\R", 2)[0] + "\n\n" + stderr, opsPathPolicy::isAllowedLogReadPath,
+                            !effectiveUser.isEmpty());
                     if (!observations.isEmpty()) {
                         body.put("path_evidence_source", "unit_invocation_stderr");
+                        if (!effectiveUser.isEmpty()) {
+                            body.put("effective_user", effectiveUser);
+                        }
                     }
                 }
             }

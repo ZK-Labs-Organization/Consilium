@@ -7,21 +7,12 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "integration"))
 import requests
-from path_evidence import observed_blocker
+from evidence_verifier import observed_service_operations
 
 
 def service_root_pairs(context):
     """Resolve current path components without using model output or fixture labels."""
-    if context.get("path_evidence_source") != "unit_invocation_stderr":
-        return []
-    roots = []
-    for row in context.get("path_evidence", []):
-        target, code = row["operation_path"], row["errno"]
-        blocker = observed_blocker(code, target, "unknown", row["components"], None)
-        if blocker is None:
-            return []
-        roots.append((blocker, code))
-    return sorted(roots)
+    return sorted((row["path"], row["errno"]) for row in observed_service_operations(context))
 
 
 def main():

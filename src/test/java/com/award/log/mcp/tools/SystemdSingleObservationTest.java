@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Executors;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -29,10 +30,14 @@ class SystemdSingleObservationTest {
         String properties = "Id=" + UNIT + "\nLoadState=loaded\nActiveState=failed\nInvocationID=" + "1".repeat(32) + "\n";
         when(min.executeSafely(QUERY, 30_000L)).thenReturn(new CommandResult(true, properties, null, 0, false));
         when(policy.isAllowedLogReadPath(anyString())).thenReturn(true);
-        try (var platform = mockStatic(OsRuntime.class); var capture = mockStatic(ScopedUnitStderr.class)) {
+        try (var platform = mockStatic(OsRuntime.class); var capture = mockStatic(ScopedUnitStderr.class);
+             var paths = mockStatic(ServicePathEvidence.class, CALLS_REAL_METHODS)) {
             platform.when(OsRuntime::isWindows).thenReturn(false);
             capture.when(() -> ScopedUnitStderr.read(eq("/capture"), eq(UNIT), eq(properties), any()))
-                    .thenReturn("cat: /fixture/config: No such file or directory\n");
+                    .thenReturn(new ScopedUnitStderr.Capture("cat: /fixture/config: No such file or directory\n",
+                                                           "consiliume2e"));
+            paths.when(() -> ServicePathEvidence.fromStatus(anyString(), any(), eq(true)))
+                    .thenReturn(List.of(Map.of("operation_path", "/fixture/config", "errno", 2)));
             var tool = new SystemdTool(executor, mapper, min, null, policy) {
                 @Override String evidenceDirectory() { return "/capture"; }
             };
@@ -42,6 +47,7 @@ class SystemdSingleObservationTest {
             assertTrue(body.path("output").asText().contains("Active: failed"));
             assertTrue(body.path("output").asText().contains("cat: /fixture/config: No such file or directory"));
             assertTrue(body.path("command").asText().startsWith("systemctl show "));
+            assertEquals("consiliume2e", body.path("effective_user").asText());
             capture.verify(() -> ScopedUnitStderr.read(eq("/capture"), eq(UNIT), eq(properties), any()), times(1));
             verify(min, times(1)).executeSafely(QUERY, 30_000L);
             verifyNoMoreInteractions(min);

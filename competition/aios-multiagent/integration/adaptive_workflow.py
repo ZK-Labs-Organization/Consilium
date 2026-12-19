@@ -1,6 +1,5 @@
 """Adaptive L1-L4 live diagnostics over the existing AIOS APIs."""
 import argparse
-import errno
 from dataclasses import dataclass
 import json
 import os
@@ -15,8 +14,7 @@ import requests
 from agents import create_agent_team
 from live_workflow import ROLES, digest, observation
 from model_resources import PRIMARY, SECONDARY
-from path_evidence import observed_blocker
-from evidence_verifier import verify_live_conclusion
+from evidence_verifier import observed_service_operations, verify_live_conclusion
 from probe import checked
 from role_access import register_agent_team, valid_service_unit
 from workflow import Runtime, Task
@@ -539,13 +537,8 @@ class AdaptiveRun:
                 evidence = scoped_rows(results, refs)
                 if peers:
                     service = results["service"]
-                    rows = service.get("model_input", {}).get("path_evidence", [])
                     if (service.get("facts", {}).get("unit_state") != "failed"
-                            or service.get("model_input", {}).get("path_evidence_source") != "unit_invocation_stderr"
-                            or len(rows) != 2
-                            or any(row["errno"] not in (errno.ENOENT, errno.ENOTDIR)
-                                   or not observed_blocker(row["errno"], row["operation_path"], "unknown",
-                                                           row["components"], None) for row in rows)):
+                            or len(observed_service_operations(service.get("model_input", {}))) != 2):
                         return None
                     fingerprints = {ref: row["raw_sha256"] for ref, row in evidence.items()}
                     review_context[task_id] = (*peers, task_id, refs, fingerprints)
@@ -675,15 +668,12 @@ class AdaptiveRun:
         return review_tasks, review_context
 
     def initial_assessment(self):
-        rows = self.evidence.get("E3", {}).get("model_input", {}).get("path_evidence", [])
+        service = self.evidence.get("E3", {}).get("model_input", {})
         extra_actions, conflict = self.signals()
         overlap = (os.environ.get("AIOS_OVERLAP_INITIAL_REVIEW", "auto") in {"1", "auto"}
                    and self.peer_review_enabled and self.workers >= 4
                    and self.request.risk == "low" and self.peer_inputs_ready()
-                   and not extra_actions and not conflict and len(rows) == 2
-                   and all(row["errno"] in (errno.ENOENT, errno.ENOTDIR)
-                           and observed_blocker(row["errno"], row["operation_path"], "unknown", row["components"], None)
-                           for row in rows)
+                   and not extra_actions and not conflict and len(observed_service_operations(service)) == 2
                    and self.can_infer(1 + 2 * len(PEER_REVIEWS)))
         if not overlap:
             return self.assess(PRIMARY, "initial_assessment")
@@ -747,17 +737,12 @@ class AdaptiveRun:
 
         # Select candidates backed by an observed path component. Ignore an unrelated
         # proposal instead of letting it invalidate a different, fully supported claim.
-        rows = service.get("model_input", {}).get("path_evidence", [])
+        rows = observed_service_operations(service.get("model_input", {}))
         if not rows or not proposals or self.pending_evidence(assessment):
             return
         candidates = {}
         for row in rows:
-            path, error = row["operation_path"], row["errno"]
-            if error not in (errno.ENOENT, errno.ENOTDIR):
-                return
-            blocker = observed_blocker(error, path, "unknown", row["components"], None)
-            if blocker is None:
-                return
+            path, error, blocker = row["operation_path"], row["errno"], row["path"]
             matching = [(reply_id, candidate) for reply_id, candidate in proposals
                         if candidate["errno"] == error and candidate["path"] in (path, blocker)]
             if not matching:

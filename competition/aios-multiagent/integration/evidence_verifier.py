@@ -75,6 +75,34 @@ def verify_one(operation, candidate, evidence, *, scoped_components=False):
     )
 
 
+def _service_operation(row):
+    return {"paths": [row.get("operation_path")], "errno": row.get("errno"),
+            "action": row.get("action", "unknown")}
+
+
+def _service_evidence(context):
+    return {"E3": context, "A3": context.get("path_evidence", []), "A1": context.get("mount_evidence", [])}
+
+
+def observed_service_operations(context):
+    """Check whether the captured operations support distinct roots before inference."""
+    if context.get("path_evidence_source") != "unit_invocation_stderr":
+        return []
+    evidence = _service_evidence(context)
+    pairs = []
+    for row in evidence["A3"]:
+        target, code = row.get("operation_path"), row.get("errno")
+        try:
+            checked = verify_one(_service_operation(row), {"path": target, "errno": code, "evidence_ref": "E3"},
+                                 evidence, scoped_components=True)
+        except (KeyError, TypeError, ValueError, IndexError):
+            checked = None
+        if not checked:
+            return []
+        pairs.append(checked[1])
+    return pairs if len({(row["path"], row["errno"]) for row in pairs}) == len(pairs) else []
+
+
 def verify_live_conclusion(conclusion, assessment, service, pending=False):
     """Require a complete operation chain from the target service observation.
 
@@ -110,11 +138,10 @@ def verify_live_conclusion(conclusion, assessment, service, pending=False):
             or context.get("path_evidence_source") != "unit_invocation_stderr"):
         return result
     # Production E3 bundles invocation-scoped operations and path observations.
-    evidence = {"E3": context, "A3": rows, "A1": context.get("mount_evidence", [])}
+    evidence = _service_evidence(context)
     verified, chain = [], []
     for row in rows:
-        operation = {"paths": [row.get("operation_path")], "errno": row.get("errno"),
-                     "action": row.get("action", "unknown")}
+        operation = _service_operation(row)
         matches = []
         for candidate in proposals:
             if candidate.get("evidence_ref") != "E3":
