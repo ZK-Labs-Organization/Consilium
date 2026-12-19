@@ -32,3 +32,21 @@
 - [参赛冻结和演示彩排](validation_20261129/submission-rehearsal/REPORT.md) · [早期版本性能口径审计](validation_20261129/metric-audit/README.md) · [跨环境证据](validation_20261129/CROSS_ENVIRONMENT.md) · [公开数据子集](PUBLIC_DATASETS.md)
 
 银河麒麟 V11 LoongArch64 运行现场取证后端，WSL2 运行 AIOS，Windows 运行本地 Ollama。现场取证、固定回放、独立冻结留出分别引用各自的实验协议。
+
+## 本地轻量验证
+
+GitLab CI 接入准备阶段以同一容器镜像完成本地验证。Python 编译、Shell 脚本和 JavaScript 语法检查通过；评分、配对统计、回执汇总的 9 项现有单元测试全部通过；当时核对了 72 处本地引用和 34 份证据校验值。测试读取固定数据和已归档回执，模型调用为零。记录对应验证分支的本地检查，另有 [GitLab 流水线记录](https://gitlab.eduxiji.net/T2026500849912657/project3328599-415726/-/pipelines/18899)。
+
+## 实验台账
+
+[EXPERIMENT_LEDGER.csv](EXPERIMENT_LEDGER.csv)是所有类别共用的 UTF-8 CSV。初版纳入可定位的历史报告及汇总入口，并为赛题主线、关键回归和已知失败补录量化字段。逐次模型输出和完整失败集继续留在各批次归档。
+
+- 每个新批次追加一条 `kind=batch`，填写唯一 ID、名称、指标、单位、总数、通过数、状态和证据路径。ZIP 内的位置写到 `member`。
+- 对值得单独追踪的失败追加 `kind=failure`，在 `note` 写原因及所属批次。失败明细可能是已有批次的子集，数量独立展示。无效配对的耗时和节时留空，原耗时保留在回执。
+- `kind=index` 用于索引历史入口，避免把报告和逐例评分重复计为运行。固定回放、现场配对、独立诊断和本地测试分开记录。没有记录的通过数留空。
+
+更新 CSV 后，用已有的 Matplotlib 环境生成图表。Windows 可传入 `--font "C:/Windows/Fonts/msyh.ttc"`，Linux 可使用已安装的 Noto Sans CJK 字体。此命令仅读取 CSV。
+
+```bash
+python competition/aios-multiagent/tools/plot_experiment_ledger.py
+```

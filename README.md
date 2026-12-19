@@ -60,6 +60,16 @@ bash competition/aios-multiagent/scripts/repro.sh --fixture
 
 ## 测试与实测
 
+### 本地轻量验证
+
+| 检查 | 本地结果 |
+| --- | --- |
+| 代码检查 | Python 编译检查、Shell 脚本语法检查、工作台 JavaScript 语法检查通过 |
+| 轻量测试 | 9/9 项通过，覆盖场景评分、失败计入分母、配对统计和回执合并 |
+| 证据引用 | 当轮核对 72 处本地路径与标题引用、34 份证据校验值 |
+
+这是接入准备阶段在本机执行的验证记录。检查重用已归档证据，模型调用为零。[本地验证口径与记录](competition/aios-multiagent/EVIDENCE_INDEX.md#本地轻量验证)
+
 ### 麒麟现场串并行对照
 
 ![麒麟现场配对测试图，三对的串并行耗时与相对节时，标出 20% 赛题目标](competition/aios-multiagent/docs/readme/live-benchmark.png)
@@ -82,6 +92,12 @@ bash competition/aios-multiagent/scripts/repro.sh --fixture
 | 赛题可核查项 | AIOS 接入、角色权限、任务依赖、三组问答、严格评分与原始日志。 [统一证据索引](competition/aios-multiagent/EVIDENCE_INDEX.md) |
 
 复算现场配对时，打开压缩包的 `pairs/protocol.json`、`pairs/summary.json` 和两份逐臂回执。先核对同一输入、四项工具动作、四次模型调用、两处根因和三组复核，再按 `1 − 并行耗时 ÷ 串行耗时` 计算节时。 [归档校验值](competition/aios-multiagent/validation_20261216/checksums.json)
+
+### 实验台账与失败记录
+
+![实验台账汇总，左边是有效现场配对，右边是量化条目的通过、部分通过和无效状态](competition/aios-multiagent/docs/readme/experiment-ledger.png)
+
+[实验台账 CSV](competition/aios-multiagent/EXPERIMENT_LEDGER.csv)收录各阶段的报告入口、量化批次和失败明细。历史原件留在原目录。失败或无效配对保留状态与原因，后续每次实验向同一张表追加一行即可更新图表。[字段、口径与图表生成](competition/aios-multiagent/EVIDENCE_INDEX.md#实验台账)
 
 ## 仓库结构
 
