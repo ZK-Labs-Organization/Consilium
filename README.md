@@ -88,6 +88,9 @@ bash competition/aios-multiagent/scripts/repro.sh --fixture
 | --- | --- |
 | 独立冻结留出 | 最终报告 **13/16** 严格通过，双根因 **6/8**。冻结输入、独立真值和逐例评分一并留档。 [逐例评分](competition/aios-multiagent/validation_20261208/root-verification/fresh/verified-score.json) |
 | 早期麒麟严格配对 | **5/6** 为有效配对，有效配对的节时中位数为 **3.6%**。 [独立批次报告](competition/aios-multiagent/validation_20261208/REPORT.md#六对正式现场复测) |
+| T3 现场故障注入 | 11 月 7 日 **9/10** 次工作流通过。保留一例服务角色输出校验失败的原始回执。 [逐例记录](competition/aios-multiagent/validation_20261107/T3_host_injection/202611070003/scores/summary.json) |
+| T4 角色权限隔离 | **2/2** 次跨角色取证返回 HTTP 403，拒绝请求未进入后端取证。 [权限回执](competition/aios-multiagent/validation_20261125/phase2_live_integration/t4_single_role_scope_current_bb71be554c77/t4/t4_access_control.json) |
+| 工作台后置证据校验 | 12 月 15 日麒麟现场三类验收 **3/3**，覆盖独立双根因、健康目标和证据不足。 [现场验收](competition/aios-multiagent/validation_20261215/live-smoke/contest-smoke-summary.json) |
 | 历史工程回归 | 12 月 9 日批次记录 Maven 验证、**54 项 Python 测试**、工作台脚本检查和麒麟三类现场冒烟。 [环境与回执](competition/aios-multiagent/validation_20261209/REPORT.md) |
 | 赛题可核查项 | AIOS 接入、角色权限、任务依赖、三组问答、严格评分与原始日志。 [统一证据索引](competition/aios-multiagent/EVIDENCE_INDEX.md) |
 
@@ -95,9 +98,14 @@ bash competition/aios-multiagent/scripts/repro.sh --fixture
 
 ### 实验台账与失败记录
 
-![实验台账汇总，左边是有效现场配对，右边是量化条目的通过、部分通过和无效状态](competition/aios-multiagent/docs/readme/experiment-ledger.png)
+![实验台账汇总，左侧显示有效现场配对节时，右侧按实验口径显示量化条目状态](competition/aios-multiagent/docs/readme/experiment-ledger.png)
 
-[实验台账 CSV](competition/aios-multiagent/EXPERIMENT_LEDGER.csv)收录各阶段的报告入口、量化批次和失败明细。历史原件留在原目录。失败或无效配对保留状态与原因，后续每次实验向同一张表追加一行即可更新图表。[字段、口径与图表生成](competition/aios-multiagent/EVIDENCE_INDEX.md#实验台账)
+[实验台账 CSV](competition/aios-multiagent/EXPERIMENT_LEDGER.csv)已经逐项核对 **97 个历史入口**，共保留 **112 条量化记录、64 条失败明细**。失败明细可以是量化记录的子集，报告索引只供追溯。不同实验分别保留原分母，同一输入的多次运行按执行次数记录。
+
+- **固定场景回放**：11 月 25 日双根因压力场景的两个历史批次分别为 **0/10** 和 **10/10**。通过批次的配对缩时中位数为 **33.34%**。 [先前批次](competition/aios-multiagent/validation_20261125/phase2_live_integration/current_benchmark_10pair_8a6be16_retry/benchmark-summary.json) · [通过批次](competition/aios-multiagent/validation_20261125/phase2_live_integration/current_benchmark_10pair_reviewguard_candidate/benchmark-summary.json)
+- **框架对照**：冻结观测的 6 个输入各重复 3 次。Consilium **4/18**，LangGraph 和 AutoGen 各 **6/18**。该对照使用同模型、同观测和直接推理调用，覆盖范围限于冻结输入下的诊断结论。 [实验协议](competition/aios-multiagent/validation_20261208/framework/protocol.json) · [逐例评分](competition/aios-multiagent/validation_20261208/framework/score.json)
+
+后续实验继续追加到同一张表，并用 CSV 重新生成图表。 [字段、去重口径与图表生成](competition/aios-multiagent/EVIDENCE_INDEX.md#实验台账)
 
 ## 仓库结构
 
