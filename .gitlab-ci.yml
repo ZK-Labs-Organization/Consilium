@@ -1,0 +1,38 @@
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+    - when: never
+
+stages:
+  - verify
+
+default:
+  tags:
+    - consilium-offline
+  interruptible: true
+  timeout: 5 minutes
+
+python-and-shell:
+  stage: verify
+  image: python:3.12-slim-bookworm
+  script:
+    - python -m compileall -q competition/aios-multiagent
+    - find competition/aios-multiagent -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+
+workbench-js:
+  stage: verify
+  image: node:22-alpine
+  script:
+    - node --check competition/aios-multiagent/web/dashboard.js
+
+offline-tests:
+  stage: verify
+  image: python:3.12-slim-bookworm
+  script:
+    - python -m unittest discover -v -s competition/aios-multiagent/tools
+
+evidence-references:
+  stage: verify
+  image: python:3.12-slim-bookworm
+  script:
+    - python competition/aios-multiagent/tools/check_review_evidence.py
