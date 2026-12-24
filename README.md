@@ -4,10 +4,14 @@
 [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/Docs-CC_BY--SA_4.0-435563?style=flat-square)](LICENSE-docs.md)
 [![Linux validation: Kylin V11](https://img.shields.io/badge/Linux_validation-Kylin_V11-127a6b?style=flat-square)](competition/aios-multiagent/validation_20261216/REPORT.md)
 [![Test evidence: archived](https://img.shields.io/badge/Test_evidence-archived-127a6b?style=flat-square)](competition/aios-multiagent/EVIDENCE_INDEX.md)
+[![GitLab CI main](https://gitlab.eduxiji.net/T2026500849912657/project3328599-415726/badges/main/pipeline.svg)](https://gitlab.eduxiji.net/T2026500849912657/project3328599-415726/-/pipelines?ref=main)
+[![本地轻量测试 9/9](https://img.shields.io/badge/local_tests-9%2F9-127a6b?style=flat-square)](#本地轻量验证)
 
 一次服务启动同时报出“文件不存在”和“权限不足”。运维人员需要知道，究竟缺了哪个目录，服务进程又在哪一级目录被拒绝。
 
 Consilium 让磁盘、日志、服务和安全四个 Agent 并行取证，交叉复核模型的判断。工作台把每条根因关联到**本次启动的失败操作、错误码和实际阻断位置**。证据不足时交给人工复核，全程只读。
+
+**项目来源与本届贡献**　团队沿用前期 ThreshCore 的 Java 取证后端，旧运维界面已移除。本届开发的 Consilium 工作台负责四角色协作、按证据依赖调度、双根因校验和配对评测。[贡献边界、开发过程与 AI 使用说明](docs/process/CONTRIBUTIONS.md) · [源码来源](NOTICE)
 
 [初赛技术文档（Word）](competition/aios-multiagent/docs/preliminary/陕西机电职业技术学院初赛技术文档.docx) · [作品进展汇报（PPT）](competition/aios-multiagent/docs/preliminary/陕西机电职业技术学院-作品进展汇报.pptx)
 
@@ -51,6 +55,8 @@ Consilium 让磁盘、日志、服务和安全四个 Agent 并行取证，交叉
 | 银河麒麟 V11 · LoongArch64 来宾系统 | ThreshCore Java 后端提供磁盘、日志、systemd 服务和访问策略的只读取证接口。 |
 | Windows 宿主机 | Ollama 提供本地推理。下方四槽实验使用 Qwen2.5-7B。 |
 
+浏览器只访问工作台 API。现场取证通过 AIOS 角色权限检查后，由 Python 适配器调用 Java 后端。根目录 [Maven 配置](pom.xml) 用于构建后端，[Compose 文件](docker-compose.yml) 只定义 MySQL 和 Qdrant。离线复验和固定案例均无需启动这两个容器。
+
 [AIOS 接入与职责](competition/aios-multiagent/integration/AIOS_NATIVE_AGENT_FACTORY.md) · [任务调度与预算策略](competition/aios-multiagent/integration/ADAPTIVE_SCHEDULER.md) · [环境与端口](competition/aios-multiagent/ENV_CHECKLIST.md)
 
 ## 测试与实测
@@ -88,6 +94,18 @@ Consilium 让磁盘、日志、服务和安全四个 Agent 并行取证，交叉
 
 ## 快速开始
 
+### 一条命令离线复验
+
+在完整仓库根目录使用 Python 3.10 或更高版本运行。只需标准库，无需模型、服务账号或网络。
+
+```bash
+python3 competition/aios-multiagent/scripts/verify_offline.py
+```
+
+Windows 建议使用短路径检出仓库。遇到 `Filename too long` 时，可用 `git -c core.longpaths=true clone https://gitlab.eduxiji.net/T2026500849912657/project3328599-415726.git`。
+
+Windows 可把 `python3` 换成 `python`。脚本会重跑 9 项轻量测试、检查本地链接与归档校验值，再从六份原始回执核对双根因和三组复核，分别按 `finished_at − started_at` 和 `workflow_wall_seconds` 复算工作流与调用方墙钟节时。预期看到 `OK`、`31.18%`、`4.49%` 和 `39.35%`，对应墙钟节时为 `31.06%`、`4.43%`、`39.21%`。全部通过后退出码为 0。耗时来自历史记录。需要重新调用模型时再运行下方固定案例。
+
 ### 固定案例复现
 
 从仓库根目录在 Linux 或 WSL2 运行。准备 Python 3.10、Git、curl、iproute2 和可达的 Ollama `qwen2.5:7b` 端点。Windows 宿主运行模型时，将 `AIOS_OLLAMA_HOST_OVERRIDE` 设置为实际 WSL 网关及隔离端口。输出目录须尚未创建。[依赖与端口说明](competition/aios-multiagent/ENV_CHECKLIST.md)
@@ -117,7 +135,9 @@ bash competition/aios-multiagent/scripts/repro.sh --fixture
 | 轻量测试 | 9/9 项通过，覆盖场景评分、失败计入分母、配对统计和回执合并 |
 | 证据引用 | 当轮核对 72 处本地路径与标题引用、34 份证据校验值 |
 
-这是接入准备阶段在本机执行的验证记录。检查重用已归档证据，模型调用为零。[本地验证口径与记录](competition/aios-multiagent/EVIDENCE_INDEX.md#本地轻量验证)
+首页的 GitLab 徽章读取 `main` 实时状态，当前为 `unknown`，主分支没有配置流水线。[验证分支流水线 #18899](https://gitlab.eduxiji.net/T2026500849912657/project3328599-415726/-/pipelines/18899) 运行失败。绿色的本地测试徽章记录 9 项轻量测试结果，范围不含模型准确率或现场部署。
+
+上表是接入准备阶段在本机执行的验证记录。检查重用已归档证据，模型调用为零。[本地验证口径与记录](competition/aios-multiagent/EVIDENCE_INDEX.md#本地轻量验证)
 
 ### 正确率、回归与复现
 
