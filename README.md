@@ -9,6 +9,8 @@
 
 Consilium 面向 Linux 服务启动失败、跨域证据冲突和主机运维排查。它把取证任务分给磁盘、日志、服务和安全四类 Agent，协调三组跨角色问答，再根据现场证据核验模型提出的根因。报告保留失败操作、实际阻断对象、证据引用和运行轨迹，供运维人员复核。
 
+[初赛技术文档（Word）](competition/aios-multiagent/docs/preliminary/陕西机电职业技术学院初赛技术文档.docx) · [作品进展汇报（PPT）](competition/aios-multiagent/docs/preliminary/陕西机电职业技术学院-作品进展汇报.pptx)
+
 [启动工作台](competition/aios-multiagent/DEMO_RUNBOOK.md#工作台进程未启动时) · [答辩演示](competition/aios-multiagent/DEMO_RUNBOOK.md#2-工作台演示顺序) · [赛题证据索引](competition/aios-multiagent/EVIDENCE_INDEX.md) · [复验协议](competition/aios-multiagent/COMPETITION_EVALUATION.md)
 
 ## 功能概览
