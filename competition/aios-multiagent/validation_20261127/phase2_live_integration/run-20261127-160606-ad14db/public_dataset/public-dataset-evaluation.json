@@ -1,0 +1,2740 @@
+{
+  "created_at": "2026-11-27T16:08:12+0800",
+  "kernel": "http://127.0.0.1:8005",
+  "dataset": "EdgeDelta RootCauseBench pinned four-case subset",
+  "answer_key_policy": "answers opened only after each case inference finished",
+  "cases_requested": 4,
+  "cases_completed": 4,
+  "cases_failed": 0,
+  "commit_accuracy": 0.25,
+  "first_service_accuracy": 1.0,
+  "results": [
+    {
+      "case_id": "checkout-latency-n-plus-one",
+      "status": "completed",
+      "duration_seconds": 22.480971336364746,
+      "provenance": {
+        "source": "https://github.com/edgedelta/root-cause-bench",
+        "source_commit": "fee0cc3c9c4c202c3b512d5e50c67d3820339f64",
+        "scenario": "checkout-latency-n-plus-one",
+        "license": "Apache-2.0",
+        "upstream_paths": [
+          "datasets/rootcausebench/checkout-latency-n-plus-one/environment/data/alert.json",
+          "datasets/rootcausebench/checkout-latency-n-plus-one/environment/data/logs.ndjson",
+          "datasets/rootcausebench/checkout-latency-n-plus-one/environment/data/metrics.csv",
+          "datasets/rootcausebench/checkout-latency-n-plus-one/environment/data/traces.json",
+          "datasets/rootcausebench/checkout-latency-n-plus-one/environment/data/patterns.json",
+          "datasets/rootcausebench/checkout-latency-n-plus-one/environment/data/context/commits.json",
+          "datasets/rootcausebench/checkout-latency-n-plus-one/environment/data/context/deploys.json",
+          "datasets/rootcausebench/checkout-latency-n-plus-one/environment/data/context/flags.json",
+          "datasets/rootcausebench/checkout-latency-n-plus-one/tests/ground_truth.json",
+          "LICENSE"
+        ],
+        "note": "Ground truth is stored separately from agent-visible input."
+      },
+      "input_hashes": {
+        "alert.json": "55094ab810ac09ec5afeabaf2e2baf01a13e35af76eb1238fa7509e775e74e80",
+        "logs.ndjson": "f776f6be305ed5af3e1bc2ffcdbc7a7715bffc1b2ee069bd777dad19778c694e",
+        "metrics.csv": "cb3e35fc6a5e0d14ebfa1d374bc260e05fa0be912193f4fdbc75394dcbfbd5fa",
+        "traces.json": "9a67d550bf83eff0902139ec7c841d783ada6b117e16af08daa254c6031cc6ff",
+        "patterns.json": "dd9823ee93b1821cad5e2f4c2fe9888a85c05b12efe020e158abf6266aa3071d",
+        "commits.json": "9353a492e94d646c46b1eda5dac9af109738f32d8ae399ebcf02f3d31f6bc2ce",
+        "deploys.json": "9445511e3213c55ad97b749c2ad4984248e2e4c8b0b544f745c502171c118d83",
+        "flags.json": "9f94c134a4f274c265d34415288d1cc08f6a7ebaf5c60f8b5e511d3f9f39a20a"
+      },
+      "input_counts": {
+        "metric_series": 6,
+        "log_records": 124,
+        "trace_spans": 50,
+        "commits": 41,
+        "deploys": 4,
+        "flags": 2
+      },
+      "ground_truth_loaded_after_inference": true,
+      "prediction": {
+        "root_cause_commit": "78ad41355be70805bbf2985d5642a80ed842e056",
+        "first_failing_service": "checkoutservice",
+        "confidence": 0.95,
+        "summary": "The critical p99 latency in checkoutservice is likely due to changes introduced in the commit 78ad41355be70805bbf2985d5642a80ed842e056, which was part of the v2026.06.18-1501 deployment. This commit was deployed 15 minutes before the alert was triggered, suggesting a direct correlation.",
+        "role": "service",
+        "evidence_refs": [
+          "E1",
+          "E2",
+          "E3",
+          "E4"
+        ]
+      },
+      "normalized_predicted_commit": "78ad41355be70805bbf2985d5642a80ed842e056",
+      "evaluation": {
+        "commit_correct": false,
+        "first_failing_service_correct": true,
+        "root_cause_commit": "559e94ce37a7b4b6053149c40ba8a5bc9113ca6e",
+        "first_failing_service": "checkoutservice"
+      },
+      "bidirectional_messages": [
+        {
+          "message_id": "disk_to_log_question",
+          "from_agent_id": "public_8cc855d44eab_disk",
+          "to_agent_id": "public_8cc855d44eab_log",
+          "from_role": "disk",
+          "to_role": "log",
+          "type": "question",
+          "evidence_refs": [
+            "E1",
+            "E2"
+          ],
+          "time": 1795766806.8442492,
+          "payload": {
+            "question": "结合告警和日志检查：哪些日志事实支持或削弱指标异常，哪些因果关系仍未证实？",
+            "report": {
+              "role": "disk",
+              "evidence_refs": [
+                "E1"
+              ],
+              "observations": [
+                "服务 `checkoutservice` 的 `http_server_duration_p99_ms` 指标在监控期间显著增加，从最初的 227.5ms 增加到 3796.7ms，峰值达到 3942.7ms，远超阈值 800ms，且持续时间超过 3 分钟。",
+                "服务 `cartservice` 和 `frontend` 的 `http_server_duration_p99_ms` 指标也有所增加，但未达到 `checkoutservice` 的严重程度。",
+                "服务 `checkoutservice` 的 `db_query_count_per_request` 指标在监控期间显著增加，从最初的 3.9 次/请求增加到 47.6 次/请求，峰值达到 49 次/请求。",
+                "服务 `productcatalogservice` 的 `requests_per_sec` 指标显著增加，从最初的 861.6 次/秒增加到 4135.6 次/秒，峰值达到 4353.1 次/秒。"
+              ],
+              "candidate_commits": [],
+              "summary": "checkoutservice 的 HTTP 服务器延迟显著增加，数据库查询次数增多，可能是导致延迟增加的原因之一。"
+            }
+          },
+          "question": "结合告警和日志检查：哪些日志事实支持或削弱指标异常，哪些因果关系仍未证实？",
+          "report": {
+            "role": "disk",
+            "evidence_refs": [
+              "E1"
+            ],
+            "observations": [
+              "服务 `checkoutservice` 的 `http_server_duration_p99_ms` 指标在监控期间显著增加，从最初的 227.5ms 增加到 3796.7ms，峰值达到 3942.7ms，远超阈值 800ms，且持续时间超过 3 分钟。",
+              "服务 `cartservice` 和 `frontend` 的 `http_server_duration_p99_ms` 指标也有所增加，但未达到 `checkoutservice` 的严重程度。",
+              "服务 `checkoutservice` 的 `db_query_count_per_request` 指标在监控期间显著增加，从最初的 3.9 次/请求增加到 47.6 次/请求，峰值达到 49 次/请求。",
+              "服务 `productcatalogservice` 的 `requests_per_sec` 指标显著增加，从最初的 861.6 次/秒增加到 4135.6 次/秒，峰值达到 4353.1 次/秒。"
+            ],
+            "candidate_commits": [],
+            "summary": "checkoutservice 的 HTTP 服务器延迟显著增加，数据库查询次数增多，可能是导致延迟增加的原因之一。"
+          }
+        },
+        {
+          "message_id": "disk_to_log_reply",
+          "from_agent_id": "public_8cc855d44eab_log",
+          "to_agent_id": "public_8cc855d44eab_disk",
+          "from_role": "log",
+          "to_role": "disk",
+          "type": "reply",
+          "evidence_refs": [
+            "E1",
+            "E2"
+          ],
+          "time": 1795766812.4966319,
+          "payload": {
+            "report": {
+              "role": "log",
+              "evidence_refs": [
+                "E1",
+                "E2"
+              ],
+              "observations": [
+                "2026-06-18T15:02:48Z至2026-06-18T15:06:56Z之间，checkoutservice记录了412次PlaceOrder请求超时，每次超时时间超过3000ms。",
+                "checkoutservice执行了19200次查询操作SELECT * FROM catalog_items WHERE sku = $<N>，比基线增加了18700次。",
+                "cartservice记录了88次因checkoutservice响应慢而超时的警告。",
+                "frontend服务记录了5300次请求处理，增加了120次，但无明显异常。",
+                "frontend服务中有一个feature flag被启用，但无明显影响。"
+              ],
+              "candidate_commits": [],
+              "summary": "2026-06-18T15:02:48Z至2026-06-18T15:06:56Z之间，checkoutservice的PlaceOrder请求超时次数显著增加，同时catalog_items查询操作大幅增加。"
+            }
+          },
+          "report": {
+            "role": "log",
+            "evidence_refs": [
+              "E1",
+              "E2"
+            ],
+            "observations": [
+              "2026-06-18T15:02:48Z至2026-06-18T15:06:56Z之间，checkoutservice记录了412次PlaceOrder请求超时，每次超时时间超过3000ms。",
+              "checkoutservice执行了19200次查询操作SELECT * FROM catalog_items WHERE sku = $<N>，比基线增加了18700次。",
+              "cartservice记录了88次因checkoutservice响应慢而超时的警告。",
+              "frontend服务记录了5300次请求处理，增加了120次，但无明显异常。",
+              "frontend服务中有一个feature flag被启用，但无明显影响。"
+            ],
+            "candidate_commits": [],
+            "summary": "2026-06-18T15:02:48Z至2026-06-18T15:06:56Z之间，checkoutservice的PlaceOrder请求超时次数显著增加，同时catalog_items查询操作大幅增加。"
+          },
+          "reply_to": "disk_to_log_question"
+        },
+        {
+          "message_id": "log_to_service_question",
+          "from_agent_id": "public_8cc855d44eab_log",
+          "to_agent_id": "public_8cc855d44eab_service",
+          "from_role": "log",
+          "to_role": "service",
+          "type": "question",
+          "evidence_refs": [
+            "E2",
+            "E3"
+          ],
+          "time": 1795766812.4971747,
+          "payload": {
+            "question": "结合日志、调用链和变更记录检查：服务错误是首因还是下游影响？指出最强证据与反证。",
+            "report": {
+              "role": "log",
+              "evidence_refs": [
+                "E2"
+              ],
+              "observations": [
+                "在2026-06-18T15:02:48Z到2026-06-18T15:06:56Z之间，checkoutservice记录了412次PlaceOrder请求超时，每次超时时间超过3000ms。",
+                "checkoutservice执行了19200次查询操作SELECT * FROM catalog_items WHERE sku = $<N>，比基线增加了18700次。",
+                "cartservice记录了88次因checkoutservice响应慢而超时的警告。",
+                "frontend服务记录了5300次请求处理，增加了120次，但无明显异常。",
+                "frontend服务中有一个feature flag被启用，但无明显影响。"
+              ],
+              "candidate_commits": [],
+              "summary": "2026-06-18T15:02:48Z到2026-06-18T15:06:56Z之间，checkoutservice的PlaceOrder请求超时次数显著增加，同时catalog_items查询操作大幅增加。"
+            }
+          },
+          "question": "结合日志、调用链和变更记录检查：服务错误是首因还是下游影响？指出最强证据与反证。",
+          "report": {
+            "role": "log",
+            "evidence_refs": [
+              "E2"
+            ],
+            "observations": [
+              "在2026-06-18T15:02:48Z到2026-06-18T15:06:56Z之间，checkoutservice记录了412次PlaceOrder请求超时，每次超时时间超过3000ms。",
+              "checkoutservice执行了19200次查询操作SELECT * FROM catalog_items WHERE sku = $<N>，比基线增加了18700次。",
+              "cartservice记录了88次因checkoutservice响应慢而超时的警告。",
+              "frontend服务记录了5300次请求处理，增加了120次，但无明显异常。",
+              "frontend服务中有一个feature flag被启用，但无明显影响。"
+            ],
+            "candidate_commits": [],
+            "summary": "2026-06-18T15:02:48Z到2026-06-18T15:06:56Z之间，checkoutservice的PlaceOrder请求超时次数显著增加，同时catalog_items查询操作大幅增加。"
+          }
+        },
+        {
+          "message_id": "log_to_service_reply",
+          "from_agent_id": "public_8cc855d44eab_service",
+          "to_agent_id": "public_8cc855d44eab_log",
+          "from_role": "service",
+          "to_role": "log",
+          "type": "reply",
+          "evidence_refs": [
+            "E2",
+            "E3"
+          ],
+          "time": 1795766814.254251,
+          "payload": {
+            "report": {
+              "role": "service",
+              "evidence_refs": [
+                "E2",
+                "E3"
+              ],
+              "observations": [
+                "短小的证据绑定字符串"
+              ],
+              "candidate_commits": [],
+              "summary": "简洁的中文摘要"
+            }
+          },
+          "report": {
+            "role": "service",
+            "evidence_refs": [
+              "E2",
+              "E3"
+            ],
+            "observations": [
+              "短小的证据绑定字符串"
+            ],
+            "candidate_commits": [],
+            "summary": "简洁的中文摘要"
+          },
+          "reply_to": "log_to_service_question"
+        },
+        {
+          "message_id": "service_to_safety_question",
+          "from_agent_id": "public_8cc855d44eab_service",
+          "to_agent_id": "public_8cc855d44eab_safety",
+          "from_role": "service",
+          "to_role": "safety",
+          "type": "question",
+          "evidence_refs": [
+            "E3",
+            "E4"
+          ],
+          "time": 1795766814.2548008,
+          "payload": {
+            "question": "检查变更时间线、候选提交和只读边界：哪些结论可由现有材料支持，哪些需要保留为假设？",
+            "report": {
+              "role": "service",
+              "evidence_refs": [
+                "E3"
+              ],
+              "observations": [
+                "简短的证据绑定字符串"
+              ],
+              "candidate_commits": [],
+              "summary": "简洁的中文摘要"
+            }
+          },
+          "question": "检查变更时间线、候选提交和只读边界：哪些结论可由现有材料支持，哪些需要保留为假设？",
+          "report": {
+            "role": "service",
+            "evidence_refs": [
+              "E3"
+            ],
+            "observations": [
+              "简短的证据绑定字符串"
+            ],
+            "candidate_commits": [],
+            "summary": "简洁的中文摘要"
+          }
+        },
+        {
+          "message_id": "service_to_safety_reply",
+          "from_agent_id": "public_8cc855d44eab_safety",
+          "to_agent_id": "public_8cc855d44eab_service",
+          "from_role": "safety",
+          "to_role": "service",
+          "type": "reply",
+          "evidence_refs": [
+            "E3",
+            "E4"
+          ],
+          "time": 1795766816.7373846,
+          "payload": {
+            "report": {
+              "role": "safety",
+              "evidence_refs": [
+                "E3",
+                "E4"
+              ],
+              "observations": [
+                "短证据边界字符串"
+              ],
+              "candidate_commits": [],
+              "summary": "问题总结：最近的变更包括性能优化和监控增强，但checkoutservice的服务延迟仍然较高。具体变更包括重用sync.Pool、增加OTel属性、添加健康检查端点等。需要进一步调查checkoutservice的延迟问题，确保所有服务的性能都在可接受范围内。"
+            }
+          },
+          "report": {
+            "role": "safety",
+            "evidence_refs": [
+              "E3",
+              "E4"
+            ],
+            "observations": [
+              "短证据边界字符串"
+            ],
+            "candidate_commits": [],
+            "summary": "问题总结：最近的变更包括性能优化和监控增强，但checkoutservice的服务延迟仍然较高。具体变更包括重用sync.Pool、增加OTel属性、添加健康检查端点等。需要进一步调查checkoutservice的延迟问题，确保所有服务的性能都在可接受范围内。"
+          },
+          "reply_to": "service_to_safety_question"
+        }
+      ],
+      "agents": {
+        "disk": {
+          "agent_id": "public_8cc855d44eab_disk",
+          "role": "disk",
+          "capabilities": [
+            "capacity"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "disk_initial",
+              "capability": "capacity",
+              "evidence_refs": [
+                "E1"
+              ],
+              "started_at": 1795766798.282198,
+              "finished_at": 1795766806.8319988,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [
+            "public_initial"
+          ],
+          "messages_sent": 1,
+          "messages_received": 1,
+          "llm_call_count": 1,
+          "llm_calls": [
+            {
+              "call_id": "8bf321ad5c624c0da1a0e27554a8af34",
+              "task_id": "disk_initial",
+              "phase": "public_initial",
+              "evidence_refs": [
+                "E1"
+              ],
+              "started_at": 1795766798.2843156,
+              "finished_at": 1795766806.8310792,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100012,
+              "aios_agent_process_id": 24468
+            }
+          ],
+          "tool_call_count": 0,
+          "tool_calls": [],
+          "process_id": 24503
+        },
+        "log": {
+          "agent_id": "public_8cc855d44eab_log",
+          "role": "log",
+          "capabilities": [
+            "logs"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "log_initial",
+              "capability": "logs",
+              "evidence_refs": [
+                "E2"
+              ],
+              "started_at": 1795766798.2823,
+              "finished_at": 1795766806.837335,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "disk_to_log",
+              "capability": "logs",
+              "evidence_refs": [
+                "E1",
+                "E2"
+              ],
+              "started_at": 1795766806.8451157,
+              "finished_at": 1795766812.4971068,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [
+            "disk_to_log",
+            "public_initial"
+          ],
+          "messages_sent": 2,
+          "messages_received": 2,
+          "llm_call_count": 2,
+          "llm_calls": [
+            {
+              "call_id": "c5b60b03d1994dd2a45d17213eaadc1e",
+              "task_id": "log_initial",
+              "phase": "public_initial",
+              "evidence_refs": [
+                "E2"
+              ],
+              "started_at": 1795766798.2845182,
+              "finished_at": 1795766806.836676,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100014,
+              "aios_agent_process_id": 24464
+            },
+            {
+              "call_id": "ec32737bc745404fbaa15a2ef9992aac",
+              "task_id": "disk_to_log",
+              "phase": "disk_to_log",
+              "evidence_refs": [
+                "E1",
+                "E2"
+              ],
+              "started_at": 1795766806.8479066,
+              "finished_at": 1795766812.4959059,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100015,
+              "aios_agent_process_id": 24467
+            }
+          ],
+          "tool_call_count": 0,
+          "tool_calls": [],
+          "process_id": 24504
+        },
+        "service": {
+          "agent_id": "public_8cc855d44eab_service",
+          "role": "service",
+          "capabilities": [
+            "health"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "service_initial",
+              "capability": "health",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1795766798.2826257,
+              "finished_at": 1795766806.8437247,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "log_to_service",
+              "capability": "health",
+              "evidence_refs": [
+                "E2",
+                "E3"
+              ],
+              "started_at": 1795766812.4977355,
+              "finished_at": 1795766814.2547162,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "public_final_rca",
+              "capability": "health",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795766816.7380273,
+              "finished_at": 1795766820.7551827,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [
+            "log_to_service",
+            "public_final_rca",
+            "public_initial"
+          ],
+          "messages_sent": 2,
+          "messages_received": 2,
+          "llm_call_count": 3,
+          "llm_calls": [
+            {
+              "call_id": "d51177a753c94351af4dbe2883038190",
+              "task_id": "service_initial",
+              "phase": "public_initial",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1795766798.2846112,
+              "finished_at": 1795766806.8429565,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100013,
+              "aios_agent_process_id": 24467
+            },
+            {
+              "call_id": "bb542fd3e38444d2bbda1b9bb325bc6c",
+              "task_id": "log_to_service",
+              "phase": "log_to_service",
+              "evidence_refs": [
+                "E2",
+                "E3"
+              ],
+              "started_at": 1795766812.4986846,
+              "finished_at": 1795766814.2536888,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100016,
+              "aios_agent_process_id": 24464
+            },
+            {
+              "call_id": "64087959be3d4fc9a9bf7b13aabe767b",
+              "task_id": "public_final_rca",
+              "phase": "public_final_rca",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795766816.7395246,
+              "finished_at": 1795766820.7542622,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100018,
+              "aios_agent_process_id": 24469
+            }
+          ],
+          "tool_call_count": 0,
+          "tool_calls": [],
+          "process_id": 24505
+        },
+        "safety": {
+          "agent_id": "public_8cc855d44eab_safety",
+          "role": "safety",
+          "capabilities": [
+            "policy"
+          ],
+          "evidence_refs_allowed": [
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "safety_initial",
+              "capability": "policy",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1795766798.282976,
+              "finished_at": 1795766806.8262372,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "service_to_safety",
+              "capability": "policy",
+              "evidence_refs": [
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795766814.2553275,
+              "finished_at": 1795766816.7378724,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [
+            "public_initial",
+            "service_to_safety"
+          ],
+          "messages_sent": 1,
+          "messages_received": 1,
+          "llm_call_count": 2,
+          "llm_calls": [
+            {
+              "call_id": "ad1731ddf11f47f18d81273b8afeec07",
+              "task_id": "safety_initial",
+              "phase": "public_initial",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1795766798.2844093,
+              "finished_at": 1795766806.8250108,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100011,
+              "aios_agent_process_id": 24469
+            },
+            {
+              "call_id": "130b7b9207d64c4996d5deda0d03ec63",
+              "task_id": "service_to_safety",
+              "phase": "service_to_safety",
+              "evidence_refs": [
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795766814.2560637,
+              "finished_at": 1795766816.736762,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100017,
+              "aios_agent_process_id": 24468
+            }
+          ],
+          "tool_call_count": 0,
+          "tool_calls": [],
+          "process_id": 24506
+        }
+      }
+    },
+    {
+      "case_id": "inventory-connection-pool-exhaustion",
+      "status": "completed",
+      "duration_seconds": 17.763320446014404,
+      "provenance": {
+        "source": "https://github.com/edgedelta/root-cause-bench",
+        "source_commit": "fee0cc3c9c4c202c3b512d5e50c67d3820339f64",
+        "scenario": "inventory-connection-pool-exhaustion",
+        "license": "Apache-2.0",
+        "upstream_paths": [
+          "environment/data/alert.json",
+          "environment/data/logs.ndjson",
+          "environment/data/metrics.csv",
+          "environment/data/traces.json",
+          "environment/data/patterns.json",
+          "environment/data/context/commits.json",
+          "environment/data/context/deploys.json",
+          "environment/data/context/flags.json",
+          "tests/ground_truth.json"
+        ],
+        "note": "Ground truth is stored separately from agent-visible input."
+      },
+      "input_hashes": {
+        "alert.json": "386189b0899fdfdefb06d3bb3ad15de9a845fcb2ca2c2da4a11639a85f9cd5a7",
+        "logs.ndjson": "60ac96e1b6b85b959a4ed8640ecc9ce302677ea0921d70e00bd2742ef4794175",
+        "metrics.csv": "5dc5866f8095bf95015eb37e5cafbe71f4e7bc57890a5e931398dfae0908a463",
+        "traces.json": "fd241f17a32b9992110c7f196d200646a19a05d90a88456410bb482e417c7817",
+        "patterns.json": "d0a2e3607605e3b29e2bd7e527492406b549030342e8d0d7f54a5fc0adde91e5",
+        "commits.json": "189840d009ec85cc408c394348d8b18320045eb35ca80925658a025bb4f4b80b",
+        "deploys.json": "9778ce72712b1d948f259faf642a61daf0d4ec7b370b4b3dac60bfc74d05f1d6",
+        "flags.json": "b2069886c43acc1ecbaaccd9464a472b9b659297ac0fc1c2a8e070e79f2e5468"
+      },
+      "input_counts": {
+        "metric_series": 6,
+        "log_records": 168,
+        "trace_spans": 4,
+        "commits": 49,
+        "deploys": 3,
+        "flags": 2
+      },
+      "ground_truth_loaded_after_inference": true,
+      "prediction": {
+        "root_cause_commit": "8f0b56bd93b74aea189adb3325d48dbd436d3588",
+        "first_failing_service": "inventoryservice",
+        "confidence": 0.85,
+        "summary": "The pool acquire wait P99 above 0.5s and multiple upstreams timing out likely indicate an issue with the inventoryservice introduced by commit 8f0b56bd93b74aea189adb3325d48dbd436d3588, which toggled the 'inventory_read_replica_routing' flag.",
+        "role": "service",
+        "evidence_refs": [
+          "E1",
+          "E2",
+          "E3",
+          "E4"
+        ]
+      },
+      "normalized_predicted_commit": "8f0b56bd93b74aea189adb3325d48dbd436d3588",
+      "evaluation": {
+        "commit_correct": false,
+        "first_failing_service_correct": true,
+        "root_cause_commit": "c7d2e9a3f1b04658e8a72c0d9b5e34176af2c801",
+        "first_failing_service": "inventoryservice"
+      },
+      "bidirectional_messages": [
+        {
+          "message_id": "disk_to_log_question",
+          "from_agent_id": "public_b99274c8dbc2_disk",
+          "to_agent_id": "public_b99274c8dbc2_log",
+          "from_role": "disk",
+          "to_role": "log",
+          "type": "question",
+          "evidence_refs": [
+            "E1",
+            "E2"
+          ],
+          "time": 1795766826.0964873,
+          "payload": {
+            "question": "结合告警和日志检查：哪些日志事实支持或削弱指标异常，哪些因果关系仍未证实？",
+            "report": {
+              "role": "disk",
+              "evidence_refs": [
+                "E1"
+              ],
+              "observations": [
+                "db_pool_wait_seconds_p99 for inventoryservice peaked at 10.492 seconds, significantly above the threshold of 0.5 seconds.",
+                "db_pool_in_use and db_pool_max_conns for inventoryservice both peaked at 14.0 and 50.0 respectively, indicating high utilization.",
+                "http_server_duration_p99_ms for shippingservice peaked at 5065.2 milliseconds, suggesting potential I/O bottlenecks.",
+                "error_rate_5xx_ratio for frontend peaked at 0.1933, indicating increased service errors."
+              ],
+              "candidate_commits": [],
+              "summary": "数据库连接池等待时间显著增加，服务请求延迟和错误率上升，可能涉及磁盘I/O瓶颈。"
+            }
+          },
+          "question": "结合告警和日志检查：哪些日志事实支持或削弱指标异常，哪些因果关系仍未证实？",
+          "report": {
+            "role": "disk",
+            "evidence_refs": [
+              "E1"
+            ],
+            "observations": [
+              "db_pool_wait_seconds_p99 for inventoryservice peaked at 10.492 seconds, significantly above the threshold of 0.5 seconds.",
+              "db_pool_in_use and db_pool_max_conns for inventoryservice both peaked at 14.0 and 50.0 respectively, indicating high utilization.",
+              "http_server_duration_p99_ms for shippingservice peaked at 5065.2 milliseconds, suggesting potential I/O bottlenecks.",
+              "error_rate_5xx_ratio for frontend peaked at 0.1933, indicating increased service errors."
+            ],
+            "candidate_commits": [],
+            "summary": "数据库连接池等待时间显著增加，服务请求延迟和错误率上升，可能涉及磁盘I/O瓶颈。"
+          }
+        },
+        {
+          "message_id": "disk_to_log_reply",
+          "from_agent_id": "public_b99274c8dbc2_log",
+          "to_agent_id": "public_b99274c8dbc2_disk",
+          "from_role": "log",
+          "to_role": "disk",
+          "type": "reply",
+          "evidence_refs": [
+            "E1",
+            "E2"
+          ],
+          "time": 1795766830.0032086,
+          "payload": {
+            "report": {
+              "role": "log",
+              "evidence_refs": [
+                "E1",
+                "E2"
+              ],
+              "observations": [
+                "inventoryservice数据库连接池耗尽，频繁报告pgx池耗尽连接错误。",
+                "同期cartservice和shippingservice报告上游服务超时，表明服务间依赖问题。",
+                "日志显示inventoryservice的pgx池等待时间显著增加。",
+                "无相关候选提交记录。",
+                "暂无证实的因果关系。"
+              ],
+              "candidate_commits": [],
+              "summary": "inventoryservice数据库连接池耗尽，伴随服务间依赖问题，暂无证实因果关系。"
+            }
+          },
+          "report": {
+            "role": "log",
+            "evidence_refs": [
+              "E1",
+              "E2"
+            ],
+            "observations": [
+              "inventoryservice数据库连接池耗尽，频繁报告pgx池耗尽连接错误。",
+              "同期cartservice和shippingservice报告上游服务超时，表明服务间依赖问题。",
+              "日志显示inventoryservice的pgx池等待时间显著增加。",
+              "无相关候选提交记录。",
+              "暂无证实的因果关系。"
+            ],
+            "candidate_commits": [],
+            "summary": "inventoryservice数据库连接池耗尽，伴随服务间依赖问题，暂无证实因果关系。"
+          },
+          "reply_to": "disk_to_log_question"
+        },
+        {
+          "message_id": "log_to_service_question",
+          "from_agent_id": "public_b99274c8dbc2_log",
+          "to_agent_id": "public_b99274c8dbc2_service",
+          "from_role": "log",
+          "to_role": "service",
+          "type": "question",
+          "evidence_refs": [
+            "E2",
+            "E3"
+          ],
+          "time": 1795766830.004056,
+          "payload": {
+            "question": "结合日志、调用链和变更记录检查：服务错误是首因还是下游影响？指出最强证据与反证。",
+            "report": {
+              "role": "log",
+              "evidence_refs": [
+                "E2"
+              ],
+              "observations": [
+                "在2026-06-20T13:50:00Z到2026-06-20T13:55:19Z之间，inventoryservice频繁报告pgx池耗尽连接，共记录了540条错误日志。",
+                "同期，cartservice和shippingservice也报告了多次上游服务超时，表明存在服务间依赖问题。",
+                "pgx池等待获取连接的时间也在增加，从日志中可以看到等待时间的增加。",
+                "尽管有少量与读副本路由相关的日志，但这些日志与当前问题关联不大，且没有显著变化。",
+                "库存服务的预订操作日志显示有显著减少，但这与当前问题无直接关联。"
+              ],
+              "candidate_commits": [],
+              "summary": "inventoryservice的数据库连接池耗尽和上游服务超时问题在2026-06-20T13:50:00Z到2026-06-20T13:55:19Z之间频繁发生，表明存在服务间依赖问题和数据库连接管理问题。"
+            }
+          },
+          "question": "结合日志、调用链和变更记录检查：服务错误是首因还是下游影响？指出最强证据与反证。",
+          "report": {
+            "role": "log",
+            "evidence_refs": [
+              "E2"
+            ],
+            "observations": [
+              "在2026-06-20T13:50:00Z到2026-06-20T13:55:19Z之间，inventoryservice频繁报告pgx池耗尽连接，共记录了540条错误日志。",
+              "同期，cartservice和shippingservice也报告了多次上游服务超时，表明存在服务间依赖问题。",
+              "pgx池等待获取连接的时间也在增加，从日志中可以看到等待时间的增加。",
+              "尽管有少量与读副本路由相关的日志，但这些日志与当前问题关联不大，且没有显著变化。",
+              "库存服务的预订操作日志显示有显著减少，但这与当前问题无直接关联。"
+            ],
+            "candidate_commits": [],
+            "summary": "inventoryservice的数据库连接池耗尽和上游服务超时问题在2026-06-20T13:50:00Z到2026-06-20T13:55:19Z之间频繁发生，表明存在服务间依赖问题和数据库连接管理问题。"
+          }
+        },
+        {
+          "message_id": "log_to_service_reply",
+          "from_agent_id": "public_b99274c8dbc2_service",
+          "to_agent_id": "public_b99274c8dbc2_log",
+          "from_role": "service",
+          "to_role": "log",
+          "type": "reply",
+          "evidence_refs": [
+            "E2",
+            "E3"
+          ],
+          "time": 1795766832.6846986,
+          "payload": {
+            "report": {
+              "role": "service",
+              "evidence_refs": [
+                "E2",
+                "E3"
+              ],
+              "observations": [
+                "短证据绑定字符串"
+              ],
+              "candidate_commits": [],
+              "summary": "本次更新主要涉及库存服务、订单服务和发货服务的代码变更。具体包括调整连接池大小、增加OTel跟踪属性、更新税率计算逻辑、优化日志记录、预分配JSON编码缓冲区、处理分页空切片问题、增加健康检查端点、重构验证函数、为缓存命中添加Prometheus直方图以及更新Docker镜像。"
+            }
+          },
+          "report": {
+            "role": "service",
+            "evidence_refs": [
+              "E2",
+              "E3"
+            ],
+            "observations": [
+              "短证据绑定字符串"
+            ],
+            "candidate_commits": [],
+            "summary": "本次更新主要涉及库存服务、订单服务和发货服务的代码变更。具体包括调整连接池大小、增加OTel跟踪属性、更新税率计算逻辑、优化日志记录、预分配JSON编码缓冲区、处理分页空切片问题、增加健康检查端点、重构验证函数、为缓存命中添加Prometheus直方图以及更新Docker镜像。"
+          },
+          "reply_to": "log_to_service_question"
+        },
+        {
+          "message_id": "service_to_safety_question",
+          "from_agent_id": "public_b99274c8dbc2_service",
+          "to_agent_id": "public_b99274c8dbc2_safety",
+          "from_role": "service",
+          "to_role": "safety",
+          "type": "question",
+          "evidence_refs": [
+            "E3",
+            "E4"
+          ],
+          "time": 1795766832.6853325,
+          "payload": {
+            "question": "检查变更时间线、候选提交和只读边界：哪些结论可由现有材料支持，哪些需要保留为假设？",
+            "report": {
+              "role": "service",
+              "evidence_refs": [
+                "E3"
+              ],
+              "observations": [
+                "短小的证据绑定字符串"
+              ],
+              "candidate_commits": [],
+              "summary": "本次更新包括了多个服务的代码更改，涉及性能优化、错误修复、功能增强等。具体包括：库存服务、订单服务和发货服务的更新。更改内容涉及连接池配置调整、OTel跟踪属性添加、税率更新、日志结构化、JSON编码缓冲区预分配、分页处理优化、健康检查端点添加、代码所有权更新等。这些更改旨在提高系统的性能、稳定性和日志记录质量。"
+            }
+          },
+          "question": "检查变更时间线、候选提交和只读边界：哪些结论可由现有材料支持，哪些需要保留为假设？",
+          "report": {
+            "role": "service",
+            "evidence_refs": [
+              "E3"
+            ],
+            "observations": [
+              "短小的证据绑定字符串"
+            ],
+            "candidate_commits": [],
+            "summary": "本次更新包括了多个服务的代码更改，涉及性能优化、错误修复、功能增强等。具体包括：库存服务、订单服务和发货服务的更新。更改内容涉及连接池配置调整、OTel跟踪属性添加、税率更新、日志结构化、JSON编码缓冲区预分配、分页处理优化、健康检查端点添加、代码所有权更新等。这些更改旨在提高系统的性能、稳定性和日志记录质量。"
+          }
+        },
+        {
+          "message_id": "service_to_safety_reply",
+          "from_agent_id": "public_b99274c8dbc2_safety",
+          "to_agent_id": "public_b99274c8dbc2_service",
+          "from_role": "safety",
+          "to_role": "service",
+          "type": "reply",
+          "evidence_refs": [
+            "E3",
+            "E4"
+          ],
+          "time": 1795766834.7549934,
+          "payload": {
+            "report": {
+              "role": "safety",
+              "evidence_refs": [
+                "E3",
+                "E4"
+              ],
+              "observations": [
+                "短证据边界字符串"
+              ],
+              "candidate_commits": [],
+              "summary": "代码更新涉及多个服务，但暂无具体候选提交。监控显示inventoryservice数据库池获取等待时间p99超过0.5秒，且启用了读取副本路由。"
+            }
+          },
+          "report": {
+            "role": "safety",
+            "evidence_refs": [
+              "E3",
+              "E4"
+            ],
+            "observations": [
+              "短证据边界字符串"
+            ],
+            "candidate_commits": [],
+            "summary": "代码更新涉及多个服务，但暂无具体候选提交。监控显示inventoryservice数据库池获取等待时间p99超过0.5秒，且启用了读取副本路由。"
+          },
+          "reply_to": "service_to_safety_question"
+        }
+      ],
+      "agents": {
+        "disk": {
+          "agent_id": "public_b99274c8dbc2_disk",
+          "role": "disk",
+          "capabilities": [
+            "capacity"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "disk_initial",
+              "capability": "capacity",
+              "evidence_refs": [
+                "E1"
+              ],
+              "started_at": 1795766821.2278917,
+              "finished_at": 1795766826.0909665,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [
+            "public_initial"
+          ],
+          "messages_sent": 1,
+          "messages_received": 1,
+          "llm_call_count": 1,
+          "llm_calls": [
+            {
+              "call_id": "aefe4bec35714e8aa55530188f6d3272",
+              "task_id": "disk_initial",
+              "phase": "public_initial",
+              "evidence_refs": [
+                "E1"
+              ],
+              "started_at": 1795766821.228338,
+              "finished_at": 1795766826.0903358,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100019,
+              "aios_agent_process_id": 24467
+            }
+          ],
+          "tool_call_count": 0,
+          "tool_calls": [],
+          "process_id": 24533
+        },
+        "log": {
+          "agent_id": "public_b99274c8dbc2_log",
+          "role": "log",
+          "capabilities": [
+            "logs"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "log_initial",
+              "capability": "logs",
+              "evidence_refs": [
+                "E2"
+              ],
+              "started_at": 1795766821.228142,
+              "finished_at": 1795766826.0795085,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "disk_to_log",
+              "capability": "logs",
+              "evidence_refs": [
+                "E1",
+                "E2"
+              ],
+              "started_at": 1795766826.0970607,
+              "finished_at": 1795766830.0038402,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [
+            "disk_to_log",
+            "public_initial"
+          ],
+          "messages_sent": 2,
+          "messages_received": 2,
+          "llm_call_count": 2,
+          "llm_calls": [
+            {
+              "call_id": "542695796dd44fb98cdfb44b1c3d1e34",
+              "task_id": "log_initial",
+              "phase": "public_initial",
+              "evidence_refs": [
+                "E2"
+              ],
+              "started_at": 1795766821.2287781,
+              "finished_at": 1795766826.0787542,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100020,
+              "aios_agent_process_id": 24464
+            },
+            {
+              "call_id": "39c674afe1f040e2bd53fcdc3a6c48b8",
+              "task_id": "disk_to_log",
+              "phase": "disk_to_log",
+              "evidence_refs": [
+                "E1",
+                "E2"
+              ],
+              "started_at": 1795766826.0974033,
+              "finished_at": 1795766830.002541,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100023,
+              "aios_agent_process_id": 24469
+            }
+          ],
+          "tool_call_count": 0,
+          "tool_calls": [],
+          "process_id": 24534
+        },
+        "service": {
+          "agent_id": "public_b99274c8dbc2_service",
+          "role": "service",
+          "capabilities": [
+            "health"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "service_initial",
+              "capability": "health",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1795766821.2289352,
+              "finished_at": 1795766826.0962026,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "log_to_service",
+              "capability": "health",
+              "evidence_refs": [
+                "E2",
+                "E3"
+              ],
+              "started_at": 1795766830.0047374,
+              "finished_at": 1795766832.68525,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "public_final_rca",
+              "capability": "health",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795766834.7557678,
+              "finished_at": 1795766838.9858692,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [
+            "log_to_service",
+            "public_final_rca",
+            "public_initial"
+          ],
+          "messages_sent": 2,
+          "messages_received": 2,
+          "llm_call_count": 3,
+          "llm_calls": [
+            {
+              "call_id": "324bdc1414a743a18365b81a75c3f539",
+              "task_id": "service_initial",
+              "phase": "public_initial",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1795766821.229755,
+              "finished_at": 1795766826.0956774,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100022,
+              "aios_agent_process_id": 24469
+            },
+            {
+              "call_id": "f9e5353971c542c7a0b5aef3779805a8",
+              "task_id": "log_to_service",
+              "phase": "log_to_service",
+              "evidence_refs": [
+                "E2",
+                "E3"
+              ],
+              "started_at": 1795766830.0055087,
+              "finished_at": 1795766832.6841357,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100024,
+              "aios_agent_process_id": 24467
+            },
+            {
+              "call_id": "346d025c1dcb4bc4ba72dd770ce8a0e5",
+              "task_id": "public_final_rca",
+              "phase": "public_final_rca",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795766834.756717,
+              "finished_at": 1795766838.9851916,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100026,
+              "aios_agent_process_id": 24468
+            }
+          ],
+          "tool_call_count": 0,
+          "tool_calls": [],
+          "process_id": 24535
+        },
+        "safety": {
+          "agent_id": "public_b99274c8dbc2_safety",
+          "role": "safety",
+          "capabilities": [
+            "policy"
+          ],
+          "evidence_refs_allowed": [
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "safety_initial",
+              "capability": "policy",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1795766821.2290661,
+              "finished_at": 1795766826.0847828,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "service_to_safety",
+              "capability": "policy",
+              "evidence_refs": [
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795766832.6859682,
+              "finished_at": 1795766834.755601,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [
+            "public_initial",
+            "service_to_safety"
+          ],
+          "messages_sent": 1,
+          "messages_received": 1,
+          "llm_call_count": 2,
+          "llm_calls": [
+            {
+              "call_id": "b656e10434b142ed8ba33003019b4a3f",
+              "task_id": "safety_initial",
+              "phase": "public_initial",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1795766821.2293992,
+              "finished_at": 1795766826.0842075,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100021,
+              "aios_agent_process_id": 24468
+            },
+            {
+              "call_id": "c46ec4de53c242a7aeff5fa6fa8e1db3",
+              "task_id": "service_to_safety",
+              "phase": "service_to_safety",
+              "evidence_refs": [
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795766832.686466,
+              "finished_at": 1795766834.754142,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100025,
+              "aios_agent_process_id": 24464
+            }
+          ],
+          "tool_call_count": 0,
+          "tool_calls": [],
+          "process_id": 24536
+        }
+      }
+    },
+    {
+      "case_id": "logging-debug-disk-fill",
+      "status": "completed",
+      "duration_seconds": 29.844342470169067,
+      "provenance": {
+        "source": "https://github.com/edgedelta/root-cause-bench",
+        "source_commit": "fee0cc3c9c4c202c3b512d5e50c67d3820339f64",
+        "scenario": "logging-debug-disk-fill",
+        "license": "Apache-2.0",
+        "upstream_paths": [
+          "environment/data/alert.json",
+          "environment/data/logs.ndjson",
+          "environment/data/metrics.csv",
+          "environment/data/traces.json",
+          "environment/data/patterns.json",
+          "environment/data/context/commits.json",
+          "environment/data/context/deploys.json",
+          "environment/data/context/flags.json",
+          "tests/ground_truth.json"
+        ],
+        "note": "Ground truth is stored separately from agent-visible input."
+      },
+      "input_hashes": {
+        "alert.json": "6bd6e0d61b98d25590ea77d9b1b99eee1f54870f305256980d4e1a68654e55aa",
+        "logs.ndjson": "8ba3191a1c83c8e373f31a40b9b0c9bbf40ca6eafd332bd9920301d6b81015b1",
+        "metrics.csv": "29567e1a7e44a4ec0dad677cd56f56b3974f8e6f3966744c8fd9048cfddfb6fa",
+        "traces.json": "d4d09f5f9e19d12cb4acc8f67a829b13d2cbc5ece605618bd720d8325d2bc218",
+        "patterns.json": "00ff7b896aac128519656b2055be47bb08895d47de44bb4f146b2e92779bd5b7",
+        "commits.json": "db11be7ad907aacebba980e250fa97ecd413f9bf19d54f133b436aa1b782a8a8",
+        "deploys.json": "161ee5249d9ab3c9fced55c2c6943a74d48316f82e1bab65594aa0de6c49d736",
+        "flags.json": "f9a94a7910e542b5bcc328ff44885b8763367474ccd3a93cdb7d6cee910eb10f"
+      },
+      "input_counts": {
+        "metric_series": 5,
+        "log_records": 77,
+        "trace_spans": 3,
+        "commits": 8,
+        "deploys": 3,
+        "flags": 1
+      },
+      "ground_truth_loaded_after_inference": true,
+      "prediction": {
+        "root_cause_commit": "ce164c13c54ed0cb3bc6d2e28545adc9e2656641",
+        "first_failing_service": "logging-agent",
+        "confidence": 0.95,
+        "summary": "The commit ce164c13c54ed0cb3bc6d2e28545adc9e2656641, which updated the logging configuration to increase the sample rate to 1.0, likely caused the disk pressure issue. This change increased the amount of log data being written to the /var/log/edge directory, leading to the 100% disk usage observed.",
+        "role": "service",
+        "evidence_refs": [
+          "E1",
+          "E2",
+          "E3",
+          "E4"
+        ]
+      },
+      "normalized_predicted_commit": "ce164c13c54ed0cb3bc6d2e28545adc9e2656641",
+      "evaluation": {
+        "commit_correct": true,
+        "first_failing_service_correct": true,
+        "root_cause_commit": "ce164c13c54ed0cb3bc6d2e28545adc9e2656641",
+        "first_failing_service": "logging-agent"
+      },
+      "bidirectional_messages": [
+        {
+          "message_id": "disk_to_log_question",
+          "from_agent_id": "public_52b35e7672e1_disk",
+          "to_agent_id": "public_52b35e7672e1_log",
+          "from_role": "disk",
+          "to_role": "log",
+          "type": "question",
+          "evidence_refs": [
+            "E1",
+            "E2"
+          ],
+          "time": 1795766847.4435136,
+          "payload": {
+            "question": "结合告警和日志检查：哪些日志事实支持或削弱指标异常，哪些因果关系仍未证实？",
+            "report": {
+              "role": "disk",
+              "evidence_refs": [
+                "E1"
+              ],
+              "observations": [
+                "磁盘使用率超过90%，当前达到100%。",
+                "日志写入吞吐量从1183.6 lps急剧下降至9.6 lps。",
+                "写入错误计数显著增加，从0跃升至67.4。",
+                "缓冲区使用率在短时间内从9.83%上升至84.82%。",
+                "5xx错误率从0.39%激增至35.402%。"
+              ],
+              "candidate_commits": [],
+              "summary": "磁盘空间已满，导致日志写入和缓冲区使用率显著增加，同时引发大量写入错误和高5xx错误率。"
+            }
+          },
+          "question": "结合告警和日志检查：哪些日志事实支持或削弱指标异常，哪些因果关系仍未证实？",
+          "report": {
+            "role": "disk",
+            "evidence_refs": [
+              "E1"
+            ],
+            "observations": [
+              "磁盘使用率超过90%，当前达到100%。",
+              "日志写入吞吐量从1183.6 lps急剧下降至9.6 lps。",
+              "写入错误计数显著增加，从0跃升至67.4。",
+              "缓冲区使用率在短时间内从9.83%上升至84.82%。",
+              "5xx错误率从0.39%激增至35.402%。"
+            ],
+            "candidate_commits": [],
+            "summary": "磁盘空间已满，导致日志写入和缓冲区使用率显著增加，同时引发大量写入错误和高5xx错误率。"
+          }
+        },
+        {
+          "message_id": "disk_to_log_reply",
+          "from_agent_id": "public_52b35e7672e1_log",
+          "to_agent_id": "public_52b35e7672e1_disk",
+          "from_role": "log",
+          "to_role": "disk",
+          "type": "reply",
+          "evidence_refs": [
+            "E1",
+            "E2"
+          ],
+          "time": 1795766851.4479656,
+          "payload": {
+            "report": {
+              "role": "log",
+              "evidence_refs": [
+                "E1",
+                "E2"
+              ],
+              "observations": [
+                "磁盘空间已满，导致日志写入和查询服务异常。",
+                "多次出现‘no space left on device’错误。",
+                "日志文件系统被挂载为只读状态，限制服务操作。",
+                "日志写入和查询服务频繁失败，影响数据处理。",
+                "磁盘使用率从90%急剧上升至100%。"
+              ],
+              "candidate_commits": [],
+              "summary": "磁盘空间已满，导致日志写入和查询服务异常，多次出现‘no space left on device’错误，日志文件系统被挂载为只读状态。"
+            }
+          },
+          "report": {
+            "role": "log",
+            "evidence_refs": [
+              "E1",
+              "E2"
+            ],
+            "observations": [
+              "磁盘空间已满，导致日志写入和查询服务异常。",
+              "多次出现‘no space left on device’错误。",
+              "日志文件系统被挂载为只读状态，限制服务操作。",
+              "日志写入和查询服务频繁失败，影响数据处理。",
+              "磁盘使用率从90%急剧上升至100%。"
+            ],
+            "candidate_commits": [],
+            "summary": "磁盘空间已满，导致日志写入和查询服务异常，多次出现‘no space left on device’错误，日志文件系统被挂载为只读状态。"
+          },
+          "reply_to": "disk_to_log_question"
+        },
+        {
+          "message_id": "log_to_service_question",
+          "from_agent_id": "public_52b35e7672e1_log",
+          "to_agent_id": "public_52b35e7672e1_service",
+          "from_role": "log",
+          "to_role": "service",
+          "type": "question",
+          "evidence_refs": [
+            "E2",
+            "E3"
+          ],
+          "time": 1795766851.4485397,
+          "payload": {
+            "question": "结合日志、调用链和变更记录检查：服务错误是首因还是下游影响？指出最强证据与反证。",
+            "report": {
+              "role": "log",
+              "evidence_refs": [
+                "E2"
+              ],
+              "observations": [
+                "日志记录显示磁盘空间已满，导致多个服务无法正常运行，包括日志写入和查询服务。",
+                "日志中多次出现‘no space left on device’错误，表明磁盘空间不足。",
+                "日志文件系统被挂载为只读状态，进一步限制了服务的操作。",
+                "日志写入和查询服务频繁失败，影响了日志数据的正常处理和查询。",
+                "磁盘使用率达到了100%，超过了监控阈值90%。"
+              ],
+              "candidate_commits": [],
+              "summary": "日志记录显示磁盘空间已满，导致多个服务无法正常运行，包括日志写入和查询服务。"
+            }
+          },
+          "question": "结合日志、调用链和变更记录检查：服务错误是首因还是下游影响？指出最强证据与反证。",
+          "report": {
+            "role": "log",
+            "evidence_refs": [
+              "E2"
+            ],
+            "observations": [
+              "日志记录显示磁盘空间已满，导致多个服务无法正常运行，包括日志写入和查询服务。",
+              "日志中多次出现‘no space left on device’错误，表明磁盘空间不足。",
+              "日志文件系统被挂载为只读状态，进一步限制了服务的操作。",
+              "日志写入和查询服务频繁失败，影响了日志数据的正常处理和查询。",
+              "磁盘使用率达到了100%，超过了监控阈值90%。"
+            ],
+            "candidate_commits": [],
+            "summary": "日志记录显示磁盘空间已满，导致多个服务无法正常运行，包括日志写入和查询服务。"
+          }
+        },
+        {
+          "message_id": "log_to_service_reply",
+          "from_agent_id": "public_52b35e7672e1_service",
+          "to_agent_id": "public_52b35e7672e1_log",
+          "from_role": "service",
+          "to_role": "log",
+          "type": "reply",
+          "evidence_refs": [
+            "E2",
+            "E3"
+          ],
+          "time": 1795766861.1057062,
+          "payload": {
+            "report": {
+              "role": "service",
+              "evidence_refs": [
+                "E2",
+                "E3"
+              ],
+              "observations": [
+                "short evidence-bound strings"
+              ],
+              "candidate_commits": [],
+              "summary": "2026年6月22日，系统检测到日志存储空间不足，导致部分服务出现错误。具体表现为日志收集代理无法写入日志文件，查询API无法读取日志文件。这些错误可能与日志存储路径设置有关。"
+            }
+          },
+          "report": {
+            "role": "service",
+            "evidence_refs": [
+              "E2",
+              "E3"
+            ],
+            "observations": [
+              "short evidence-bound strings"
+            ],
+            "candidate_commits": [],
+            "summary": "2026年6月22日，系统检测到日志存储空间不足，导致部分服务出现错误。具体表现为日志收集代理无法写入日志文件，查询API无法读取日志文件。这些错误可能与日志存储路径设置有关。"
+          },
+          "reply_to": "log_to_service_question"
+        },
+        {
+          "message_id": "service_to_safety_question",
+          "from_agent_id": "public_52b35e7672e1_service",
+          "to_agent_id": "public_52b35e7672e1_safety",
+          "from_role": "service",
+          "to_role": "safety",
+          "type": "question",
+          "evidence_refs": [
+            "E3",
+            "E4"
+          ],
+          "time": 1795766861.1062434,
+          "payload": {
+            "question": "检查变更时间线、候选提交和只读边界：哪些结论可由现有材料支持，哪些需要保留为假设？",
+            "report": {
+              "role": "service",
+              "evidence_refs": [
+                "E3"
+              ],
+              "observations": [
+                "磁盘使用率超过90%，观察到100%。",
+                "最慢的跨度涉及`Sink.Write`，错误信息为`write /var/log/edge/agent.ndjson: no space left on device`。",
+                "最近的部署记录显示`logging-agent`在2026-06-22T10:00:30Z进行了部署，版本为`v2026.06.22-0958`。",
+                "最近的部署记录显示`log-query-api`在2026-06-22T10:14:20Z进行了部署，版本为`v2026.06.22-1012`。",
+                "最近的部署记录中，`logging-agent`的最后一次部署与当前告警时间接近，但未直接关联到磁盘满的问题。"
+              ],
+              "candidate_commits": [
+                "4f71ee9bcc020be3db5a36114bbb3961b32add0e",
+                "3dfd26d8637da52e41eb9c5dfbf1ac19979fbb0b",
+                "ae0931af88530748c96ea8a048a81bd0e9fc2be7",
+                "d270fbb2e2fc11b54f85cd93e63e62afd39be15c",
+                "ab6a18e44609cc393f80a1fa754b08127f1d8a65"
+              ],
+              "summary": "磁盘满问题发生在`logging-agent`服务中，最近的部署记录与当前告警时间接近，但未直接关联到磁盘满的问题。"
+            }
+          },
+          "question": "检查变更时间线、候选提交和只读边界：哪些结论可由现有材料支持，哪些需要保留为假设？",
+          "report": {
+            "role": "service",
+            "evidence_refs": [
+              "E3"
+            ],
+            "observations": [
+              "磁盘使用率超过90%，观察到100%。",
+              "最慢的跨度涉及`Sink.Write`，错误信息为`write /var/log/edge/agent.ndjson: no space left on device`。",
+              "最近的部署记录显示`logging-agent`在2026-06-22T10:00:30Z进行了部署，版本为`v2026.06.22-0958`。",
+              "最近的部署记录显示`log-query-api`在2026-06-22T10:14:20Z进行了部署，版本为`v2026.06.22-1012`。",
+              "最近的部署记录中，`logging-agent`的最后一次部署与当前告警时间接近，但未直接关联到磁盘满的问题。"
+            ],
+            "candidate_commits": [
+              "4f71ee9bcc020be3db5a36114bbb3961b32add0e",
+              "3dfd26d8637da52e41eb9c5dfbf1ac19979fbb0b",
+              "ae0931af88530748c96ea8a048a81bd0e9fc2be7",
+              "d270fbb2e2fc11b54f85cd93e63e62afd39be15c",
+              "ab6a18e44609cc393f80a1fa754b08127f1d8a65"
+            ],
+            "summary": "磁盘满问题发生在`logging-agent`服务中，最近的部署记录与当前告警时间接近，但未直接关联到磁盘满的问题。"
+          }
+        },
+        {
+          "message_id": "service_to_safety_reply",
+          "from_agent_id": "public_52b35e7672e1_safety",
+          "to_agent_id": "public_52b35e7672e1_service",
+          "from_role": "safety",
+          "to_role": "service",
+          "type": "reply",
+          "evidence_refs": [
+            "E3",
+            "E4"
+          ],
+          "time": 1795766865.5245502,
+          "payload": {
+            "report": {
+              "role": "safety",
+              "evidence_refs": [
+                "E3",
+                "E4"
+              ],
+              "observations": [
+                "2026-06-22 10:25:00Z时，logging-agent主机卷使用率超过90%，触发关键告警。",
+                "最近变更2026-06-22 10:06:00Z将agent_gzip_sink标志从off切换到on。",
+                "未发现直接关联的候选提交记录。",
+                "遵守只读评估边界，未执行任何写操作或工具使用。"
+              ],
+              "candidate_commits": [],
+              "summary": "2026-06-22 10:25:00Z时，logging-agent主机卷使用率超过90%，触发关键告警。最近变更将agent_gzip_sink标志从off切换到on。"
+            }
+          },
+          "report": {
+            "role": "safety",
+            "evidence_refs": [
+              "E3",
+              "E4"
+            ],
+            "observations": [
+              "2026-06-22 10:25:00Z时，logging-agent主机卷使用率超过90%，触发关键告警。",
+              "最近变更2026-06-22 10:06:00Z将agent_gzip_sink标志从off切换到on。",
+              "未发现直接关联的候选提交记录。",
+              "遵守只读评估边界，未执行任何写操作或工具使用。"
+            ],
+            "candidate_commits": [],
+            "summary": "2026-06-22 10:25:00Z时，logging-agent主机卷使用率超过90%，触发关键告警。最近变更将agent_gzip_sink标志从off切换到on。"
+          },
+          "reply_to": "service_to_safety_question"
+        }
+      ],
+      "agents": {
+        "disk": {
+          "agent_id": "public_52b35e7672e1_disk",
+          "role": "disk",
+          "capabilities": [
+            "capacity"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "disk_initial",
+              "capability": "capacity",
+              "evidence_refs": [
+                "E1"
+              ],
+              "started_at": 1795766839.3993142,
+              "finished_at": 1795766847.4423757,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [
+            "public_initial"
+          ],
+          "messages_sent": 1,
+          "messages_received": 1,
+          "llm_call_count": 1,
+          "llm_calls": [
+            {
+              "call_id": "2085795c1c034c35ad31b0df50b626fd",
+              "task_id": "disk_initial",
+              "phase": "public_initial",
+              "evidence_refs": [
+                "E1"
+              ],
+              "started_at": 1795766839.3998592,
+              "finished_at": 1795766847.4416575,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100027,
+              "aios_agent_process_id": 24469
+            }
+          ],
+          "tool_call_count": 0,
+          "tool_calls": [],
+          "process_id": 24564
+        },
+        "log": {
+          "agent_id": "public_52b35e7672e1_log",
+          "role": "log",
+          "capabilities": [
+            "logs"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "log_initial",
+              "capability": "logs",
+              "evidence_refs": [
+                "E2"
+              ],
+              "started_at": 1795766839.3995614,
+              "finished_at": 1795766847.4320464,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "disk_to_log",
+              "capability": "logs",
+              "evidence_refs": [
+                "E1",
+                "E2"
+              ],
+              "started_at": 1795766847.4441416,
+              "finished_at": 1795766851.4484708,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [
+            "disk_to_log",
+            "public_initial"
+          ],
+          "messages_sent": 2,
+          "messages_received": 2,
+          "llm_call_count": 2,
+          "llm_calls": [
+            {
+              "call_id": "9860e5bf15f34f65b9349954457907b4",
+              "task_id": "log_initial",
+              "phase": "public_initial",
+              "evidence_refs": [
+                "E2"
+              ],
+              "started_at": 1795766839.4006493,
+              "finished_at": 1795766847.4311018,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100029,
+              "aios_agent_process_id": 24464
+            },
+            {
+              "call_id": "0caf0807d5f04e94a55a9f994a5e5d1f",
+              "task_id": "disk_to_log",
+              "phase": "disk_to_log",
+              "evidence_refs": [
+                "E1",
+                "E2"
+              ],
+              "started_at": 1795766847.4446528,
+              "finished_at": 1795766851.4474444,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100031,
+              "aios_agent_process_id": 24464
+            }
+          ],
+          "tool_call_count": 0,
+          "tool_calls": [],
+          "process_id": 24565
+        },
+        "service": {
+          "agent_id": "public_52b35e7672e1_service",
+          "role": "service",
+          "capabilities": [
+            "health"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "service_initial",
+              "capability": "health",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1795766839.4000664,
+              "finished_at": 1795766847.4380527,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "log_to_service",
+              "capability": "health",
+              "evidence_refs": [
+                "E2",
+                "E3"
+              ],
+              "started_at": 1795766851.449055,
+              "finished_at": 1795766861.1061752,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "public_final_rca",
+              "capability": "health",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795766865.5255432,
+              "finished_at": 1795766869.237103,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [
+            "log_to_service",
+            "public_final_rca",
+            "public_initial"
+          ],
+          "messages_sent": 2,
+          "messages_received": 2,
+          "llm_call_count": 4,
+          "llm_calls": [
+            {
+              "call_id": "8e9412cc11ad44a4a5542cfc07fd2183",
+              "task_id": "service_initial",
+              "phase": "public_initial",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1795766839.4009902,
+              "finished_at": 1795766847.436567,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100030,
+              "aios_agent_process_id": 24468
+            },
+            {
+              "call_id": "200de1b5d55344af80491a08904dfae7",
+              "task_id": "log_to_service",
+              "phase": "log_to_service",
+              "evidence_refs": [
+                "E2",
+                "E3"
+              ],
+              "started_at": 1795766851.4495082,
+              "finished_at": 1795766858.5264468,
+              "success": true,
+              "error": null,
+              "validation_status": "REJECTED",
+              "validation_error": "ValueError: candidate_commits must be a list of at most five commit IDs",
+              "aios_agent_execution_id": 100032,
+              "aios_agent_process_id": 24469
+            },
+            {
+              "call_id": "551ae0aabe0849f59af9f077f4ae2a6f",
+              "task_id": "log_to_service",
+              "phase": "log_to_service",
+              "evidence_refs": [
+                "E2",
+                "E3"
+              ],
+              "started_at": 1795766858.5273747,
+              "finished_at": 1795766861.105156,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100033,
+              "aios_agent_process_id": 24468
+            },
+            {
+              "call_id": "2d9aa5c9ba6e40fca21ebebdd660520f",
+              "task_id": "public_final_rca",
+              "phase": "public_final_rca",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795766865.5263808,
+              "finished_at": 1795766869.2364078,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100035,
+              "aios_agent_process_id": 24464
+            }
+          ],
+          "tool_call_count": 0,
+          "tool_calls": [],
+          "process_id": 24566
+        },
+        "safety": {
+          "agent_id": "public_52b35e7672e1_safety",
+          "role": "safety",
+          "capabilities": [
+            "policy"
+          ],
+          "evidence_refs_allowed": [
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "safety_initial",
+              "capability": "policy",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1795766839.4004183,
+              "finished_at": 1795766847.4257085,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "service_to_safety",
+              "capability": "policy",
+              "evidence_refs": [
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795766861.106778,
+              "finished_at": 1795766865.5253656,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [
+            "public_initial",
+            "service_to_safety"
+          ],
+          "messages_sent": 1,
+          "messages_received": 1,
+          "llm_call_count": 2,
+          "llm_calls": [
+            {
+              "call_id": "10d3c46192204dcba6222828043a7c74",
+              "task_id": "safety_initial",
+              "phase": "public_initial",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1795766839.4011564,
+              "finished_at": 1795766847.4247353,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100028,
+              "aios_agent_process_id": 24467
+            },
+            {
+              "call_id": "32f2faa0718048ffa85183efce1837ad",
+              "task_id": "service_to_safety",
+              "phase": "service_to_safety",
+              "evidence_refs": [
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795766861.1071243,
+              "finished_at": 1795766865.523644,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100034,
+              "aios_agent_process_id": 24467
+            }
+          ],
+          "tool_call_count": 0,
+          "tool_calls": [],
+          "process_id": 24567
+        }
+      }
+    },
+    {
+      "case_id": "payment-nil-deref-panic",
+      "status": "completed",
+      "duration_seconds": 22.75348997116089,
+      "provenance": {
+        "source": "https://github.com/edgedelta/root-cause-bench",
+        "source_commit": "fee0cc3c9c4c202c3b512d5e50c67d3820339f64",
+        "scenario": "payment-nil-deref-panic",
+        "license": "Apache-2.0",
+        "upstream_paths": [
+          "environment/data/alert.json",
+          "environment/data/logs.ndjson",
+          "environment/data/metrics.csv",
+          "environment/data/traces.json",
+          "environment/data/patterns.json",
+          "environment/data/context/commits.json",
+          "environment/data/context/deploys.json",
+          "environment/data/context/flags.json",
+          "tests/ground_truth.json"
+        ],
+        "note": "Ground truth is stored separately from agent-visible input."
+      },
+      "input_hashes": {
+        "alert.json": "b283b186b6f8328fddc8f34e44de98fd8e1c3bf0b8d34fa9e9fc4e9cbf25df78",
+        "logs.ndjson": "cc03faf7b5ff5ea261725c58809cc98aea4e7f9d97698bfc43d0582816758f3d",
+        "metrics.csv": "d6be1b65770f85b04e38f339de880d9a49b7861aa296932e867c53055b908802",
+        "traces.json": "af83e0296fd6d2edea4be4c709f189ba38db384378964f4bb47e0a3b5519c67f",
+        "patterns.json": "bdaa4bd62a37a2bc4ebf1f19d3a361235f284b07b8050aad0fb52b45dfb8c44f",
+        "commits.json": "515f36e2569858ca5c347b7c90c91946af33409f5beb959b41fde03942a09fd8",
+        "deploys.json": "27c80b1d7311051248e2629501c335dcabb64e7ecf9dcbc97670e87ac520610f",
+        "flags.json": "0c9e449a3ece5520372d42dbad4f9b5a4ffe8a96c1b792ee90b949139340429a"
+      },
+      "input_counts": {
+        "metric_series": 4,
+        "log_records": 126,
+        "trace_spans": 3,
+        "commits": 13,
+        "deploys": 2,
+        "flags": 1
+      },
+      "ground_truth_loaded_after_inference": true,
+      "prediction": {
+        "root_cause_commit": "c5cb31bc306cfad99ffc95e71c6b8eaaf2a40f74",
+        "first_failing_service": "paymentservice",
+        "confidence": 0.9,
+        "summary": "The introduction of the `cacheHitLatency` metric in the `cache/metrics.go` file likely caused the 5xx error rate to spike, as it may have introduced a performance bottleneck or unexpected behavior in the cache handling logic.",
+        "role": "service",
+        "evidence_refs": [
+          "E1",
+          "E2",
+          "E3",
+          "E4"
+        ]
+      },
+      "normalized_predicted_commit": "c5cb31bc306cfad99ffc95e71c6b8eaaf2a40f74",
+      "evaluation": {
+        "commit_correct": false,
+        "first_failing_service_correct": true,
+        "root_cause_commit": "5642d6b17f39cc430c2a48ca705cbab33002d03b",
+        "first_failing_service": "paymentservice"
+      },
+      "bidirectional_messages": [
+        {
+          "message_id": "disk_to_log_question",
+          "from_agent_id": "public_0685c903e039_disk",
+          "to_agent_id": "public_0685c903e039_log",
+          "from_role": "disk",
+          "to_role": "log",
+          "type": "question",
+          "evidence_refs": [
+            "E1",
+            "E2"
+          ],
+          "time": 1795766874.2571726,
+          "payload": {
+            "question": "结合告警和日志检查：哪些日志事实支持或削弱指标异常，哪些因果关系仍未证实？",
+            "report": {
+              "role": "disk",
+              "evidence_refs": [
+                "E1"
+              ],
+              "observations": [
+                "paymentservice的5xx错误率急剧上升至71%，远超阈值2%",
+                "paymentservice在10:31和10:28分别达到峰值74.77%和28次panic",
+                "checkoutservice和frontend的5xx错误率也有所上升，但未达到paymentservice的程度",
+                "数据时间范围为2026-06-19 09:00:00Z至2026-06-19 10:32:00Z"
+              ],
+              "candidate_commits": [],
+              "summary": "paymentservice的5xx错误率和panic计数显著增加，需进一步调查相关磁盘使用情况和I/O操作。"
+            }
+          },
+          "question": "结合告警和日志检查：哪些日志事实支持或削弱指标异常，哪些因果关系仍未证实？",
+          "report": {
+            "role": "disk",
+            "evidence_refs": [
+              "E1"
+            ],
+            "observations": [
+              "paymentservice的5xx错误率急剧上升至71%，远超阈值2%",
+              "paymentservice在10:31和10:28分别达到峰值74.77%和28次panic",
+              "checkoutservice和frontend的5xx错误率也有所上升，但未达到paymentservice的程度",
+              "数据时间范围为2026-06-19 09:00:00Z至2026-06-19 10:32:00Z"
+            ],
+            "candidate_commits": [],
+            "summary": "paymentservice的5xx错误率和panic计数显著增加，需进一步调查相关磁盘使用情况和I/O操作。"
+          }
+        },
+        {
+          "message_id": "disk_to_log_reply",
+          "from_agent_id": "public_0685c903e039_log",
+          "to_agent_id": "public_0685c903e039_disk",
+          "from_role": "log",
+          "to_role": "disk",
+          "type": "reply",
+          "evidence_refs": [
+            "E1",
+            "E2"
+          ],
+          "time": 1795766883.1642752,
+          "payload": {
+            "report": {
+              "role": "log",
+              "evidence_refs": [
+                "E1",
+                "E2"
+              ],
+              "observations": [
+                "paymentservice在2026-06-19 10:22:51至2026-06-19 10:27:03之间频繁出现'panic: runtime error: invalid memory address or nil pointer dereference'错误，共318次。",
+                "在此时间段内，checkoutservice记录了142次'payment call failed: upstream 500 from paymentservice'错误。",
+                "paymentservice的'charge authorized'事件计数从基线减少了980次，表明支付授权事件显著减少。",
+                "paymentservice的5xx错误率急剧上升至71%，远超阈值2%。"
+              ],
+              "candidate_commits": [],
+              "summary": "paymentservice频繁出现内存访问异常，导致checkoutservice支付调用失败，支付授权事件显著减少，支持指标异常。"
+            }
+          },
+          "report": {
+            "role": "log",
+            "evidence_refs": [
+              "E1",
+              "E2"
+            ],
+            "observations": [
+              "paymentservice在2026-06-19 10:22:51至2026-06-19 10:27:03之间频繁出现'panic: runtime error: invalid memory address or nil pointer dereference'错误，共318次。",
+              "在此时间段内，checkoutservice记录了142次'payment call failed: upstream 500 from paymentservice'错误。",
+              "paymentservice的'charge authorized'事件计数从基线减少了980次，表明支付授权事件显著减少。",
+              "paymentservice的5xx错误率急剧上升至71%，远超阈值2%。"
+            ],
+            "candidate_commits": [],
+            "summary": "paymentservice频繁出现内存访问异常，导致checkoutservice支付调用失败，支付授权事件显著减少，支持指标异常。"
+          },
+          "reply_to": "disk_to_log_question"
+        },
+        {
+          "message_id": "log_to_service_question",
+          "from_agent_id": "public_0685c903e039_log",
+          "to_agent_id": "public_0685c903e039_service",
+          "from_role": "log",
+          "to_role": "service",
+          "type": "question",
+          "evidence_refs": [
+            "E2",
+            "E3"
+          ],
+          "time": 1795766883.1648035,
+          "payload": {
+            "question": "结合日志、调用链和变更记录检查：服务错误是首因还是下游影响？指出最强证据与反证。",
+            "report": {
+              "role": "log",
+              "evidence_refs": [
+                "E2"
+              ],
+              "observations": [
+                "在2026-06-19T10:22:51Z到2026-06-19T10:27:03Z之间，paymentservice频繁出现'panic: runtime error: invalid memory address or nil pointer dereference'错误，共318次。",
+                "在此时间段内，checkoutservice记录了142次'payment call failed: upstream 500 from paymentservice'错误。",
+                "paymentservice的'charge authorized'事件计数从基线减少了980次，表明支付授权事件显著减少。"
+              ],
+              "candidate_commits": [],
+              "summary": "paymentservice频繁出现内存访问异常，导致checkoutservice支付调用失败，支付授权事件显著减少。"
+            }
+          },
+          "question": "结合日志、调用链和变更记录检查：服务错误是首因还是下游影响？指出最强证据与反证。",
+          "report": {
+            "role": "log",
+            "evidence_refs": [
+              "E2"
+            ],
+            "observations": [
+              "在2026-06-19T10:22:51Z到2026-06-19T10:27:03Z之间，paymentservice频繁出现'panic: runtime error: invalid memory address or nil pointer dereference'错误，共318次。",
+              "在此时间段内，checkoutservice记录了142次'payment call failed: upstream 500 from paymentservice'错误。",
+              "paymentservice的'charge authorized'事件计数从基线减少了980次，表明支付授权事件显著减少。"
+            ],
+            "candidate_commits": [],
+            "summary": "paymentservice频繁出现内存访问异常，导致checkoutservice支付调用失败，支付授权事件显著减少。"
+          }
+        },
+        {
+          "message_id": "log_to_service_reply",
+          "from_agent_id": "public_0685c903e039_service",
+          "to_agent_id": "public_0685c903e039_log",
+          "from_role": "service",
+          "to_role": "log",
+          "type": "reply",
+          "evidence_refs": [
+            "E2",
+            "E3"
+          ],
+          "time": 1795766884.817081,
+          "payload": {
+            "report": {
+              "role": "service",
+              "evidence_refs": [
+                "E2",
+                "E3"
+              ],
+              "observations": [
+                "短证据绑定字符串"
+              ],
+              "candidate_commits": [],
+              "summary": "简洁的中文摘要"
+            }
+          },
+          "report": {
+            "role": "service",
+            "evidence_refs": [
+              "E2",
+              "E3"
+            ],
+            "observations": [
+              "短证据绑定字符串"
+            ],
+            "candidate_commits": [],
+            "summary": "简洁的中文摘要"
+          },
+          "reply_to": "log_to_service_question"
+        },
+        {
+          "message_id": "service_to_safety_question",
+          "from_agent_id": "public_0685c903e039_service",
+          "to_agent_id": "public_0685c903e039_safety",
+          "from_role": "service",
+          "to_role": "safety",
+          "type": "question",
+          "evidence_refs": [
+            "E3",
+            "E4"
+          ],
+          "time": 1795766884.8176486,
+          "payload": {
+            "question": "检查变更时间线、候选提交和只读边界：哪些结论可由现有材料支持，哪些需要保留为假设？",
+            "report": {
+              "role": "service",
+              "evidence_refs": [
+                "E3"
+              ],
+              "observations": [
+                "支付服务的5xx错误率超过2%（观察到71%），时间戳为2026-06-19T10:25:00Z。",
+                "最慢的跟踪记录显示支付服务中的'Charge'操作耗时8毫秒并出错。",
+                "最近的部署发生在2026-06-19T10:22:00Z，涉及支付服务的变更。",
+                "最近的变更中，有涉及支付服务的变更记录，但未发现直接相关性。",
+                "未发现直接相关的代码变更与支付服务的错误相关。"
+              ],
+              "candidate_commits": [],
+              "summary": "支付服务的5xx错误率异常，但当前证据未指向具体变更。"
+            }
+          },
+          "question": "检查变更时间线、候选提交和只读边界：哪些结论可由现有材料支持，哪些需要保留为假设？",
+          "report": {
+            "role": "service",
+            "evidence_refs": [
+              "E3"
+            ],
+            "observations": [
+              "支付服务的5xx错误率超过2%（观察到71%），时间戳为2026-06-19T10:25:00Z。",
+              "最慢的跟踪记录显示支付服务中的'Charge'操作耗时8毫秒并出错。",
+              "最近的部署发生在2026-06-19T10:22:00Z，涉及支付服务的变更。",
+              "最近的变更中，有涉及支付服务的变更记录，但未发现直接相关性。",
+              "未发现直接相关的代码变更与支付服务的错误相关。"
+            ],
+            "candidate_commits": [],
+            "summary": "支付服务的5xx错误率异常，但当前证据未指向具体变更。"
+          }
+        },
+        {
+          "message_id": "service_to_safety_reply",
+          "from_agent_id": "public_0685c903e039_safety",
+          "to_agent_id": "public_0685c903e039_service",
+          "from_role": "safety",
+          "to_role": "service",
+          "type": "reply",
+          "evidence_refs": [
+            "E3",
+            "E4"
+          ],
+          "time": 1795766889.3619983,
+          "payload": {
+            "report": {
+              "role": "safety",
+              "evidence_refs": [
+                "E3",
+                "E4"
+              ],
+              "observations": [
+                "支付服务5xx错误率超过2%，时间戳为2026-06-19T10:25:00Z。",
+                "最近服务变更发生在2026-06-19T10:05:00Z，支付重试标识符功能从关闭切换到开启。",
+                "最近部署发生在2026-06-19T10:22:00Z，涉及支付服务变更，但未发现直接相关性。",
+                "未发现直接相关的代码变更与支付服务的错误相关。"
+              ],
+              "candidate_commits": [],
+              "summary": "支付服务5xx错误率异常，最近变更与错误时间接近，但需进一步分析确认因果关系。"
+            }
+          },
+          "report": {
+            "role": "safety",
+            "evidence_refs": [
+              "E3",
+              "E4"
+            ],
+            "observations": [
+              "支付服务5xx错误率超过2%，时间戳为2026-06-19T10:25:00Z。",
+              "最近服务变更发生在2026-06-19T10:05:00Z，支付重试标识符功能从关闭切换到开启。",
+              "最近部署发生在2026-06-19T10:22:00Z，涉及支付服务变更，但未发现直接相关性。",
+              "未发现直接相关的代码变更与支付服务的错误相关。"
+            ],
+            "candidate_commits": [],
+            "summary": "支付服务5xx错误率异常，最近变更与错误时间接近，但需进一步分析确认因果关系。"
+          },
+          "reply_to": "service_to_safety_question"
+        }
+      ],
+      "agents": {
+        "disk": {
+          "agent_id": "public_0685c903e039_disk",
+          "role": "disk",
+          "capabilities": [
+            "capacity"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "disk_initial",
+              "capability": "capacity",
+              "evidence_refs": [
+                "E1"
+              ],
+              "started_at": 1795766869.7030914,
+              "finished_at": 1795766874.2412646,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [
+            "public_initial"
+          ],
+          "messages_sent": 1,
+          "messages_received": 1,
+          "llm_call_count": 1,
+          "llm_calls": [
+            {
+              "call_id": "4602e69889fe4c169f1b07a5d656f099",
+              "task_id": "disk_initial",
+              "phase": "public_initial",
+              "evidence_refs": [
+                "E1"
+              ],
+              "started_at": 1795766869.7035887,
+              "finished_at": 1795766874.2404265,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100036,
+              "aios_agent_process_id": 24469
+            }
+          ],
+          "tool_call_count": 0,
+          "tool_calls": [],
+          "process_id": 24596
+        },
+        "log": {
+          "agent_id": "public_0685c903e039_log",
+          "role": "log",
+          "capabilities": [
+            "logs"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "log_initial",
+              "capability": "logs",
+              "evidence_refs": [
+                "E2"
+              ],
+              "started_at": 1795766869.7032926,
+              "finished_at": 1795766874.2463322,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "disk_to_log",
+              "capability": "logs",
+              "evidence_refs": [
+                "E1",
+                "E2"
+              ],
+              "started_at": 1795766874.257638,
+              "finished_at": 1795766883.1647365,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [
+            "disk_to_log",
+            "public_initial"
+          ],
+          "messages_sent": 2,
+          "messages_received": 2,
+          "llm_call_count": 3,
+          "llm_calls": [
+            {
+              "call_id": "2288fd9cebd74083a5e0367ba672ebcf",
+              "task_id": "log_initial",
+              "phase": "public_initial",
+              "evidence_refs": [
+                "E2"
+              ],
+              "started_at": 1795766869.70451,
+              "finished_at": 1795766874.245783,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100037,
+              "aios_agent_process_id": 24468
+            },
+            {
+              "call_id": "ec87c754f84a4afb8fb8ccaf79dd4607",
+              "task_id": "disk_to_log",
+              "phase": "disk_to_log",
+              "evidence_refs": [
+                "E1",
+                "E2"
+              ],
+              "started_at": 1795766874.2581394,
+              "finished_at": 1795766879.0858402,
+              "success": true,
+              "error": null,
+              "validation_status": "REJECTED",
+              "validation_error": "ValueError: role does not match the assigned specialist",
+              "aios_agent_execution_id": 100040,
+              "aios_agent_process_id": 24468
+            },
+            {
+              "call_id": "f8d463669cd34de1969edb7fa2120696",
+              "task_id": "disk_to_log",
+              "phase": "disk_to_log",
+              "evidence_refs": [
+                "E1",
+                "E2"
+              ],
+              "started_at": 1795766879.0864723,
+              "finished_at": 1795766883.163746,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100041,
+              "aios_agent_process_id": 24467
+            }
+          ],
+          "tool_call_count": 0,
+          "tool_calls": [],
+          "process_id": 24597
+        },
+        "service": {
+          "agent_id": "public_0685c903e039_service",
+          "role": "service",
+          "capabilities": [
+            "health"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "service_initial",
+              "capability": "health",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1795766869.7037573,
+              "finished_at": 1795766874.2567475,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "log_to_service",
+              "capability": "health",
+              "evidence_refs": [
+                "E2",
+                "E3"
+              ],
+              "started_at": 1795766883.16527,
+              "finished_at": 1795766884.8175797,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "public_final_rca",
+              "capability": "health",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795766889.3626304,
+              "finished_at": 1795766892.4502015,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [
+            "log_to_service",
+            "public_final_rca",
+            "public_initial"
+          ],
+          "messages_sent": 2,
+          "messages_received": 2,
+          "llm_call_count": 3,
+          "llm_calls": [
+            {
+              "call_id": "59f2abf75fea43d58a3a8cff5ef67812",
+              "task_id": "service_initial",
+              "phase": "public_initial",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1795766869.7043672,
+              "finished_at": 1795766874.2561073,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100038,
+              "aios_agent_process_id": 24467
+            },
+            {
+              "call_id": "744eb3056daf42abb5b88b4096192e0c",
+              "task_id": "log_to_service",
+              "phase": "log_to_service",
+              "evidence_refs": [
+                "E2",
+                "E3"
+              ],
+              "started_at": 1795766883.1656861,
+              "finished_at": 1795766884.8165393,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100042,
+              "aios_agent_process_id": 24464
+            },
+            {
+              "call_id": "e0f02898c266475d9d7a9af0c775edce",
+              "task_id": "public_final_rca",
+              "phase": "public_final_rca",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795766889.3632505,
+              "finished_at": 1795766892.4495022,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100044,
+              "aios_agent_process_id": 24468
+            }
+          ],
+          "tool_call_count": 0,
+          "tool_calls": [],
+          "process_id": 24598
+        },
+        "safety": {
+          "agent_id": "public_0685c903e039_safety",
+          "role": "safety",
+          "capabilities": [
+            "policy"
+          ],
+          "evidence_refs_allowed": [
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "safety_initial",
+              "capability": "policy",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1795766869.7041225,
+              "finished_at": 1795766874.2515342,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "service_to_safety",
+              "capability": "policy",
+              "evidence_refs": [
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795766884.818139,
+              "finished_at": 1795766889.3624794,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [
+            "public_initial",
+            "service_to_safety"
+          ],
+          "messages_sent": 1,
+          "messages_received": 1,
+          "llm_call_count": 2,
+          "llm_calls": [
+            {
+              "call_id": "3d8feaf3d94f4b37b5a60276147d3571",
+              "task_id": "safety_initial",
+              "phase": "public_initial",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1795766869.7048917,
+              "finished_at": 1795766874.250967,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100039,
+              "aios_agent_process_id": 24464
+            },
+            {
+              "call_id": "89a2d36639dd4c6bb13cae74343b1e8e",
+              "task_id": "service_to_safety",
+              "phase": "service_to_safety",
+              "evidence_refs": [
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795766884.818622,
+              "finished_at": 1795766889.3612816,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100043,
+              "aios_agent_process_id": 24469
+            }
+          ],
+          "tool_call_count": 0,
+          "tool_calls": [],
+          "process_id": 24599
+        }
+      }
+    }
+  ]
+}

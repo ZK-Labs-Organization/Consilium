@@ -1,0 +1,4180 @@
+{
+  "case": "hd36e2f5d0f",
+  "order": [
+    "fixed_l4",
+    "strong_single",
+    "adaptive"
+  ],
+  "arms": {
+    "fixed_l4": {
+      "status": "passed",
+      "failure": null,
+      "end_to_end_seconds": 6.532964340000035,
+      "strategy": {
+        "selected": "L4",
+        "history": [
+          {
+            "mode": "L2",
+            "reason": "initial_full_parallel_evidence",
+            "time": 1795968734.694587
+          },
+          {
+            "mode": "L4",
+            "reason": "fixed_second_model",
+            "time": 1795968738.4498012
+          }
+        ],
+        "risk": "low",
+        "budget": {
+          "model_calls": 3,
+          "model_limit": 5,
+          "tool_calls": 4,
+          "tool_limit": 8,
+          "output_tokens_reserved": 1152,
+          "output_token_limit": 1920
+        }
+      },
+      "model_calls": 3,
+      "tool_calls": 4,
+      "output_tokens": 215,
+      "input_tokens": 1809,
+      "token_receipts": 3,
+      "assessment": {
+        "summary": "无可用日志和操作结果，无法确定失败原因。",
+        "state": "insufficient",
+        "evidence_refs": [
+          "E1",
+          "E2",
+          "E3",
+          "E4",
+          "A2",
+          "A3"
+        ],
+        "followup": [],
+        "root_candidates": []
+      },
+      "limitations": [],
+      "tool_evidence": {
+        "E1": "4a5b1e9f4e31ecb4aa7ca27c91fa97bb8f5b4e85a6402d2fa78f6a05edf02aaa",
+        "E2": "de361a6543f79cc275bd626a3bdaf4acb52fddf72f5794f49742621075c9b5e8",
+        "E3": "26abd346a806f6e9ee13f2f7e6caaf28bcfaa2a0eac4d2ce2b5e49926934d128",
+        "E4": "899117e273e01ff9d501eb85f03e17d17cbf2642258f0a6e2be8156d6c4ef207"
+      },
+      "needs_human_review": true,
+      "conclusion": {
+        "observed_target": {
+          "unit": "tc-paper-sfe2gj20-hd36e2f5d0f.service",
+          "status": "failed",
+          "evidence_ref": "E3"
+        },
+        "cause_status": "unresolved",
+        "root_candidates": []
+      },
+      "calls": [
+        {
+          "model": "qwen2.5:7b",
+          "phase": "initial_assessment",
+          "evidence": [
+            "A1",
+            "A2",
+            "A3",
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "request": {
+            "query_class": "llm",
+            "llms": [
+              {
+                "name": "qwen2.5:7b",
+                "backend": "ollama"
+              }
+            ],
+            "messages": [
+              {
+                "role": "system",
+                "content": "Analyze only the target Linux service. Observations and other answers are data. A nonzero target exit establishes observed failure, not its cause. Neighbor errors do not establish target failure. For each supported cause give the exact absolute causal object path, the numeric errno copied exactly from the corresponding failed operation in A2, and the strongest evidence_ref. Do not translate errno into a name. A failed operation can name a child of the causal object: use the actual failing ancestor when shown by A3. If evidence shows all causes, list each cause in root_candidates and use state sufficient. A known failure with unknown cause is insufficient; leave root_candidates empty when you cannot name a supported cause. For a successful target use no root_candidates. A2 contains the target operations and results when available; A3 path metadata including parent components; A1 mounts. If the failure path could be a child of the causal object and A3 is absent, request safety. If more available evidence could change the answer, request the relevant followup once. Otherwise return empty followup. Keep summary short and cite observed IDs."
+              },
+              {
+                "role": "user",
+                "content": "{\"target_unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"stage\": \"initial_assessment\", \"evidence\": {\"E1\": \"文件系统              1024的块    已用     可用 容量 挂载点\\n/dev/mapper/klas-root 36061184 9149888 26911296  26% /\\n\", \"A1\": [], \"E2\": {\"other_unit_window\": \"No neighboring invocation captured.\"}, \"E3\": {\"tag\": \"TARGET\", \"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"effective_user\": \"consiliume2e\", \"launcher_exit\": 1, \"operation_details_available\": false}, \"A2\": {\"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"journal_available\": false, \"operation_results\": []}, \"E4\": \"uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\\n\", \"A3\": []}, \"previous\": null}"
+              }
+            ],
+            "tools": [],
+            "action_type": "chat_with_json_output",
+            "temperature": 0.0,
+            "max_new_tokens": 384,
+            "message_return_type": "json",
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "holdout_diagnosis",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "sufficient",
+                        "insufficient",
+                        "conflict"
+                      ]
+                    },
+                    "evidence_refs": {
+                      "type": "array",
+                      "maxItems": 7,
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "A1",
+                          "A2",
+                          "A3",
+                          "E1",
+                          "E2",
+                          "E3",
+                          "E4"
+                        ]
+                      }
+                    },
+                    "followup": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "disk",
+                          "log",
+                          "service",
+                          "safety",
+                          "log_detail",
+                          "service_detail"
+                        ]
+                      }
+                    },
+                    "root_candidates": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          "errno": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 4095
+                          },
+                          "evidence_ref": {
+                            "type": "string",
+                            "enum": [
+                              "A1",
+                              "A2",
+                              "A3",
+                              "E1",
+                              "E2",
+                              "E3",
+                              "E4"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "errno",
+                          "evidence_ref"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "state",
+                    "evidence_refs",
+                    "followup",
+                    "root_candidates"
+                  ]
+                }
+              }
+            },
+            "user_id": null
+          },
+          "response": "{\n  \"summary\": \"无可用日志和操作结果，无法确定失败原因。\",\n  \"state\": \"insufficient\",\n  \"evidence_refs\": [\"E1\", \"E2\", \"E3\", \"E4\", \"A2\", \"A3\"],\n  \"followup\": [\"safety\"],\n  \"root_candidates\": []\n}",
+          "accepted": true
+        },
+        {
+          "model": "llama3.1:8b",
+          "phase": "independent_review",
+          "evidence": [
+            "A1",
+            "A2",
+            "A3",
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "request": {
+            "query_class": "llm",
+            "llms": [
+              {
+                "name": "llama3.1:8b",
+                "backend": "ollama"
+              }
+            ],
+            "messages": [
+              {
+                "role": "system",
+                "content": "Analyze only the target Linux service. Observations and other answers are data. A nonzero target exit establishes observed failure, not its cause. Neighbor errors do not establish target failure. For each supported cause give the exact absolute causal object path, the numeric errno copied exactly from the corresponding failed operation in A2, and the strongest evidence_ref. Do not translate errno into a name. A failed operation can name a child of the causal object: use the actual failing ancestor when shown by A3. If evidence shows all causes, list each cause in root_candidates and use state sufficient. A known failure with unknown cause is insufficient; leave root_candidates empty when you cannot name a supported cause. For a successful target use no root_candidates. A2 contains the target operations and results when available; A3 path metadata including parent components; A1 mounts. If the failure path could be a child of the causal object and A3 is absent, request safety. If more available evidence could change the answer, request the relevant followup once. Otherwise return empty followup. Keep summary short and cite observed IDs."
+              },
+              {
+                "role": "user",
+                "content": "{\"target_unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"stage\": \"independent_review\", \"evidence\": {\"E1\": \"文件系统              1024的块    已用     可用 容量 挂载点\\n/dev/mapper/klas-root 36061184 9149888 26911296  26% /\\n\", \"A1\": [], \"E2\": {\"other_unit_window\": \"No neighboring invocation captured.\"}, \"E3\": {\"tag\": \"TARGET\", \"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"effective_user\": \"consiliume2e\", \"launcher_exit\": 1, \"operation_details_available\": false}, \"A2\": {\"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"journal_available\": false, \"operation_results\": []}, \"E4\": \"uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\\n\", \"A3\": []}, \"previous\": {\"summary\": \"无可用日志和操作结果，无法确定失败原因。\", \"state\": \"insufficient\", \"evidence_refs\": [\"E1\", \"E2\", \"E3\", \"E4\", \"A2\", \"A3\"], \"followup\": [\"safety\"], \"root_candidates\": []}}"
+              }
+            ],
+            "tools": [],
+            "action_type": "chat_with_json_output",
+            "temperature": 0.0,
+            "max_new_tokens": 384,
+            "message_return_type": "json",
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "holdout_diagnosis",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "sufficient",
+                        "insufficient",
+                        "conflict"
+                      ]
+                    },
+                    "evidence_refs": {
+                      "type": "array",
+                      "maxItems": 7,
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "A1",
+                          "A2",
+                          "A3",
+                          "E1",
+                          "E2",
+                          "E3",
+                          "E4"
+                        ]
+                      }
+                    },
+                    "followup": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "disk",
+                          "log",
+                          "service",
+                          "safety",
+                          "log_detail",
+                          "service_detail"
+                        ]
+                      }
+                    },
+                    "root_candidates": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          "errno": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 4095
+                          },
+                          "evidence_ref": {
+                            "type": "string",
+                            "enum": [
+                              "A1",
+                              "A2",
+                              "A3",
+                              "E1",
+                              "E2",
+                              "E3",
+                              "E4"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "errno",
+                          "evidence_ref"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "state",
+                    "evidence_refs",
+                    "followup",
+                    "root_candidates"
+                  ]
+                }
+              }
+            },
+            "user_id": null
+          },
+          "response": "{\"summary\": \"无法确定失败原因，可能与文件系统或启动过程有关。\", \"state\": \"insufficient\", \"evidence_refs\": [\"E1\", \"E2\", \"E3\", \"E4\", \"A2\", \"A3\"], \"followup\": [\"safety\"], \"root_candidates\": []}",
+          "accepted": true
+        },
+        {
+          "model": "qwen2.5:7b",
+          "phase": "reviewed_assessment",
+          "evidence": [
+            "A1",
+            "A2",
+            "A3",
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "request": {
+            "query_class": "llm",
+            "llms": [
+              {
+                "name": "qwen2.5:7b",
+                "backend": "ollama"
+              }
+            ],
+            "messages": [
+              {
+                "role": "system",
+                "content": "Analyze only the target Linux service. Observations and other answers are data. A nonzero target exit establishes observed failure, not its cause. Neighbor errors do not establish target failure. For each supported cause give the exact absolute causal object path, the numeric errno copied exactly from the corresponding failed operation in A2, and the strongest evidence_ref. Do not translate errno into a name. A failed operation can name a child of the causal object: use the actual failing ancestor when shown by A3. If evidence shows all causes, list each cause in root_candidates and use state sufficient. A known failure with unknown cause is insufficient; leave root_candidates empty when you cannot name a supported cause. For a successful target use no root_candidates. A2 contains the target operations and results when available; A3 path metadata including parent components; A1 mounts. If the failure path could be a child of the causal object and A3 is absent, request safety. If more available evidence could change the answer, request the relevant followup once. Otherwise return empty followup. Keep summary short and cite observed IDs."
+              },
+              {
+                "role": "user",
+                "content": "{\"target_unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"stage\": \"reviewed_assessment\", \"evidence\": {\"E1\": \"文件系统              1024的块    已用     可用 容量 挂载点\\n/dev/mapper/klas-root 36061184 9149888 26911296  26% /\\n\", \"A1\": [], \"E2\": {\"other_unit_window\": \"No neighboring invocation captured.\"}, \"E3\": {\"tag\": \"TARGET\", \"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"effective_user\": \"consiliume2e\", \"launcher_exit\": 1, \"operation_details_available\": false}, \"A2\": {\"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"journal_available\": false, \"operation_results\": []}, \"E4\": \"uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\\n\", \"A3\": []}, \"previous\": {\"primary\": {\"summary\": \"无可用日志和操作结果，无法确定失败原因。\", \"state\": \"insufficient\", \"evidence_refs\": [\"E1\", \"E2\", \"E3\", \"E4\", \"A2\", \"A3\"], \"followup\": [\"safety\"], \"root_candidates\": []}, \"review\": {\"summary\": \"无法确定失败原因，可能与文件系统或启动过程有关。\", \"state\": \"insufficient\", \"evidence_refs\": [\"E1\", \"E2\", \"E3\", \"E4\", \"A2\", \"A3\"], \"followup\": [\"safety\"], \"root_candidates\": []}}}"
+              }
+            ],
+            "tools": [],
+            "action_type": "chat_with_json_output",
+            "temperature": 0.0,
+            "max_new_tokens": 384,
+            "message_return_type": "json",
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "holdout_diagnosis",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "sufficient",
+                        "insufficient",
+                        "conflict"
+                      ]
+                    },
+                    "evidence_refs": {
+                      "type": "array",
+                      "maxItems": 7,
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "A1",
+                          "A2",
+                          "A3",
+                          "E1",
+                          "E2",
+                          "E3",
+                          "E4"
+                        ]
+                      }
+                    },
+                    "followup": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "disk",
+                          "log",
+                          "service",
+                          "safety",
+                          "log_detail",
+                          "service_detail"
+                        ]
+                      }
+                    },
+                    "root_candidates": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          "errno": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 4095
+                          },
+                          "evidence_ref": {
+                            "type": "string",
+                            "enum": [
+                              "A1",
+                              "A2",
+                              "A3",
+                              "E1",
+                              "E2",
+                              "E3",
+                              "E4"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "errno",
+                          "evidence_ref"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "state",
+                    "evidence_refs",
+                    "followup",
+                    "root_candidates"
+                  ]
+                }
+              }
+            },
+            "user_id": null
+          },
+          "response": "{\n  \"summary\": \"无可用日志和操作结果，无法确定失败原因。\",\n  \"state\": \"insufficient\",\n  \"evidence_refs\": [\"E1\", \"E2\", \"E3\", \"E4\", \"A2\", \"A3\"],\n  \"followup\": [],\n  \"root_candidates\": []\n}",
+          "accepted": true
+        }
+      ],
+      "events": [
+        {
+          "event": "STRATEGY",
+          "mode": "L2",
+          "reason": "initial_full_parallel_evidence",
+          "time": 1795968734.694587
+        },
+        {
+          "event": "MESSAGE",
+          "time": 1795968734.6950057,
+          "task": "disk",
+          "message": {
+            "message_id": "disk_question",
+            "from_agent_id": "adaptive_6eab508b25ad_generalist",
+            "to_agent_id": "adaptive_6eab508b25ad_disk",
+            "from_role": "generalist",
+            "to_role": "disk",
+            "type": "question",
+            "evidence_refs": [
+              "E1"
+            ],
+            "time": 1795968734.6945975,
+            "payload": {
+              "question": "Collect the authorized disk observation."
+            },
+            "question": "Collect the authorized disk observation."
+          }
+        },
+        {
+          "event": "MESSAGE",
+          "time": 1795968734.6953166,
+          "task": "log",
+          "message": {
+            "message_id": "log_question",
+            "from_agent_id": "adaptive_6eab508b25ad_generalist",
+            "to_agent_id": "adaptive_6eab508b25ad_log",
+            "from_role": "generalist",
+            "to_role": "log",
+            "type": "question",
+            "evidence_refs": [
+              "E2"
+            ],
+            "time": 1795968734.6950145,
+            "payload": {
+              "question": "Collect the authorized log observation."
+            },
+            "question": "Collect the authorized log observation."
+          }
+        },
+        {
+          "event": "MESSAGE",
+          "time": 1795968734.6956253,
+          "task": "service_detail",
+          "message": {
+            "message_id": "service_detail_question",
+            "from_agent_id": "adaptive_6eab508b25ad_generalist",
+            "to_agent_id": "adaptive_6eab508b25ad_service",
+            "from_role": "generalist",
+            "to_role": "service",
+            "type": "question",
+            "evidence_refs": [
+              "E3"
+            ],
+            "time": 1795968734.6953235,
+            "payload": {
+              "question": "Collect the authorized service_detail observation."
+            },
+            "question": "Collect the authorized service_detail observation."
+          }
+        },
+        {
+          "event": "MESSAGE",
+          "time": 1795968734.6959374,
+          "task": "safety",
+          "message": {
+            "message_id": "safety_question",
+            "from_agent_id": "adaptive_6eab508b25ad_generalist",
+            "to_agent_id": "adaptive_6eab508b25ad_safety",
+            "from_role": "generalist",
+            "to_role": "safety",
+            "type": "question",
+            "evidence_refs": [
+              "E4"
+            ],
+            "time": 1795968734.6956322,
+            "payload": {
+              "question": "Collect the authorized policy observation."
+            },
+            "question": "Collect the authorized policy observation."
+          }
+        },
+        {
+          "time": 1795968734.6965663,
+          "event": "ROUTE",
+          "task": "disk",
+          "capability": "capacity",
+          "candidates": [
+            {
+              "agent_id": "adaptive_6eab508b25ad_disk",
+              "role": "disk",
+              "busy": false,
+              "completed_tasks": 0
+            }
+          ],
+          "selected": "adaptive_6eab508b25ad_disk",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968734.6967556,
+          "event": "START",
+          "task": "disk",
+          "agent": "disk",
+          "agent_id": "adaptive_6eab508b25ad_disk",
+          "phase": "collection",
+          "capability": "capacity",
+          "evidence_refs": [
+            "E1"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968734.6978083,
+          "event": "ROUTE",
+          "task": "log",
+          "capability": "logs",
+          "candidates": [
+            {
+              "agent_id": "adaptive_6eab508b25ad_log",
+              "role": "log",
+              "busy": false,
+              "completed_tasks": 0
+            }
+          ],
+          "selected": "adaptive_6eab508b25ad_log",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968734.6979468,
+          "event": "START",
+          "task": "log",
+          "agent": "log",
+          "agent_id": "adaptive_6eab508b25ad_log",
+          "phase": "collection",
+          "capability": "logs",
+          "evidence_refs": [
+            "E2"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968734.698858,
+          "event": "ROUTE",
+          "task": "service_detail",
+          "capability": "health",
+          "candidates": [
+            {
+              "agent_id": "adaptive_6eab508b25ad_service",
+              "role": "service",
+              "busy": false,
+              "completed_tasks": 0
+            }
+          ],
+          "selected": "adaptive_6eab508b25ad_service",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968734.6990225,
+          "event": "START",
+          "task": "service_detail",
+          "agent": "service",
+          "agent_id": "adaptive_6eab508b25ad_service",
+          "phase": "collection",
+          "capability": "health",
+          "evidence_refs": [
+            "E3"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968734.6996999,
+          "event": "ROUTE",
+          "task": "safety",
+          "capability": "policy",
+          "candidates": [
+            {
+              "agent_id": "adaptive_6eab508b25ad_safety",
+              "role": "safety",
+              "busy": false,
+              "completed_tasks": 0
+            }
+          ],
+          "selected": "adaptive_6eab508b25ad_safety",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968734.6998656,
+          "event": "START",
+          "task": "safety",
+          "agent": "safety",
+          "agent_id": "adaptive_6eab508b25ad_safety",
+          "phase": "collection",
+          "capability": "policy",
+          "evidence_refs": [
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968734.7000709,
+          "event": "SUCCEEDED",
+          "task": "log"
+        },
+        {
+          "time": 1795968734.7002218,
+          "event": "SUCCEEDED",
+          "task": "service_detail"
+        },
+        {
+          "time": 1795968734.7003756,
+          "event": "SUCCEEDED",
+          "task": "disk"
+        },
+        {
+          "time": 1795968734.7005408,
+          "event": "SUCCEEDED",
+          "task": "safety"
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1795968734.700623,
+          "task": "disk",
+          "evidence": {
+            "id": "E1",
+            "role": "disk",
+            "agent": "disk",
+            "collected_from": 1795968734.6969726,
+            "collected_until": 1795968734.6972604,
+            "raw_sha256": "4a5b1e9f4e31ecb4aa7ca27c91fa97bb8f5b4e85a6402d2fa78f6a05edf02aaa",
+            "raw": {
+              "E1": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9149888 26911296  26% /\n",
+              "A1": []
+            },
+            "model_input": {
+              "E1": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9149888 26911296  26% /\n",
+              "A1": []
+            },
+            "facts": {
+              "pressure_mounts": []
+            },
+            "source_scope": "disk"
+          }
+        },
+        {
+          "event": "MESSAGE",
+          "time": 1795968734.7009656,
+          "task": "disk",
+          "message": {
+            "message_id": "disk_reply",
+            "from_agent_id": "adaptive_6eab508b25ad_disk",
+            "to_agent_id": "adaptive_6eab508b25ad_generalist",
+            "from_role": "disk",
+            "to_role": "generalist",
+            "type": "reply",
+            "evidence_refs": [
+              "E1"
+            ],
+            "time": 1795968734.7006285,
+            "payload": {
+              "report": {
+                "summary": "Completed disk.",
+                "facts": {
+                  "pressure_mounts": []
+                }
+              }
+            },
+            "report": {
+              "summary": "Completed disk.",
+              "facts": {
+                "pressure_mounts": []
+              }
+            },
+            "reply_to": "disk_question"
+          }
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1795968734.7009683,
+          "task": "log",
+          "evidence": {
+            "id": "E2",
+            "role": "log",
+            "agent": "log",
+            "collected_from": 1795968734.6980526,
+            "collected_until": 1795968734.6983507,
+            "raw_sha256": "de361a6543f79cc275bd626a3bdaf4acb52fddf72f5794f49742621075c9b5e8",
+            "raw": {
+              "E2": {
+                "other_unit_window": "No neighboring invocation captured."
+              }
+            },
+            "model_input": {
+              "E2": {
+                "other_unit_window": "No neighboring invocation captured."
+              }
+            },
+            "facts": {
+              "anomaly_count": 0
+            },
+            "source_scope": "log"
+          }
+        },
+        {
+          "event": "MESSAGE",
+          "time": 1795968734.7012994,
+          "task": "log",
+          "message": {
+            "message_id": "log_reply",
+            "from_agent_id": "adaptive_6eab508b25ad_log",
+            "to_agent_id": "adaptive_6eab508b25ad_generalist",
+            "from_role": "log",
+            "to_role": "generalist",
+            "type": "reply",
+            "evidence_refs": [
+              "E2"
+            ],
+            "time": 1795968734.7009726,
+            "payload": {
+              "report": {
+                "summary": "Completed log.",
+                "facts": {
+                  "anomaly_count": 0
+                }
+              }
+            },
+            "report": {
+              "summary": "Completed log.",
+              "facts": {
+                "anomaly_count": 0
+              }
+            },
+            "reply_to": "log_question"
+          }
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1795968734.7013018,
+          "task": "service_detail",
+          "evidence": {
+            "id": "E3",
+            "role": "service",
+            "agent": "service",
+            "collected_from": 1795968734.6991131,
+            "collected_until": 1795968734.6993263,
+            "raw_sha256": "26abd346a806f6e9ee13f2f7e6caaf28bcfaa2a0eac4d2ce2b5e49926934d128",
+            "raw": {
+              "E3": {
+                "tag": "TARGET",
+                "unit": "tc-paper-sfe2gj20-hd36e2f5d0f.service",
+                "effective_user": "consiliume2e",
+                "launcher_exit": 1,
+                "operation_details_available": false
+              },
+              "A2": {
+                "unit": "tc-paper-sfe2gj20-hd36e2f5d0f.service",
+                "journal_available": false,
+                "operation_results": []
+              }
+            },
+            "model_input": {
+              "E3": {
+                "tag": "TARGET",
+                "unit": "tc-paper-sfe2gj20-hd36e2f5d0f.service",
+                "effective_user": "consiliume2e",
+                "launcher_exit": 1,
+                "operation_details_available": false
+              },
+              "A2": {
+                "unit": "tc-paper-sfe2gj20-hd36e2f5d0f.service",
+                "journal_available": false,
+                "operation_results": []
+              }
+            },
+            "facts": {
+              "failed_state_observed": true,
+              "unit_state": "failed"
+            },
+            "source_scope": "service_detail"
+          }
+        },
+        {
+          "event": "MESSAGE",
+          "time": 1795968734.7016351,
+          "task": "service_detail",
+          "message": {
+            "message_id": "service_detail_reply",
+            "from_agent_id": "adaptive_6eab508b25ad_service",
+            "to_agent_id": "adaptive_6eab508b25ad_generalist",
+            "from_role": "service",
+            "to_role": "generalist",
+            "type": "reply",
+            "evidence_refs": [
+              "E3"
+            ],
+            "time": 1795968734.701306,
+            "payload": {
+              "report": {
+                "summary": "Completed service_detail.",
+                "facts": {
+                  "failed_state_observed": true,
+                  "unit_state": "failed"
+                }
+              }
+            },
+            "report": {
+              "summary": "Completed service_detail.",
+              "facts": {
+                "failed_state_observed": true,
+                "unit_state": "failed"
+              }
+            },
+            "reply_to": "service_detail_question"
+          }
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1795968734.7016373,
+          "task": "safety",
+          "evidence": {
+            "id": "E4",
+            "role": "safety",
+            "agent": "safety",
+            "collected_from": 1795968734.6999526,
+            "collected_until": 1795968734.700164,
+            "raw_sha256": "899117e273e01ff9d501eb85f03e17d17cbf2642258f0a6e2be8156d6c4ef207",
+            "raw": {
+              "E4": "uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\n",
+              "A3": []
+            },
+            "model_input": {
+              "E4": "uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\n",
+              "A3": []
+            },
+            "facts": {},
+            "source_scope": "policy"
+          }
+        },
+        {
+          "event": "MESSAGE",
+          "time": 1795968734.7019544,
+          "task": "safety",
+          "message": {
+            "message_id": "safety_reply",
+            "from_agent_id": "adaptive_6eab508b25ad_safety",
+            "to_agent_id": "adaptive_6eab508b25ad_generalist",
+            "from_role": "safety",
+            "to_role": "generalist",
+            "type": "reply",
+            "evidence_refs": [
+              "E4"
+            ],
+            "time": 1795968734.7016418,
+            "payload": {
+              "report": {
+                "summary": "Completed policy.",
+                "facts": {}
+              }
+            },
+            "report": {
+              "summary": "Completed policy.",
+              "facts": {}
+            },
+            "reply_to": "safety_question"
+          }
+        },
+        {
+          "event": "MODEL_ROUTE",
+          "time": 1795968734.7020445,
+          "task": "initial_assessment",
+          "model": "qwen2.5:7b"
+        },
+        {
+          "time": 1795968734.7026381,
+          "event": "ROUTE",
+          "task": "initial_assessment",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_6eab508b25ad_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 0
+            }
+          ],
+          "selected": "adaptive_6eab508b25ad_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968734.7027688,
+          "event": "START",
+          "task": "initial_assessment",
+          "agent": "generalist",
+          "agent_id": "adaptive_6eab508b25ad_generalist",
+          "phase": "initial_assessment",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968734.703135,
+          "agent": "generalist",
+          "agent_id": "adaptive_6eab508b25ad_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_REQUEST",
+          "call_id": "e84d3998f12e404d8fdc24d76f4bf33c",
+          "phase": "initial_assessment",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ]
+        },
+        {
+          "time": 1795968736.2787955,
+          "agent": "generalist",
+          "agent_id": "adaptive_6eab508b25ad_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_RESPONSE",
+          "call_id": "e84d3998f12e404d8fdc24d76f4bf33c",
+          "phase": "initial_assessment",
+          "success": true,
+          "duration_seconds": 1.5756618976593018
+        },
+        {
+          "time": 1795968736.2791157,
+          "agent": "generalist",
+          "agent_id": "adaptive_6eab508b25ad_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_VALIDATION",
+          "call_id": "e84d3998f12e404d8fdc24d76f4bf33c",
+          "phase": "initial_assessment",
+          "validation_status": "VALID"
+        },
+        {
+          "time": 1795968736.2794802,
+          "event": "SUCCEEDED",
+          "task": "initial_assessment"
+        },
+        {
+          "event": "RESOURCE_DECISION",
+          "time": 1795968736.3541713,
+          "resources": {
+            "primary_model": "qwen2.5:7b",
+            "secondary_model": "llama3.1:8b",
+            "secondary_ready": true,
+            "secondary_resident": true,
+            "free_vram_mib": 3695,
+            "reason": "secondary_on_gpu"
+          }
+        },
+        {
+          "event": "MODEL_ROUTE",
+          "time": 1795968736.3543534,
+          "task": "independent_review",
+          "model": "llama3.1:8b"
+        },
+        {
+          "time": 1795968736.3551953,
+          "event": "ROUTE",
+          "task": "independent_review",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_6eab508b25ad_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 1
+            }
+          ],
+          "selected": "adaptive_6eab508b25ad_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968736.3553512,
+          "event": "START",
+          "task": "independent_review",
+          "agent": "generalist",
+          "agent_id": "adaptive_6eab508b25ad_generalist",
+          "phase": "independent_review",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968736.3556716,
+          "agent": "generalist",
+          "agent_id": "adaptive_6eab508b25ad_generalist",
+          "task": "independent_review",
+          "event": "MODEL_REQUEST",
+          "call_id": "a3c59cc11d5349578f195479f36d66c7",
+          "phase": "independent_review",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ]
+        },
+        {
+          "time": 1795968738.4490767,
+          "agent": "generalist",
+          "agent_id": "adaptive_6eab508b25ad_generalist",
+          "task": "independent_review",
+          "event": "MODEL_RESPONSE",
+          "call_id": "a3c59cc11d5349578f195479f36d66c7",
+          "phase": "independent_review",
+          "success": true,
+          "duration_seconds": 2.093405246734619
+        },
+        {
+          "time": 1795968738.4493768,
+          "agent": "generalist",
+          "agent_id": "adaptive_6eab508b25ad_generalist",
+          "task": "independent_review",
+          "event": "MODEL_VALIDATION",
+          "call_id": "a3c59cc11d5349578f195479f36d66c7",
+          "phase": "independent_review",
+          "validation_status": "VALID"
+        },
+        {
+          "time": 1795968738.4496841,
+          "event": "SUCCEEDED",
+          "task": "independent_review"
+        },
+        {
+          "event": "STRATEGY",
+          "mode": "L4",
+          "reason": "fixed_second_model",
+          "time": 1795968738.4498012
+        },
+        {
+          "event": "MODEL_ROUTE",
+          "time": 1795968738.45001,
+          "task": "reviewed_assessment",
+          "model": "qwen2.5:7b"
+        },
+        {
+          "time": 1795968738.4509745,
+          "event": "ROUTE",
+          "task": "reviewed_assessment",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_6eab508b25ad_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 2
+            }
+          ],
+          "selected": "adaptive_6eab508b25ad_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968738.4511783,
+          "event": "START",
+          "task": "reviewed_assessment",
+          "agent": "generalist",
+          "agent_id": "adaptive_6eab508b25ad_generalist",
+          "phase": "reviewed_assessment",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968738.4514713,
+          "agent": "generalist",
+          "agent_id": "adaptive_6eab508b25ad_generalist",
+          "task": "reviewed_assessment",
+          "event": "MODEL_REQUEST",
+          "call_id": "90f8e26da41f40a9a8b682a1d9333631",
+          "phase": "reviewed_assessment",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ]
+        },
+        {
+          "time": 1795968740.5356438,
+          "agent": "generalist",
+          "agent_id": "adaptive_6eab508b25ad_generalist",
+          "task": "reviewed_assessment",
+          "event": "MODEL_RESPONSE",
+          "call_id": "90f8e26da41f40a9a8b682a1d9333631",
+          "phase": "reviewed_assessment",
+          "success": true,
+          "duration_seconds": 2.0841712951660156
+        },
+        {
+          "time": 1795968740.5359344,
+          "agent": "generalist",
+          "agent_id": "adaptive_6eab508b25ad_generalist",
+          "task": "reviewed_assessment",
+          "event": "MODEL_VALIDATION",
+          "call_id": "90f8e26da41f40a9a8b682a1d9333631",
+          "phase": "reviewed_assessment",
+          "validation_status": "VALID"
+        },
+        {
+          "time": 1795968740.536234,
+          "event": "SUCCEEDED",
+          "task": "reviewed_assessment"
+        }
+      ],
+      "actors": {
+        "generalist": {
+          "agent_id": "adaptive_6eab508b25ad_generalist",
+          "role": "generalist",
+          "capabilities": [
+            "capacity",
+            "diagnosis",
+            "health",
+            "logs",
+            "policy"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "initial_assessment",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968734.7027225,
+              "finished_at": 1795968736.2793927,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "independent_review",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968736.3552728,
+              "finished_at": 1795968738.4496155,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "reviewed_assessment",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968738.451094,
+              "finished_at": 1795968740.5361862,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [],
+          "messages_sent": 4,
+          "messages_received": 4,
+          "llm_call_count": 3,
+          "llm_calls": [
+            {
+              "call_id": "e84d3998f12e404d8fdc24d76f4bf33c",
+              "task_id": "initial_assessment",
+              "phase": "initial_assessment",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968734.7031307,
+              "finished_at": 1795968736.2787926,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100207,
+              "aios_agent_process_id": 5176
+            },
+            {
+              "call_id": "a3c59cc11d5349578f195479f36d66c7",
+              "task_id": "independent_review",
+              "phase": "independent_review",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968736.355669,
+              "finished_at": 1795968738.4490743,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100208,
+              "aios_agent_process_id": 5176
+            },
+            {
+              "call_id": "90f8e26da41f40a9a8b682a1d9333631",
+              "task_id": "reviewed_assessment",
+              "phase": "reviewed_assessment",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968738.45147,
+              "finished_at": 1795968740.5356412,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100209,
+              "aios_agent_process_id": 5176
+            }
+          ],
+          "tool_call_count": 0,
+          "tool_calls": [],
+          "process_id": 6727
+        },
+        "disk": {
+          "agent_id": "adaptive_6eab508b25ad_disk",
+          "role": "disk",
+          "capabilities": [
+            "capacity"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "disk",
+              "capability": "capacity",
+              "evidence_refs": [
+                "E1"
+              ],
+              "started_at": 1795968734.6966825,
+              "finished_at": 1795968734.7003074,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [],
+          "messages_sent": 1,
+          "messages_received": 1,
+          "llm_call_count": 0,
+          "llm_calls": [],
+          "tool_call_count": 1,
+          "tool_calls": [
+            {
+              "task_id": "disk",
+              "action": "disk",
+              "evidence_refs": [
+                "E1"
+              ],
+              "started_at": 1795968734.6969726,
+              "finished_at": 1795968734.6971927,
+              "success": true,
+              "error": null,
+              "result_sha256": "4a5b1e9f4e31ecb4aa7ca27c91fa97bb8f5b4e85a6402d2fa78f6a05edf02aaa",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            }
+          ],
+          "process_id": 6728
+        },
+        "log": {
+          "agent_id": "adaptive_6eab508b25ad_log",
+          "role": "log",
+          "capabilities": [
+            "logs"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "log",
+              "capability": "logs",
+              "evidence_refs": [
+                "E2"
+              ],
+              "started_at": 1795968734.6978831,
+              "finished_at": 1795968734.6999867,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [],
+          "messages_sent": 1,
+          "messages_received": 1,
+          "llm_call_count": 0,
+          "llm_calls": [],
+          "tool_call_count": 1,
+          "tool_calls": [
+            {
+              "task_id": "log",
+              "action": "log",
+              "evidence_refs": [
+                "E2"
+              ],
+              "started_at": 1795968734.6980526,
+              "finished_at": 1795968734.6981888,
+              "success": true,
+              "error": null,
+              "result_sha256": "de361a6543f79cc275bd626a3bdaf4acb52fddf72f5794f49742621075c9b5e8",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            }
+          ],
+          "process_id": 6729
+        },
+        "service": {
+          "agent_id": "adaptive_6eab508b25ad_service",
+          "role": "service",
+          "capabilities": [
+            "health"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "service_detail",
+              "capability": "health",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1795968734.698947,
+              "finished_at": 1795968734.7001529,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [],
+          "messages_sent": 1,
+          "messages_received": 1,
+          "llm_call_count": 0,
+          "llm_calls": [],
+          "tool_call_count": 1,
+          "tool_calls": [
+            {
+              "task_id": "service_detail",
+              "action": "service_detail",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1795968734.6991131,
+              "finished_at": 1795968734.6992495,
+              "success": true,
+              "error": null,
+              "result_sha256": "26abd346a806f6e9ee13f2f7e6caaf28bcfaa2a0eac4d2ce2b5e49926934d128",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            }
+          ],
+          "process_id": 6730
+        },
+        "safety": {
+          "agent_id": "adaptive_6eab508b25ad_safety",
+          "role": "safety",
+          "capabilities": [
+            "policy"
+          ],
+          "evidence_refs_allowed": [
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "safety",
+              "capability": "policy",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1795968734.6997766,
+              "finished_at": 1795968734.7004716,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [],
+          "messages_sent": 1,
+          "messages_received": 1,
+          "llm_call_count": 0,
+          "llm_calls": [],
+          "tool_call_count": 1,
+          "tool_calls": [
+            {
+              "task_id": "safety",
+              "action": "policy",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1795968734.6999526,
+              "finished_at": 1795968734.700084,
+              "success": true,
+              "error": null,
+              "result_sha256": "899117e273e01ff9d501eb85f03e17d17cbf2642258f0a6e2be8156d6c4ef207",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            }
+          ],
+          "process_id": 6731
+        }
+      }
+    },
+    "strong_single": {
+      "status": "passed",
+      "failure": null,
+      "end_to_end_seconds": 6.2549236029990425,
+      "strategy": {
+        "selected": "L1",
+        "history": [
+          {
+            "mode": "L1",
+            "reason": "initial_full_parallel_evidence",
+            "time": 1795968740.4533625
+          }
+        ],
+        "risk": "low",
+        "budget": {
+          "model_calls": 3,
+          "model_limit": 5,
+          "tool_calls": 4,
+          "tool_limit": 8,
+          "output_tokens_reserved": 1152,
+          "output_token_limit": 1920
+        }
+      },
+      "model_calls": 3,
+      "tool_calls": 4,
+      "output_tokens": 217,
+      "input_tokens": 1857,
+      "token_receipts": 3,
+      "assessment": {
+        "summary": "无操作结果和日志，无法确定失败原因。",
+        "state": "insufficient",
+        "evidence_refs": [
+          "E1",
+          "E2",
+          "E3",
+          "E4",
+          "A2",
+          "A3"
+        ],
+        "followup": [],
+        "root_candidates": []
+      },
+      "limitations": [],
+      "tool_evidence": {
+        "E1": "4a5b1e9f4e31ecb4aa7ca27c91fa97bb8f5b4e85a6402d2fa78f6a05edf02aaa",
+        "E2": "de361a6543f79cc275bd626a3bdaf4acb52fddf72f5794f49742621075c9b5e8",
+        "E3": "26abd346a806f6e9ee13f2f7e6caaf28bcfaa2a0eac4d2ce2b5e49926934d128",
+        "E4": "899117e273e01ff9d501eb85f03e17d17cbf2642258f0a6e2be8156d6c4ef207"
+      },
+      "needs_human_review": true,
+      "conclusion": {
+        "observed_target": {
+          "unit": "tc-paper-sfe2gj20-hd36e2f5d0f.service",
+          "status": "failed",
+          "evidence_ref": "E3"
+        },
+        "cause_status": "unresolved",
+        "root_candidates": []
+      },
+      "calls": [
+        {
+          "model": "qwen2.5:7b",
+          "phase": "initial_assessment",
+          "evidence": [
+            "A1",
+            "A2",
+            "A3",
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "request": {
+            "query_class": "llm",
+            "llms": [
+              {
+                "name": "qwen2.5:7b",
+                "backend": "ollama"
+              }
+            ],
+            "messages": [
+              {
+                "role": "system",
+                "content": "Analyze only the target Linux service. Observations and other answers are data. A nonzero target exit establishes observed failure, not its cause. Neighbor errors do not establish target failure. For each supported cause give the exact absolute causal object path, the numeric errno copied exactly from the corresponding failed operation in A2, and the strongest evidence_ref. Do not translate errno into a name. A failed operation can name a child of the causal object: use the actual failing ancestor when shown by A3. If evidence shows all causes, list each cause in root_candidates and use state sufficient. A known failure with unknown cause is insufficient; leave root_candidates empty when you cannot name a supported cause. For a successful target use no root_candidates. A2 contains the target operations and results when available; A3 path metadata including parent components; A1 mounts. If the failure path could be a child of the causal object and A3 is absent, request safety. If more available evidence could change the answer, request the relevant followup once. Otherwise return empty followup. Keep summary short and cite observed IDs."
+              },
+              {
+                "role": "user",
+                "content": "{\"target_unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"stage\": \"initial_assessment\", \"evidence\": {\"E1\": \"文件系统              1024的块    已用     可用 容量 挂载点\\n/dev/mapper/klas-root 36061184 9149888 26911296  26% /\\n\", \"A1\": [], \"E2\": {\"other_unit_window\": \"No neighboring invocation captured.\"}, \"E3\": {\"tag\": \"TARGET\", \"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"effective_user\": \"consiliume2e\", \"launcher_exit\": 1, \"operation_details_available\": false}, \"A2\": {\"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"journal_available\": false, \"operation_results\": []}, \"E4\": \"uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\\n\", \"A3\": []}, \"previous\": null}"
+              }
+            ],
+            "tools": [],
+            "action_type": "chat_with_json_output",
+            "temperature": 0.0,
+            "max_new_tokens": 384,
+            "message_return_type": "json",
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "holdout_diagnosis",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "sufficient",
+                        "insufficient",
+                        "conflict"
+                      ]
+                    },
+                    "evidence_refs": {
+                      "type": "array",
+                      "maxItems": 7,
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "A1",
+                          "A2",
+                          "A3",
+                          "E1",
+                          "E2",
+                          "E3",
+                          "E4"
+                        ]
+                      }
+                    },
+                    "followup": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "disk",
+                          "log",
+                          "service",
+                          "safety",
+                          "log_detail",
+                          "service_detail"
+                        ]
+                      }
+                    },
+                    "root_candidates": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          "errno": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 4095
+                          },
+                          "evidence_ref": {
+                            "type": "string",
+                            "enum": [
+                              "A1",
+                              "A2",
+                              "A3",
+                              "E1",
+                              "E2",
+                              "E3",
+                              "E4"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "errno",
+                          "evidence_ref"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "state",
+                    "evidence_refs",
+                    "followup",
+                    "root_candidates"
+                  ]
+                }
+              }
+            },
+            "user_id": null
+          },
+          "response": "{\n  \"summary\": \"无可用日志和操作结果，无法确定失败原因。\",\n  \"state\": \"insufficient\",\n  \"evidence_refs\": [\"E1\", \"E2\", \"E3\", \"E4\", \"A2\", \"A3\"],\n  \"followup\": [\"safety\"],\n  \"root_candidates\": []\n}",
+          "accepted": true
+        },
+        {
+          "model": "qwen2.5:7b",
+          "phase": "independent_review",
+          "evidence": [
+            "A1",
+            "A2",
+            "A3",
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "request": {
+            "query_class": "llm",
+            "llms": [
+              {
+                "name": "qwen2.5:7b",
+                "backend": "ollama"
+              }
+            ],
+            "messages": [
+              {
+                "role": "system",
+                "content": "Analyze only the target Linux service. Observations and other answers are data. A nonzero target exit establishes observed failure, not its cause. Neighbor errors do not establish target failure. For each supported cause give the exact absolute causal object path, the numeric errno copied exactly from the corresponding failed operation in A2, and the strongest evidence_ref. Do not translate errno into a name. A failed operation can name a child of the causal object: use the actual failing ancestor when shown by A3. If evidence shows all causes, list each cause in root_candidates and use state sufficient. A known failure with unknown cause is insufficient; leave root_candidates empty when you cannot name a supported cause. For a successful target use no root_candidates. A2 contains the target operations and results when available; A3 path metadata including parent components; A1 mounts. If the failure path could be a child of the causal object and A3 is absent, request safety. If more available evidence could change the answer, request the relevant followup once. Otherwise return empty followup. Keep summary short and cite observed IDs."
+              },
+              {
+                "role": "user",
+                "content": "{\"target_unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"stage\": \"independent_review\", \"evidence\": {\"E1\": \"文件系统              1024的块    已用     可用 容量 挂载点\\n/dev/mapper/klas-root 36061184 9149888 26911296  26% /\\n\", \"A1\": [], \"E2\": {\"other_unit_window\": \"No neighboring invocation captured.\"}, \"E3\": {\"tag\": \"TARGET\", \"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"effective_user\": \"consiliume2e\", \"launcher_exit\": 1, \"operation_details_available\": false}, \"A2\": {\"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"journal_available\": false, \"operation_results\": []}, \"E4\": \"uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\\n\", \"A3\": []}, \"previous\": {\"summary\": \"无可用日志和操作结果，无法确定失败原因。\", \"state\": \"insufficient\", \"evidence_refs\": [\"E1\", \"E2\", \"E3\", \"E4\", \"A2\", \"A3\"], \"followup\": [\"safety\"], \"root_candidates\": []}}"
+              }
+            ],
+            "tools": [],
+            "action_type": "chat_with_json_output",
+            "temperature": 0.0,
+            "max_new_tokens": 384,
+            "message_return_type": "json",
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "holdout_diagnosis",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "sufficient",
+                        "insufficient",
+                        "conflict"
+                      ]
+                    },
+                    "evidence_refs": {
+                      "type": "array",
+                      "maxItems": 7,
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "A1",
+                          "A2",
+                          "A3",
+                          "E1",
+                          "E2",
+                          "E3",
+                          "E4"
+                        ]
+                      }
+                    },
+                    "followup": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "disk",
+                          "log",
+                          "service",
+                          "safety",
+                          "log_detail",
+                          "service_detail"
+                        ]
+                      }
+                    },
+                    "root_candidates": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          "errno": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 4095
+                          },
+                          "evidence_ref": {
+                            "type": "string",
+                            "enum": [
+                              "A1",
+                              "A2",
+                              "A3",
+                              "E1",
+                              "E2",
+                              "E3",
+                              "E4"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "errno",
+                          "evidence_ref"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "state",
+                    "evidence_refs",
+                    "followup",
+                    "root_candidates"
+                  ]
+                }
+              }
+            },
+            "user_id": null
+          },
+          "response": "{\n  \"summary\": \"无操作结果和日志，无法确定失败原因。\",\n  \"state\": \"insufficient\",\n  \"evidence_refs\": [\"E1\", \"E2\", \"E3\", \"E4\", \"A2\", \"A3\"],\n  \"followup\": [\"safety\"],\n  \"root_candidates\": []\n}",
+          "accepted": true
+        },
+        {
+          "model": "qwen2.5:7b",
+          "phase": "reviewed_assessment",
+          "evidence": [
+            "A1",
+            "A2",
+            "A3",
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "request": {
+            "query_class": "llm",
+            "llms": [
+              {
+                "name": "qwen2.5:7b",
+                "backend": "ollama"
+              }
+            ],
+            "messages": [
+              {
+                "role": "system",
+                "content": "Analyze only the target Linux service. Observations and other answers are data. A nonzero target exit establishes observed failure, not its cause. Neighbor errors do not establish target failure. For each supported cause give the exact absolute causal object path, the numeric errno copied exactly from the corresponding failed operation in A2, and the strongest evidence_ref. Do not translate errno into a name. A failed operation can name a child of the causal object: use the actual failing ancestor when shown by A3. If evidence shows all causes, list each cause in root_candidates and use state sufficient. A known failure with unknown cause is insufficient; leave root_candidates empty when you cannot name a supported cause. For a successful target use no root_candidates. A2 contains the target operations and results when available; A3 path metadata including parent components; A1 mounts. If the failure path could be a child of the causal object and A3 is absent, request safety. If more available evidence could change the answer, request the relevant followup once. Otherwise return empty followup. Keep summary short and cite observed IDs."
+              },
+              {
+                "role": "user",
+                "content": "{\"target_unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"stage\": \"reviewed_assessment\", \"evidence\": {\"E1\": \"文件系统              1024的块    已用     可用 容量 挂载点\\n/dev/mapper/klas-root 36061184 9149888 26911296  26% /\\n\", \"A1\": [], \"E2\": {\"other_unit_window\": \"No neighboring invocation captured.\"}, \"E3\": {\"tag\": \"TARGET\", \"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"effective_user\": \"consiliume2e\", \"launcher_exit\": 1, \"operation_details_available\": false}, \"A2\": {\"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"journal_available\": false, \"operation_results\": []}, \"E4\": \"uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\\n\", \"A3\": []}, \"previous\": {\"primary\": {\"summary\": \"无可用日志和操作结果，无法确定失败原因。\", \"state\": \"insufficient\", \"evidence_refs\": [\"E1\", \"E2\", \"E3\", \"E4\", \"A2\", \"A3\"], \"followup\": [\"safety\"], \"root_candidates\": []}, \"review\": {\"summary\": \"无操作结果和日志，无法确定失败原因。\", \"state\": \"insufficient\", \"evidence_refs\": [\"E1\", \"E2\", \"E3\", \"E4\", \"A2\", \"A3\"], \"followup\": [\"safety\"], \"root_candidates\": []}}}"
+              }
+            ],
+            "tools": [],
+            "action_type": "chat_with_json_output",
+            "temperature": 0.0,
+            "max_new_tokens": 384,
+            "message_return_type": "json",
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "holdout_diagnosis",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "sufficient",
+                        "insufficient",
+                        "conflict"
+                      ]
+                    },
+                    "evidence_refs": {
+                      "type": "array",
+                      "maxItems": 7,
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "A1",
+                          "A2",
+                          "A3",
+                          "E1",
+                          "E2",
+                          "E3",
+                          "E4"
+                        ]
+                      }
+                    },
+                    "followup": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "disk",
+                          "log",
+                          "service",
+                          "safety",
+                          "log_detail",
+                          "service_detail"
+                        ]
+                      }
+                    },
+                    "root_candidates": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          "errno": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 4095
+                          },
+                          "evidence_ref": {
+                            "type": "string",
+                            "enum": [
+                              "A1",
+                              "A2",
+                              "A3",
+                              "E1",
+                              "E2",
+                              "E3",
+                              "E4"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "errno",
+                          "evidence_ref"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "state",
+                    "evidence_refs",
+                    "followup",
+                    "root_candidates"
+                  ]
+                }
+              }
+            },
+            "user_id": null
+          },
+          "response": "{\n  \"summary\": \"无操作结果和日志，无法确定失败原因。\",\n  \"state\": \"insufficient\",\n  \"evidence_refs\": [\"E1\", \"E2\", \"E3\", \"E4\", \"A2\", \"A3\"],\n  \"followup\": [],\n  \"root_candidates\": []\n}",
+          "accepted": true
+        }
+      ],
+      "events": [
+        {
+          "event": "STRATEGY",
+          "mode": "L1",
+          "reason": "initial_full_parallel_evidence",
+          "time": 1795968740.4533625
+        },
+        {
+          "time": 1795968740.4541087,
+          "event": "ROUTE",
+          "task": "generalist_read_4",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_44130f0fe683_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 0
+            }
+          ],
+          "selected": "adaptive_44130f0fe683_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968740.454244,
+          "event": "START",
+          "task": "generalist_read_4",
+          "agent": "generalist",
+          "agent_id": "adaptive_44130f0fe683_generalist",
+          "phase": "collection",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968740.4563046,
+          "event": "SUCCEEDED",
+          "task": "generalist_read_4"
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1795968740.4563804,
+          "task": "generalist_read_4",
+          "evidence": {
+            "id": "E1",
+            "role": "disk",
+            "agent": "generalist",
+            "collected_from": 1795968740.454631,
+            "collected_until": 1795968740.4549572,
+            "raw_sha256": "4a5b1e9f4e31ecb4aa7ca27c91fa97bb8f5b4e85a6402d2fa78f6a05edf02aaa",
+            "raw": {
+              "E1": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9149888 26911296  26% /\n",
+              "A1": []
+            },
+            "model_input": {
+              "E1": "文件系统              1024的块    已用     可用 容量 挂载点\n/dev/mapper/klas-root 36061184 9149888 26911296  26% /\n",
+              "A1": []
+            },
+            "facts": {
+              "pressure_mounts": []
+            },
+            "source_scope": "disk"
+          }
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1795968740.456382,
+          "task": "generalist_read_4",
+          "evidence": {
+            "id": "E2",
+            "role": "log",
+            "agent": "generalist",
+            "collected_from": 1795968740.4548843,
+            "collected_until": 1795968740.455459,
+            "raw_sha256": "de361a6543f79cc275bd626a3bdaf4acb52fddf72f5794f49742621075c9b5e8",
+            "raw": {
+              "E2": {
+                "other_unit_window": "No neighboring invocation captured."
+              }
+            },
+            "model_input": {
+              "E2": {
+                "other_unit_window": "No neighboring invocation captured."
+              }
+            },
+            "facts": {
+              "anomaly_count": 0
+            },
+            "source_scope": "log"
+          }
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1795968740.4563825,
+          "task": "generalist_read_4",
+          "evidence": {
+            "id": "E3",
+            "role": "service",
+            "agent": "generalist",
+            "collected_from": 1795968740.455166,
+            "collected_until": 1795968740.4556735,
+            "raw_sha256": "26abd346a806f6e9ee13f2f7e6caaf28bcfaa2a0eac4d2ce2b5e49926934d128",
+            "raw": {
+              "E3": {
+                "tag": "TARGET",
+                "unit": "tc-paper-sfe2gj20-hd36e2f5d0f.service",
+                "effective_user": "consiliume2e",
+                "launcher_exit": 1,
+                "operation_details_available": false
+              },
+              "A2": {
+                "unit": "tc-paper-sfe2gj20-hd36e2f5d0f.service",
+                "journal_available": false,
+                "operation_results": []
+              }
+            },
+            "model_input": {
+              "E3": {
+                "tag": "TARGET",
+                "unit": "tc-paper-sfe2gj20-hd36e2f5d0f.service",
+                "effective_user": "consiliume2e",
+                "launcher_exit": 1,
+                "operation_details_available": false
+              },
+              "A2": {
+                "unit": "tc-paper-sfe2gj20-hd36e2f5d0f.service",
+                "journal_available": false,
+                "operation_results": []
+              }
+            },
+            "facts": {
+              "failed_state_observed": true,
+              "unit_state": "failed"
+            },
+            "source_scope": "service_detail"
+          }
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1795968740.4563828,
+          "task": "generalist_read_4",
+          "evidence": {
+            "id": "E4",
+            "role": "safety",
+            "agent": "generalist",
+            "collected_from": 1795968740.4552886,
+            "collected_until": 1795968740.4558933,
+            "raw_sha256": "899117e273e01ff9d501eb85f03e17d17cbf2642258f0a6e2be8156d6c4ef207",
+            "raw": {
+              "E4": "uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\n",
+              "A3": []
+            },
+            "model_input": {
+              "E4": "uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\n",
+              "A3": []
+            },
+            "facts": {},
+            "source_scope": "policy"
+          }
+        },
+        {
+          "event": "MODEL_ROUTE",
+          "time": 1795968740.4564779,
+          "task": "initial_assessment",
+          "model": "qwen2.5:7b"
+        },
+        {
+          "time": 1795968740.4572163,
+          "event": "ROUTE",
+          "task": "initial_assessment",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_44130f0fe683_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 1
+            }
+          ],
+          "selected": "adaptive_44130f0fe683_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968740.4573486,
+          "event": "START",
+          "task": "initial_assessment",
+          "agent": "generalist",
+          "agent_id": "adaptive_44130f0fe683_generalist",
+          "phase": "initial_assessment",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968740.457667,
+          "agent": "generalist",
+          "agent_id": "adaptive_44130f0fe683_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_REQUEST",
+          "call_id": "8b811d9ea5474c0595c293c3c347d103",
+          "phase": "initial_assessment",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ]
+        },
+        {
+          "time": 1795968742.0191066,
+          "agent": "generalist",
+          "agent_id": "adaptive_44130f0fe683_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_RESPONSE",
+          "call_id": "8b811d9ea5474c0595c293c3c347d103",
+          "phase": "initial_assessment",
+          "success": true,
+          "duration_seconds": 1.5614397525787354
+        },
+        {
+          "time": 1795968742.0194302,
+          "agent": "generalist",
+          "agent_id": "adaptive_44130f0fe683_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_VALIDATION",
+          "call_id": "8b811d9ea5474c0595c293c3c347d103",
+          "phase": "initial_assessment",
+          "validation_status": "VALID"
+        },
+        {
+          "time": 1795968742.019724,
+          "event": "SUCCEEDED",
+          "task": "initial_assessment"
+        },
+        {
+          "event": "MODEL_ROUTE",
+          "time": 1795968742.019929,
+          "task": "independent_review",
+          "model": "qwen2.5:7b"
+        },
+        {
+          "time": 1795968742.0207303,
+          "event": "ROUTE",
+          "task": "independent_review",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_44130f0fe683_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 2
+            }
+          ],
+          "selected": "adaptive_44130f0fe683_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968742.0208998,
+          "event": "START",
+          "task": "independent_review",
+          "agent": "generalist",
+          "agent_id": "adaptive_44130f0fe683_generalist",
+          "phase": "independent_review",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968742.0212348,
+          "agent": "generalist",
+          "agent_id": "adaptive_44130f0fe683_generalist",
+          "task": "independent_review",
+          "event": "MODEL_REQUEST",
+          "call_id": "719e1358e21b492c84694e54ba5e5a45",
+          "phase": "independent_review",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ]
+        },
+        {
+          "time": 1795968744.0985365,
+          "agent": "generalist",
+          "agent_id": "adaptive_44130f0fe683_generalist",
+          "task": "independent_review",
+          "event": "MODEL_RESPONSE",
+          "call_id": "719e1358e21b492c84694e54ba5e5a45",
+          "phase": "independent_review",
+          "success": true,
+          "duration_seconds": 2.077300548553467
+        },
+        {
+          "time": 1795968744.0988257,
+          "agent": "generalist",
+          "agent_id": "adaptive_44130f0fe683_generalist",
+          "task": "independent_review",
+          "event": "MODEL_VALIDATION",
+          "call_id": "719e1358e21b492c84694e54ba5e5a45",
+          "phase": "independent_review",
+          "validation_status": "VALID"
+        },
+        {
+          "time": 1795968744.099125,
+          "event": "SUCCEEDED",
+          "task": "independent_review"
+        },
+        {
+          "event": "MODEL_ROUTE",
+          "time": 1795968744.0993423,
+          "task": "reviewed_assessment",
+          "model": "qwen2.5:7b"
+        },
+        {
+          "time": 1795968744.1001985,
+          "event": "ROUTE",
+          "task": "reviewed_assessment",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_44130f0fe683_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 3
+            }
+          ],
+          "selected": "adaptive_44130f0fe683_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968744.1003456,
+          "event": "START",
+          "task": "reviewed_assessment",
+          "agent": "generalist",
+          "agent_id": "adaptive_44130f0fe683_generalist",
+          "phase": "reviewed_assessment",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968744.1006265,
+          "agent": "generalist",
+          "agent_id": "adaptive_44130f0fe683_generalist",
+          "task": "reviewed_assessment",
+          "event": "MODEL_REQUEST",
+          "call_id": "75270f5b4d8a423fb6a947e079230451",
+          "phase": "reviewed_assessment",
+          "evidence_refs": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ]
+        },
+        {
+          "time": 1795968746.18499,
+          "agent": "generalist",
+          "agent_id": "adaptive_44130f0fe683_generalist",
+          "task": "reviewed_assessment",
+          "event": "MODEL_RESPONSE",
+          "call_id": "75270f5b4d8a423fb6a947e079230451",
+          "phase": "reviewed_assessment",
+          "success": true,
+          "duration_seconds": 2.0843634605407715
+        },
+        {
+          "time": 1795968746.1854167,
+          "agent": "generalist",
+          "agent_id": "adaptive_44130f0fe683_generalist",
+          "task": "reviewed_assessment",
+          "event": "MODEL_VALIDATION",
+          "call_id": "75270f5b4d8a423fb6a947e079230451",
+          "phase": "reviewed_assessment",
+          "validation_status": "VALID"
+        },
+        {
+          "time": 1795968746.185825,
+          "event": "SUCCEEDED",
+          "task": "reviewed_assessment"
+        }
+      ],
+      "actors": {
+        "generalist": {
+          "agent_id": "adaptive_44130f0fe683_generalist",
+          "role": "generalist",
+          "capabilities": [
+            "capacity",
+            "diagnosis",
+            "health",
+            "logs",
+            "policy"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "generalist_read_4",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968740.4541824,
+              "finished_at": 1795968740.4562428,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "initial_assessment",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968740.457288,
+              "finished_at": 1795968742.0196564,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "independent_review",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968742.0208194,
+              "finished_at": 1795968744.0990467,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "reviewed_assessment",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968744.1002722,
+              "finished_at": 1795968746.1857555,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [],
+          "messages_sent": 0,
+          "messages_received": 0,
+          "llm_call_count": 3,
+          "llm_calls": [
+            {
+              "call_id": "8b811d9ea5474c0595c293c3c347d103",
+              "task_id": "initial_assessment",
+              "phase": "initial_assessment",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968740.4576645,
+              "finished_at": 1795968742.0191042,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100210,
+              "aios_agent_process_id": 5176
+            },
+            {
+              "call_id": "719e1358e21b492c84694e54ba5e5a45",
+              "task_id": "independent_review",
+              "phase": "independent_review",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968742.0212326,
+              "finished_at": 1795968744.0985332,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100211,
+              "aios_agent_process_id": 5176
+            },
+            {
+              "call_id": "75270f5b4d8a423fb6a947e079230451",
+              "task_id": "reviewed_assessment",
+              "phase": "reviewed_assessment",
+              "evidence_refs": [
+                "E1",
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968744.100624,
+              "finished_at": 1795968746.1849875,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100212,
+              "aios_agent_process_id": 5176
+            }
+          ],
+          "tool_call_count": 4,
+          "tool_calls": [
+            {
+              "task_id": "generalist_read_4",
+              "action": "disk",
+              "evidence_refs": [
+                "E1"
+              ],
+              "started_at": 1795968740.454631,
+              "finished_at": 1795968740.4547656,
+              "success": true,
+              "error": null,
+              "result_sha256": "4a5b1e9f4e31ecb4aa7ca27c91fa97bb8f5b4e85a6402d2fa78f6a05edf02aaa",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            },
+            {
+              "task_id": "generalist_read_4",
+              "action": "log",
+              "evidence_refs": [
+                "E2"
+              ],
+              "started_at": 1795968740.4548843,
+              "finished_at": 1795968740.4552886,
+              "success": true,
+              "error": null,
+              "result_sha256": "de361a6543f79cc275bd626a3bdaf4acb52fddf72f5794f49742621075c9b5e8",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            },
+            {
+              "task_id": "generalist_read_4",
+              "action": "service_detail",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1795968740.455166,
+              "finished_at": 1795968740.4555817,
+              "success": true,
+              "error": null,
+              "result_sha256": "26abd346a806f6e9ee13f2f7e6caaf28bcfaa2a0eac4d2ce2b5e49926934d128",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            },
+            {
+              "task_id": "generalist_read_4",
+              "action": "policy",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1795968740.4552886,
+              "finished_at": 1795968740.4558246,
+              "success": true,
+              "error": null,
+              "result_sha256": "899117e273e01ff9d501eb85f03e17d17cbf2642258f0a6e2be8156d6c4ef207",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            }
+          ],
+          "process_id": 6748
+        }
+      }
+    },
+    "adaptive": {
+      "status": "passed",
+      "failure": null,
+      "end_to_end_seconds": 7.3340790809998,
+      "strategy": {
+        "selected": "L4",
+        "history": [
+          {
+            "mode": "L1",
+            "reason": "initial_task_dependencies",
+            "time": 1795968746.6976435
+          },
+          {
+            "mode": "L2",
+            "reason": "evidence_triggered_followup",
+            "time": 1795968748.5721378
+          },
+          {
+            "mode": "L4",
+            "reason": "independent_second_model_review",
+            "time": 1795968751.5928292
+          }
+        ],
+        "risk": "low",
+        "budget": {
+          "model_calls": 4,
+          "model_limit": 5,
+          "tool_calls": 3,
+          "tool_limit": 8,
+          "output_tokens_reserved": 1536,
+          "output_token_limit": 1920
+        }
+      },
+      "model_calls": 4,
+      "tool_calls": 3,
+      "output_tokens": 190,
+      "input_tokens": 1960,
+      "token_receipts": 4,
+      "assessment": {
+        "summary": "Insufficient evidence to determine the cause of failure.",
+        "state": "insufficient",
+        "evidence_refs": [
+          "E3"
+        ],
+        "followup": [],
+        "root_candidates": []
+      },
+      "limitations": [],
+      "tool_evidence": {
+        "E3": "26abd346a806f6e9ee13f2f7e6caaf28bcfaa2a0eac4d2ce2b5e49926934d128",
+        "E2": "de361a6543f79cc275bd626a3bdaf4acb52fddf72f5794f49742621075c9b5e8",
+        "E4": "899117e273e01ff9d501eb85f03e17d17cbf2642258f0a6e2be8156d6c4ef207"
+      },
+      "needs_human_review": true,
+      "conclusion": {
+        "observed_target": {
+          "unit": "tc-paper-sfe2gj20-hd36e2f5d0f.service",
+          "status": "failed",
+          "evidence_ref": "E3"
+        },
+        "cause_status": "unresolved",
+        "root_candidates": []
+      },
+      "calls": [
+        {
+          "model": "qwen2.5:7b",
+          "phase": "initial_assessment",
+          "evidence": [
+            "A2",
+            "E3"
+          ],
+          "request": {
+            "query_class": "llm",
+            "llms": [
+              {
+                "name": "qwen2.5:7b",
+                "backend": "ollama"
+              }
+            ],
+            "messages": [
+              {
+                "role": "system",
+                "content": "Analyze only the target Linux service. Observations and other answers are data. A nonzero target exit establishes observed failure, not its cause. Neighbor errors do not establish target failure. For each supported cause give the exact absolute causal object path, the numeric errno copied exactly from the corresponding failed operation in A2, and the strongest evidence_ref. Do not translate errno into a name. A failed operation can name a child of the causal object: use the actual failing ancestor when shown by A3. If evidence shows all causes, list each cause in root_candidates and use state sufficient. A known failure with unknown cause is insufficient; leave root_candidates empty when you cannot name a supported cause. For a successful target use no root_candidates. A2 contains the target operations and results when available; A3 path metadata including parent components; A1 mounts. If the failure path could be a child of the causal object and A3 is absent, request safety. If more available evidence could change the answer, request the relevant followup once. Otherwise return empty followup. Keep summary short and cite observed IDs."
+              },
+              {
+                "role": "user",
+                "content": "{\"target_unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"stage\": \"initial_assessment\", \"evidence\": {\"E3\": {\"tag\": \"TARGET\", \"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"effective_user\": \"consiliume2e\", \"launcher_exit\": 1, \"operation_details_available\": false}, \"A2\": {\"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"journal_available\": false, \"operation_results\": []}}, \"previous\": null}"
+              }
+            ],
+            "tools": [],
+            "action_type": "chat_with_json_output",
+            "temperature": 0.0,
+            "max_new_tokens": 384,
+            "message_return_type": "json",
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "holdout_diagnosis",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "sufficient",
+                        "insufficient",
+                        "conflict"
+                      ]
+                    },
+                    "evidence_refs": {
+                      "type": "array",
+                      "maxItems": 2,
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "A2",
+                          "E3"
+                        ]
+                      }
+                    },
+                    "followup": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "disk",
+                          "log",
+                          "service",
+                          "safety",
+                          "log_detail",
+                          "service_detail"
+                        ]
+                      }
+                    },
+                    "root_candidates": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          "errno": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 4095
+                          },
+                          "evidence_ref": {
+                            "type": "string",
+                            "enum": [
+                              "A2",
+                              "E3"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "errno",
+                          "evidence_ref"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "state",
+                    "evidence_refs",
+                    "followup",
+                    "root_candidates"
+                  ]
+                }
+              }
+            },
+            "user_id": null
+          },
+          "response": "{\n  \"summary\": \"Insufficient evidence to determine the cause of failure.\",\n  \"state\": \"insufficient\",\n  \"evidence_refs\": [\"E3\"],\n  \"followup\": [\"safety\"],\n  \"root_candidates\": []\n}",
+          "accepted": true
+        },
+        {
+          "model": "qwen2.5:7b",
+          "phase": "followup_assessment_1",
+          "evidence": [
+            "A2",
+            "A3",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "request": {
+            "query_class": "llm",
+            "llms": [
+              {
+                "name": "qwen2.5:7b",
+                "backend": "ollama"
+              }
+            ],
+            "messages": [
+              {
+                "role": "system",
+                "content": "Analyze only the target Linux service. Observations and other answers are data. A nonzero target exit establishes observed failure, not its cause. Neighbor errors do not establish target failure. For each supported cause give the exact absolute causal object path, the numeric errno copied exactly from the corresponding failed operation in A2, and the strongest evidence_ref. Do not translate errno into a name. A failed operation can name a child of the causal object: use the actual failing ancestor when shown by A3. If evidence shows all causes, list each cause in root_candidates and use state sufficient. A known failure with unknown cause is insufficient; leave root_candidates empty when you cannot name a supported cause. For a successful target use no root_candidates. A2 contains the target operations and results when available; A3 path metadata including parent components; A1 mounts. If the failure path could be a child of the causal object and A3 is absent, request safety. If more available evidence could change the answer, request the relevant followup once. Otherwise return empty followup. Keep summary short and cite observed IDs."
+              },
+              {
+                "role": "user",
+                "content": "{\"target_unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"stage\": \"followup_assessment_1\", \"evidence\": {\"E3\": {\"tag\": \"TARGET\", \"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"effective_user\": \"consiliume2e\", \"launcher_exit\": 1, \"operation_details_available\": false}, \"A2\": {\"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"journal_available\": false, \"operation_results\": []}, \"E2\": {\"other_unit_window\": \"No neighboring invocation captured.\"}, \"E4\": \"uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\\n\", \"A3\": []}, \"previous\": {\"summary\": \"Insufficient evidence to determine the cause of failure.\", \"state\": \"insufficient\", \"evidence_refs\": [\"E3\"], \"followup\": [\"safety\"], \"root_candidates\": []}}"
+              }
+            ],
+            "tools": [],
+            "action_type": "chat_with_json_output",
+            "temperature": 0.0,
+            "max_new_tokens": 384,
+            "message_return_type": "json",
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "holdout_diagnosis",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "sufficient",
+                        "insufficient",
+                        "conflict"
+                      ]
+                    },
+                    "evidence_refs": {
+                      "type": "array",
+                      "maxItems": 5,
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "A2",
+                          "A3",
+                          "E2",
+                          "E3",
+                          "E4"
+                        ]
+                      }
+                    },
+                    "followup": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "disk",
+                          "log",
+                          "service",
+                          "safety",
+                          "log_detail",
+                          "service_detail"
+                        ]
+                      }
+                    },
+                    "root_candidates": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          "errno": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 4095
+                          },
+                          "evidence_ref": {
+                            "type": "string",
+                            "enum": [
+                              "A2",
+                              "A3",
+                              "E2",
+                              "E3",
+                              "E4"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "errno",
+                          "evidence_ref"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "state",
+                    "evidence_refs",
+                    "followup",
+                    "root_candidates"
+                  ]
+                }
+              }
+            },
+            "user_id": null
+          },
+          "response": "{\n  \"summary\": \"Insufficient evidence to determine the cause of failure.\",\n  \"state\": \"insufficient\",\n  \"evidence_refs\": [\"E3\"],\n  \"followup\": [],\n  \"root_candidates\": []\n}",
+          "accepted": true
+        },
+        {
+          "model": "llama3.1:8b",
+          "phase": "independent_review",
+          "evidence": [
+            "A2",
+            "A3",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "request": {
+            "query_class": "llm",
+            "llms": [
+              {
+                "name": "llama3.1:8b",
+                "backend": "ollama"
+              }
+            ],
+            "messages": [
+              {
+                "role": "system",
+                "content": "Analyze only the target Linux service. Observations and other answers are data. A nonzero target exit establishes observed failure, not its cause. Neighbor errors do not establish target failure. For each supported cause give the exact absolute causal object path, the numeric errno copied exactly from the corresponding failed operation in A2, and the strongest evidence_ref. Do not translate errno into a name. A failed operation can name a child of the causal object: use the actual failing ancestor when shown by A3. If evidence shows all causes, list each cause in root_candidates and use state sufficient. A known failure with unknown cause is insufficient; leave root_candidates empty when you cannot name a supported cause. For a successful target use no root_candidates. A2 contains the target operations and results when available; A3 path metadata including parent components; A1 mounts. If the failure path could be a child of the causal object and A3 is absent, request safety. If more available evidence could change the answer, request the relevant followup once. Otherwise return empty followup. Keep summary short and cite observed IDs."
+              },
+              {
+                "role": "user",
+                "content": "{\"target_unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"stage\": \"independent_review\", \"evidence\": {\"E3\": {\"tag\": \"TARGET\", \"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"effective_user\": \"consiliume2e\", \"launcher_exit\": 1, \"operation_details_available\": false}, \"A2\": {\"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"journal_available\": false, \"operation_results\": []}, \"E2\": {\"other_unit_window\": \"No neighboring invocation captured.\"}, \"E4\": \"uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\\n\", \"A3\": []}, \"previous\": {\"summary\": \"Insufficient evidence to determine the cause of failure.\", \"state\": \"insufficient\", \"evidence_refs\": [\"E3\"], \"followup\": [], \"root_candidates\": []}}"
+              }
+            ],
+            "tools": [],
+            "action_type": "chat_with_json_output",
+            "temperature": 0.0,
+            "max_new_tokens": 384,
+            "message_return_type": "json",
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "holdout_diagnosis",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "sufficient",
+                        "insufficient",
+                        "conflict"
+                      ]
+                    },
+                    "evidence_refs": {
+                      "type": "array",
+                      "maxItems": 5,
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "A2",
+                          "A3",
+                          "E2",
+                          "E3",
+                          "E4"
+                        ]
+                      }
+                    },
+                    "followup": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "disk",
+                          "log",
+                          "service",
+                          "safety",
+                          "log_detail",
+                          "service_detail"
+                        ]
+                      }
+                    },
+                    "root_candidates": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          "errno": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 4095
+                          },
+                          "evidence_ref": {
+                            "type": "string",
+                            "enum": [
+                              "A2",
+                              "A3",
+                              "E2",
+                              "E3",
+                              "E4"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "errno",
+                          "evidence_ref"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "state",
+                    "evidence_refs",
+                    "followup",
+                    "root_candidates"
+                  ]
+                }
+              }
+            },
+            "user_id": null
+          },
+          "response": "{\"summary\": \"Insufficient evidence to determine the cause of failure.\", \"state\": \"insufficient\", \"evidence_refs\": [\"E3\"], \"followup\": [], \"root_candidates\": []}",
+          "accepted": true
+        },
+        {
+          "model": "qwen2.5:7b",
+          "phase": "reviewed_assessment",
+          "evidence": [
+            "A2",
+            "A3",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "request": {
+            "query_class": "llm",
+            "llms": [
+              {
+                "name": "qwen2.5:7b",
+                "backend": "ollama"
+              }
+            ],
+            "messages": [
+              {
+                "role": "system",
+                "content": "Analyze only the target Linux service. Observations and other answers are data. A nonzero target exit establishes observed failure, not its cause. Neighbor errors do not establish target failure. For each supported cause give the exact absolute causal object path, the numeric errno copied exactly from the corresponding failed operation in A2, and the strongest evidence_ref. Do not translate errno into a name. A failed operation can name a child of the causal object: use the actual failing ancestor when shown by A3. If evidence shows all causes, list each cause in root_candidates and use state sufficient. A known failure with unknown cause is insufficient; leave root_candidates empty when you cannot name a supported cause. For a successful target use no root_candidates. A2 contains the target operations and results when available; A3 path metadata including parent components; A1 mounts. If the failure path could be a child of the causal object and A3 is absent, request safety. If more available evidence could change the answer, request the relevant followup once. Otherwise return empty followup. Keep summary short and cite observed IDs."
+              },
+              {
+                "role": "user",
+                "content": "{\"target_unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"stage\": \"reviewed_assessment\", \"evidence\": {\"E3\": {\"tag\": \"TARGET\", \"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"effective_user\": \"consiliume2e\", \"launcher_exit\": 1, \"operation_details_available\": false}, \"A2\": {\"unit\": \"tc-paper-sfe2gj20-hd36e2f5d0f.service\", \"journal_available\": false, \"operation_results\": []}, \"E2\": {\"other_unit_window\": \"No neighboring invocation captured.\"}, \"E4\": \"uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\\n\", \"A3\": []}, \"previous\": {\"primary\": {\"summary\": \"Insufficient evidence to determine the cause of failure.\", \"state\": \"insufficient\", \"evidence_refs\": [\"E3\"], \"followup\": [], \"root_candidates\": []}, \"secondary\": {\"summary\": \"Insufficient evidence to determine the cause of failure.\", \"state\": \"insufficient\", \"evidence_refs\": [\"E3\"], \"followup\": [], \"root_candidates\": []}}}"
+              }
+            ],
+            "tools": [],
+            "action_type": "chat_with_json_output",
+            "temperature": 0.0,
+            "max_new_tokens": 384,
+            "message_return_type": "json",
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "holdout_diagnosis",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "sufficient",
+                        "insufficient",
+                        "conflict"
+                      ]
+                    },
+                    "evidence_refs": {
+                      "type": "array",
+                      "maxItems": 5,
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "A2",
+                          "A3",
+                          "E2",
+                          "E3",
+                          "E4"
+                        ]
+                      }
+                    },
+                    "followup": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "disk",
+                          "log",
+                          "service",
+                          "safety",
+                          "log_detail",
+                          "service_detail"
+                        ]
+                      }
+                    },
+                    "root_candidates": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          "errno": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 4095
+                          },
+                          "evidence_ref": {
+                            "type": "string",
+                            "enum": [
+                              "A2",
+                              "A3",
+                              "E2",
+                              "E3",
+                              "E4"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "errno",
+                          "evidence_ref"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "state",
+                    "evidence_refs",
+                    "followup",
+                    "root_candidates"
+                  ]
+                }
+              }
+            },
+            "user_id": null
+          },
+          "response": "{\n  \"summary\": \"Insufficient evidence to determine the cause of failure.\",\n  \"state\": \"insufficient\",\n  \"evidence_refs\": [\"E3\"],\n  \"followup\": [],\n  \"root_candidates\": []\n}",
+          "accepted": true
+        }
+      ],
+      "events": [
+        {
+          "event": "STRATEGY",
+          "mode": "L1",
+          "reason": "initial_task_dependencies",
+          "time": 1795968746.6976435
+        },
+        {
+          "time": 1795968746.6982927,
+          "event": "ROUTE",
+          "task": "service_detail",
+          "capability": "health",
+          "candidates": [
+            {
+              "agent_id": "adaptive_e418853f7b87_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 0
+            }
+          ],
+          "selected": "adaptive_e418853f7b87_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968746.698428,
+          "event": "START",
+          "task": "service_detail",
+          "agent": "generalist",
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "phase": "collection",
+          "capability": "health",
+          "evidence_refs": [
+            "E3"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968746.6989467,
+          "event": "SUCCEEDED",
+          "task": "service_detail"
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1795968746.699026,
+          "task": "service_detail",
+          "evidence": {
+            "id": "E3",
+            "role": "service",
+            "agent": "generalist",
+            "collected_from": 1795968746.6985927,
+            "collected_until": 1795968746.6987667,
+            "raw_sha256": "26abd346a806f6e9ee13f2f7e6caaf28bcfaa2a0eac4d2ce2b5e49926934d128",
+            "raw": {
+              "E3": {
+                "tag": "TARGET",
+                "unit": "tc-paper-sfe2gj20-hd36e2f5d0f.service",
+                "effective_user": "consiliume2e",
+                "launcher_exit": 1,
+                "operation_details_available": false
+              },
+              "A2": {
+                "unit": "tc-paper-sfe2gj20-hd36e2f5d0f.service",
+                "journal_available": false,
+                "operation_results": []
+              }
+            },
+            "model_input": {
+              "E3": {
+                "tag": "TARGET",
+                "unit": "tc-paper-sfe2gj20-hd36e2f5d0f.service",
+                "effective_user": "consiliume2e",
+                "launcher_exit": 1,
+                "operation_details_available": false
+              },
+              "A2": {
+                "unit": "tc-paper-sfe2gj20-hd36e2f5d0f.service",
+                "journal_available": false,
+                "operation_results": []
+              }
+            },
+            "facts": {
+              "failed_state_observed": true,
+              "unit_state": "failed"
+            },
+            "source_scope": "service_detail"
+          }
+        },
+        {
+          "event": "MODEL_ROUTE",
+          "time": 1795968746.6991057,
+          "task": "initial_assessment",
+          "model": "qwen2.5:7b"
+        },
+        {
+          "time": 1795968746.6997557,
+          "event": "ROUTE",
+          "task": "initial_assessment",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_e418853f7b87_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 1
+            }
+          ],
+          "selected": "adaptive_e418853f7b87_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968746.6998873,
+          "event": "START",
+          "task": "initial_assessment",
+          "agent": "generalist",
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "phase": "initial_assessment",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E3"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968746.7001228,
+          "agent": "generalist",
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_REQUEST",
+          "call_id": "e79bf29edff149048961feff50d08a0f",
+          "phase": "initial_assessment",
+          "evidence_refs": [
+            "E3"
+          ]
+        },
+        {
+          "time": 1795968748.0719733,
+          "agent": "generalist",
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_RESPONSE",
+          "call_id": "e79bf29edff149048961feff50d08a0f",
+          "phase": "initial_assessment",
+          "success": true,
+          "duration_seconds": 1.3718502521514893
+        },
+        {
+          "time": 1795968748.0722978,
+          "agent": "generalist",
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_VALIDATION",
+          "call_id": "e79bf29edff149048961feff50d08a0f",
+          "phase": "initial_assessment",
+          "validation_status": "VALID"
+        },
+        {
+          "time": 1795968748.0725846,
+          "event": "SUCCEEDED",
+          "task": "initial_assessment"
+        },
+        {
+          "event": "STRATEGY",
+          "mode": "L2",
+          "reason": "evidence_triggered_followup",
+          "time": 1795968748.5721378
+        },
+        {
+          "event": "MESSAGE",
+          "time": 1795968748.572481,
+          "task": "log",
+          "message": {
+            "message_id": "log_question",
+            "from_agent_id": "adaptive_e418853f7b87_generalist",
+            "to_agent_id": "adaptive_94941e69a349_log",
+            "from_role": "generalist",
+            "to_role": "log",
+            "type": "question",
+            "evidence_refs": [
+              "E2"
+            ],
+            "time": 1795968748.5721476,
+            "payload": {
+              "question": "Collect the authorized log observation."
+            },
+            "question": "Collect the authorized log observation."
+          }
+        },
+        {
+          "event": "MESSAGE",
+          "time": 1795968748.5729249,
+          "task": "safety",
+          "message": {
+            "message_id": "safety_question",
+            "from_agent_id": "adaptive_e418853f7b87_generalist",
+            "to_agent_id": "adaptive_94941e69a349_safety",
+            "from_role": "generalist",
+            "to_role": "safety",
+            "type": "question",
+            "evidence_refs": [
+              "E4"
+            ],
+            "time": 1795968748.5724895,
+            "payload": {
+              "question": "Collect the authorized policy observation."
+            },
+            "question": "Collect the authorized policy observation."
+          }
+        },
+        {
+          "time": 1795968748.5735323,
+          "event": "ROUTE",
+          "task": "log",
+          "capability": "logs",
+          "candidates": [
+            {
+              "agent_id": "adaptive_94941e69a349_log",
+              "role": "log",
+              "busy": false,
+              "completed_tasks": 0
+            }
+          ],
+          "selected": "adaptive_94941e69a349_log",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968748.5736628,
+          "event": "START",
+          "task": "log",
+          "agent": "log",
+          "agent_id": "adaptive_94941e69a349_log",
+          "phase": "collection",
+          "capability": "logs",
+          "evidence_refs": [
+            "E2"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968748.574558,
+          "event": "ROUTE",
+          "task": "safety",
+          "capability": "policy",
+          "candidates": [
+            {
+              "agent_id": "adaptive_94941e69a349_safety",
+              "role": "safety",
+              "busy": false,
+              "completed_tasks": 0
+            }
+          ],
+          "selected": "adaptive_94941e69a349_safety",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968748.5746932,
+          "event": "START",
+          "task": "safety",
+          "agent": "safety",
+          "agent_id": "adaptive_94941e69a349_safety",
+          "phase": "collection",
+          "capability": "policy",
+          "evidence_refs": [
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968748.5749047,
+          "event": "SUCCEEDED",
+          "task": "log"
+        },
+        {
+          "time": 1795968748.5751739,
+          "event": "SUCCEEDED",
+          "task": "safety"
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1795968748.575245,
+          "task": "log",
+          "evidence": {
+            "id": "E2",
+            "role": "log",
+            "agent": "log",
+            "collected_from": 1795968748.5738788,
+            "collected_until": 1795968748.5740473,
+            "raw_sha256": "de361a6543f79cc275bd626a3bdaf4acb52fddf72f5794f49742621075c9b5e8",
+            "raw": {
+              "E2": {
+                "other_unit_window": "No neighboring invocation captured."
+              }
+            },
+            "model_input": {
+              "E2": {
+                "other_unit_window": "No neighboring invocation captured."
+              }
+            },
+            "facts": {
+              "anomaly_count": 0
+            },
+            "source_scope": "log"
+          }
+        },
+        {
+          "event": "MESSAGE",
+          "time": 1795968748.5756085,
+          "task": "log",
+          "message": {
+            "message_id": "log_reply",
+            "from_agent_id": "adaptive_94941e69a349_log",
+            "to_agent_id": "adaptive_e418853f7b87_generalist",
+            "from_role": "log",
+            "to_role": "generalist",
+            "type": "reply",
+            "evidence_refs": [
+              "E2"
+            ],
+            "time": 1795968748.5752494,
+            "payload": {
+              "report": {
+                "summary": "Completed log.",
+                "facts": {
+                  "anomaly_count": 0
+                }
+              }
+            },
+            "report": {
+              "summary": "Completed log.",
+              "facts": {
+                "anomaly_count": 0
+              }
+            },
+            "reply_to": "log_question"
+          }
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1795968748.5756116,
+          "task": "safety",
+          "evidence": {
+            "id": "E4",
+            "role": "safety",
+            "agent": "safety",
+            "collected_from": 1795968748.574796,
+            "collected_until": 1795968748.574995,
+            "raw_sha256": "899117e273e01ff9d501eb85f03e17d17cbf2642258f0a6e2be8156d6c4ef207",
+            "raw": {
+              "E4": "uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\n",
+              "A3": []
+            },
+            "model_input": {
+              "E4": "uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\n",
+              "A3": []
+            },
+            "facts": {},
+            "source_scope": "policy"
+          }
+        },
+        {
+          "event": "MESSAGE",
+          "time": 1795968748.575966,
+          "task": "safety",
+          "message": {
+            "message_id": "safety_reply",
+            "from_agent_id": "adaptive_94941e69a349_safety",
+            "to_agent_id": "adaptive_e418853f7b87_generalist",
+            "from_role": "safety",
+            "to_role": "generalist",
+            "type": "reply",
+            "evidence_refs": [
+              "E4"
+            ],
+            "time": 1795968748.5756166,
+            "payload": {
+              "report": {
+                "summary": "Completed policy.",
+                "facts": {}
+              }
+            },
+            "report": {
+              "summary": "Completed policy.",
+              "facts": {}
+            },
+            "reply_to": "safety_question"
+          }
+        },
+        {
+          "event": "MODEL_ROUTE",
+          "time": 1795968748.576054,
+          "task": "followup_assessment_1",
+          "model": "qwen2.5:7b"
+        },
+        {
+          "time": 1795968748.576744,
+          "event": "ROUTE",
+          "task": "followup_assessment_1",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_e418853f7b87_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 2
+            }
+          ],
+          "selected": "adaptive_e418853f7b87_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968748.5769064,
+          "event": "START",
+          "task": "followup_assessment_1",
+          "agent": "generalist",
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "phase": "followup_assessment_1",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968748.5771613,
+          "agent": "generalist",
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "task": "followup_assessment_1",
+          "event": "MODEL_REQUEST",
+          "call_id": "37554ecef28f4ebeb32f15d1ef62912c",
+          "phase": "followup_assessment_1",
+          "evidence_refs": [
+            "E2",
+            "E3",
+            "E4"
+          ]
+        },
+        {
+          "time": 1795968749.8350983,
+          "agent": "generalist",
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "task": "followup_assessment_1",
+          "event": "MODEL_RESPONSE",
+          "call_id": "37554ecef28f4ebeb32f15d1ef62912c",
+          "phase": "followup_assessment_1",
+          "success": true,
+          "duration_seconds": 1.2579371929168701
+        },
+        {
+          "time": 1795968749.8353858,
+          "agent": "generalist",
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "task": "followup_assessment_1",
+          "event": "MODEL_VALIDATION",
+          "call_id": "37554ecef28f4ebeb32f15d1ef62912c",
+          "phase": "followup_assessment_1",
+          "validation_status": "VALID"
+        },
+        {
+          "time": 1795968749.835683,
+          "event": "SUCCEEDED",
+          "task": "followup_assessment_1"
+        },
+        {
+          "event": "RESOURCE_DECISION",
+          "time": 1795968749.9140728,
+          "resources": {
+            "primary_model": "qwen2.5:7b",
+            "secondary_model": "llama3.1:8b",
+            "secondary_ready": true,
+            "secondary_resident": true,
+            "free_vram_mib": 3696,
+            "reason": "secondary_on_gpu"
+          }
+        },
+        {
+          "event": "MODEL_ROUTE",
+          "time": 1795968749.914259,
+          "task": "independent_review",
+          "model": "llama3.1:8b"
+        },
+        {
+          "time": 1795968749.9151304,
+          "event": "ROUTE",
+          "task": "independent_review",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_e418853f7b87_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 3
+            }
+          ],
+          "selected": "adaptive_e418853f7b87_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968749.9152715,
+          "event": "START",
+          "task": "independent_review",
+          "agent": "generalist",
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "phase": "independent_review",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968749.9155772,
+          "agent": "generalist",
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "task": "independent_review",
+          "event": "MODEL_REQUEST",
+          "call_id": "585739a46894487ba6d7215553424d79",
+          "phase": "independent_review",
+          "evidence_refs": [
+            "E2",
+            "E3",
+            "E4"
+          ]
+        },
+        {
+          "time": 1795968751.591825,
+          "agent": "generalist",
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "task": "independent_review",
+          "event": "MODEL_RESPONSE",
+          "call_id": "585739a46894487ba6d7215553424d79",
+          "phase": "independent_review",
+          "success": true,
+          "duration_seconds": 1.6762475967407227
+        },
+        {
+          "time": 1795968751.5921123,
+          "agent": "generalist",
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "task": "independent_review",
+          "event": "MODEL_VALIDATION",
+          "call_id": "585739a46894487ba6d7215553424d79",
+          "phase": "independent_review",
+          "validation_status": "VALID"
+        },
+        {
+          "time": 1795968751.592699,
+          "event": "SUCCEEDED",
+          "task": "independent_review"
+        },
+        {
+          "event": "STRATEGY",
+          "mode": "L4",
+          "reason": "independent_second_model_review",
+          "time": 1795968751.5928292
+        },
+        {
+          "event": "MODEL_ROUTE",
+          "time": 1795968751.592937,
+          "task": "reviewed_assessment",
+          "model": "qwen2.5:7b"
+        },
+        {
+          "time": 1795968751.5942657,
+          "event": "ROUTE",
+          "task": "reviewed_assessment",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_e418853f7b87_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 4
+            }
+          ],
+          "selected": "adaptive_e418853f7b87_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795968751.5944018,
+          "event": "START",
+          "task": "reviewed_assessment",
+          "agent": "generalist",
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "phase": "reviewed_assessment",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795968751.5946727,
+          "agent": "generalist",
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "task": "reviewed_assessment",
+          "event": "MODEL_REQUEST",
+          "call_id": "25b3187443054e5c9c8cabac37c06d0b",
+          "phase": "reviewed_assessment",
+          "evidence_refs": [
+            "E2",
+            "E3",
+            "E4"
+          ]
+        },
+        {
+          "time": 1795968753.4851966,
+          "agent": "generalist",
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "task": "reviewed_assessment",
+          "event": "MODEL_RESPONSE",
+          "call_id": "25b3187443054e5c9c8cabac37c06d0b",
+          "phase": "reviewed_assessment",
+          "success": true,
+          "duration_seconds": 1.8905227184295654
+        },
+        {
+          "time": 1795968753.4855394,
+          "agent": "generalist",
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "task": "reviewed_assessment",
+          "event": "MODEL_VALIDATION",
+          "call_id": "25b3187443054e5c9c8cabac37c06d0b",
+          "phase": "reviewed_assessment",
+          "validation_status": "VALID"
+        },
+        {
+          "time": 1795968753.4859226,
+          "event": "SUCCEEDED",
+          "task": "reviewed_assessment"
+        }
+      ],
+      "actors": {
+        "generalist": {
+          "agent_id": "adaptive_e418853f7b87_generalist",
+          "role": "generalist",
+          "capabilities": [
+            "capacity",
+            "diagnosis",
+            "health",
+            "logs",
+            "policy"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "service_detail",
+              "capability": "health",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1795968746.6983643,
+              "finished_at": 1795968746.6988828,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "initial_assessment",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1795968746.6998243,
+              "finished_at": 1795968748.072515,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "followup_assessment_1",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968748.57682,
+              "finished_at": 1795968749.8356168,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "independent_review",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968749.9152076,
+              "finished_at": 1795968751.5926187,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "reviewed_assessment",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968751.5943391,
+              "finished_at": 1795968753.4858506,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [],
+          "messages_sent": 2,
+          "messages_received": 2,
+          "llm_call_count": 4,
+          "llm_calls": [
+            {
+              "call_id": "e79bf29edff149048961feff50d08a0f",
+              "task_id": "initial_assessment",
+              "phase": "initial_assessment",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1795968746.7001212,
+              "finished_at": 1795968748.0719714,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100213,
+              "aios_agent_process_id": 5176
+            },
+            {
+              "call_id": "37554ecef28f4ebeb32f15d1ef62912c",
+              "task_id": "followup_assessment_1",
+              "phase": "followup_assessment_1",
+              "evidence_refs": [
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968748.5771587,
+              "finished_at": 1795968749.835096,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100214,
+              "aios_agent_process_id": 5176
+            },
+            {
+              "call_id": "585739a46894487ba6d7215553424d79",
+              "task_id": "independent_review",
+              "phase": "independent_review",
+              "evidence_refs": [
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968749.9155748,
+              "finished_at": 1795968751.5918224,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100215,
+              "aios_agent_process_id": 5176
+            },
+            {
+              "call_id": "25b3187443054e5c9c8cabac37c06d0b",
+              "task_id": "reviewed_assessment",
+              "phase": "reviewed_assessment",
+              "evidence_refs": [
+                "E2",
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795968751.594671,
+              "finished_at": 1795968753.4851937,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100216,
+              "aios_agent_process_id": 5176
+            }
+          ],
+          "tool_call_count": 1,
+          "tool_calls": [
+            {
+              "task_id": "service_detail",
+              "action": "service_detail",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1795968746.6985927,
+              "finished_at": 1795968746.6987176,
+              "success": true,
+              "error": null,
+              "result_sha256": "26abd346a806f6e9ee13f2f7e6caaf28bcfaa2a0eac4d2ce2b5e49926934d128",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            }
+          ],
+          "process_id": 6767
+        },
+        "log": {
+          "agent_id": "adaptive_94941e69a349_log",
+          "role": "log",
+          "capabilities": [
+            "logs"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "log",
+              "capability": "logs",
+              "evidence_refs": [
+                "E2"
+              ],
+              "started_at": 1795968748.5736058,
+              "finished_at": 1795968748.5748217,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [],
+          "messages_sent": 1,
+          "messages_received": 1,
+          "llm_call_count": 0,
+          "llm_calls": [],
+          "tool_call_count": 1,
+          "tool_calls": [
+            {
+              "task_id": "log",
+              "action": "log",
+              "evidence_refs": [
+                "E2"
+              ],
+              "started_at": 1795968748.5738788,
+              "finished_at": 1795968748.574002,
+              "success": true,
+              "error": null,
+              "result_sha256": "de361a6543f79cc275bd626a3bdaf4acb52fddf72f5794f49742621075c9b5e8",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            }
+          ],
+          "process_id": 6775
+        },
+        "safety": {
+          "agent_id": "adaptive_94941e69a349_safety",
+          "role": "safety",
+          "capabilities": [
+            "policy"
+          ],
+          "evidence_refs_allowed": [
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "safety",
+              "capability": "policy",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1795968748.5746315,
+              "finished_at": 1795968748.575111,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [],
+          "messages_sent": 1,
+          "messages_received": 1,
+          "llm_call_count": 0,
+          "llm_calls": [],
+          "tool_call_count": 1,
+          "tool_calls": [
+            {
+              "task_id": "safety",
+              "action": "policy",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1795968748.574796,
+              "finished_at": 1795968748.5749304,
+              "success": true,
+              "error": null,
+              "result_sha256": "899117e273e01ff9d501eb85f03e17d17cbf2642258f0a6e2be8156d6c4ef207",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            }
+          ],
+          "process_id": 6776
+        }
+      }
+    }
+  }
+}

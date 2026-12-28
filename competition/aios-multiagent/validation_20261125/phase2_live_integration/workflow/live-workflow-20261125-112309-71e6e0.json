@@ -1,0 +1,1281 @@
+{
+  "status": "failed",
+  "started_at": 1795576989.320411,
+  "finished_at": 1795576999.9353693,
+  "kernel_identity": {
+    "integration": "threshcore-readonly-v2-evidence",
+    "kernel": "AIOS",
+    "code_sha256": "e1d620227de518a5e4e6afcb2984203ba15e42743b15833f0a1f9f31351485fb",
+    "tools": [
+      "threshcore/read_only"
+    ],
+    "actions": [
+      "catalog",
+      "disk",
+      "log",
+      "log_anomaly",
+      "log_healthy",
+      "policy",
+      "service",
+      "service_fixture"
+    ],
+    "backend": "http://127.0.0.1:8098/award-log",
+    "model_endpoint": "http://172.23.0.1:11435",
+    "tool_queue_workers": 4,
+    "tool_dispatch": "local read-only workers over AIOS tool queue",
+    "write_enabled": false,
+    "role_acl_enabled": true,
+    "role_action_allowlist": {
+      "disk": [
+        "disk"
+      ],
+      "log": [
+        "log",
+        "log_anomaly",
+        "log_healthy"
+      ],
+      "service": [
+        "service",
+        "service_fixture"
+      ],
+      "safety": [
+        "policy"
+      ]
+    }
+  },
+  "workers": 4,
+  "scope": "live Linux read-only evidence collaboration",
+  "business_dag_owner": "Python application",
+  "model_route": "AIOS LLM syscalls",
+  "tool_route": "Cerebrum -> AIOS tool syscall -> Adapter -> Linux ThreshCore",
+  "states": {
+    "disk": "FAILED",
+    "log": "SUCCEEDED",
+    "service": "FAILED",
+    "safety": "SUCCEEDED",
+    "disk_to_log": "BLOCKED",
+    "log_to_service": "BLOCKED",
+    "service_to_safety": "BLOCKED",
+    "summary": "BLOCKED"
+  },
+  "events": [
+    {
+      "time": 1795576989.320778,
+      "event": "ROUTE",
+      "task": "disk",
+      "capability": "capacity",
+      "candidates": [
+        {
+          "agent_id": "linux_d2d4f5cc4797_disk",
+          "role": "disk",
+          "busy": false,
+          "completed_tasks": 0
+        }
+      ],
+      "selected": "linux_d2d4f5cc4797_disk",
+      "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+    },
+    {
+      "time": 1795576989.3207836,
+      "event": "START",
+      "task": "disk",
+      "agent": "disk",
+      "agent_id": "linux_d2d4f5cc4797_disk",
+      "phase": "initial",
+      "capability": "capacity",
+      "evidence_refs": [
+        "E1"
+      ],
+      "dependencies": []
+    },
+    {
+      "time": 1795576989.322379,
+      "event": "ROUTE",
+      "task": "log",
+      "capability": "logs",
+      "candidates": [
+        {
+          "agent_id": "linux_d2d4f5cc4797_log",
+          "role": "log",
+          "busy": false,
+          "completed_tasks": 0
+        }
+      ],
+      "selected": "linux_d2d4f5cc4797_log",
+      "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+    },
+    {
+      "time": 1795576989.3223844,
+      "event": "START",
+      "task": "log",
+      "agent": "log",
+      "agent_id": "linux_d2d4f5cc4797_log",
+      "phase": "initial",
+      "capability": "logs",
+      "evidence_refs": [
+        "E2"
+      ],
+      "dependencies": []
+    },
+    {
+      "time": 1795576989.3231928,
+      "event": "ROUTE",
+      "task": "service",
+      "capability": "health",
+      "candidates": [
+        {
+          "agent_id": "linux_d2d4f5cc4797_service",
+          "role": "service",
+          "busy": false,
+          "completed_tasks": 0
+        }
+      ],
+      "selected": "linux_d2d4f5cc4797_service",
+      "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+    },
+    {
+      "time": 1795576989.3231983,
+      "event": "START",
+      "task": "service",
+      "agent": "service",
+      "agent_id": "linux_d2d4f5cc4797_service",
+      "phase": "initial",
+      "capability": "health",
+      "evidence_refs": [
+        "E3"
+      ],
+      "dependencies": []
+    },
+    {
+      "time": 1795576989.3241339,
+      "event": "ROUTE",
+      "task": "safety",
+      "capability": "policy",
+      "candidates": [
+        {
+          "agent_id": "linux_d2d4f5cc4797_safety",
+          "role": "safety",
+          "busy": false,
+          "completed_tasks": 0
+        }
+      ],
+      "selected": "linux_d2d4f5cc4797_safety",
+      "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+    },
+    {
+      "time": 1795576989.3241413,
+      "event": "START",
+      "task": "safety",
+      "agent": "safety",
+      "agent_id": "linux_d2d4f5cc4797_safety",
+      "phase": "initial",
+      "capability": "policy",
+      "evidence_refs": [
+        "E4"
+      ],
+      "dependencies": []
+    },
+    {
+      "time": 1795576990.5595562,
+      "event": "FAILED",
+      "task": "service",
+      "error": "ValueError: tool did not complete observation"
+    },
+    {
+      "time": 1795576990.5595682,
+      "event": "BLOCKED",
+      "task": "log_to_service",
+      "dependencies": [
+        "log",
+        "service"
+      ]
+    },
+    {
+      "time": 1795576990.5595694,
+      "event": "BLOCKED",
+      "task": "service_to_safety",
+      "dependencies": [
+        "service",
+        "safety"
+      ]
+    },
+    {
+      "time": 1795576990.5595708,
+      "event": "BLOCKED",
+      "task": "summary",
+      "dependencies": [
+        "disk",
+        "log",
+        "service",
+        "safety",
+        "disk_to_log",
+        "log_to_service",
+        "service_to_safety"
+      ]
+    },
+    {
+      "time": 1795576991.643727,
+      "event": "FAILED",
+      "task": "disk",
+      "error": "ValueError: missing successful live tool provenance"
+    },
+    {
+      "time": 1795576991.6437356,
+      "event": "BLOCKED",
+      "task": "disk_to_log",
+      "dependencies": [
+        "disk",
+        "log"
+      ]
+    },
+    {
+      "time": 1795576999.9329422,
+      "event": "SUCCEEDED",
+      "task": "safety"
+    },
+    {
+      "time": 1795576999.9348466,
+      "event": "SUCCEEDED",
+      "task": "log"
+    }
+  ],
+  "evidence": {
+    "E4": {
+      "id": "E4",
+      "role": "safety",
+      "collected_from": 1795576989.3244302,
+      "collected_until": 1795576990.497045,
+      "raw_sha256": "7934aea0c9e29e32b20d3cbf429a186d36cd2e6a3241f0de660aec786f74c785",
+      "raw": {
+        "ok": true,
+        "action": "policy",
+        "data": {
+          "platform": {
+            "osName": "Linux",
+            "osVersion": "6.6.87.2-microsoft-standard-WSL2",
+            "distributionId": "ubuntu",
+            "distributionName": "Ubuntu 22.04.5 LTS",
+            "distributionVersion": "22.04",
+            "osRelease": {
+              "NAME": "Ubuntu",
+              "DISTRIB_RELEASE": "22.04",
+              "HOME_URL": "https://www.ubuntu.com/",
+              "BUG_REPORT_URL": "https://bugs.launchpad.net/ubuntu/",
+              "UBUNTU_CODENAME": "jammy",
+              "DISTRIB_CODENAME": "jammy",
+              "PRETTY_NAME": "Ubuntu 22.04.5 LTS",
+              "DISTRIB_ID": "Ubuntu",
+              "VERSION": "22.04.5 LTS (Jammy Jellyfish)",
+              "PRIVACY_POLICY_URL": "https://www.ubuntu.com/legal/terms-and-policies/privacy-policy",
+              "ID": "ubuntu",
+              "ID_LIKE": "debian",
+              "VERSION_CODENAME": "jammy",
+              "SUPPORT_URL": "https://help.ubuntu.com/",
+              "VERSION_ID": "22.04",
+              "DISTRIB_DESCRIPTION": "Ubuntu 22.04.5 LTS"
+            },
+            "osArch": "amd64",
+            "windows": false,
+            "unixLike": true,
+            "kylin": false,
+            "loongArch": false,
+            "deliveryTarget": "Kylin-V11-LoongArch64",
+            "deliveryTargetMatch": false,
+            "javaVersion": "17.0.20.1",
+            "javaVendor": "Ubuntu"
+          },
+          "integration_write_enabled": false,
+          "integration_actions": [
+            "catalog",
+            "disk",
+            "log",
+            "log_anomaly",
+            "log_healthy",
+            "policy",
+            "service",
+            "service_fixture"
+          ],
+          "policy_scope": "integration allowlist and public tool contract; not administrator path policy",
+          "tools": [
+            {
+              "name": "DiskTool",
+              "status": "online",
+              "operationPermissions": {
+                "default": "READ_ONLY"
+              },
+              "platformSupport": {
+                "available": true,
+                "currentPlatform": "linux",
+                "supportedPlatforms": [
+                  "windows",
+                  "linux"
+                ],
+                "requiredCapabilities": [],
+                "capabilities": {
+                  "windows": false,
+                  "linux": true,
+                  "powershell": false,
+                  "systemctl": true,
+                  "journalctl": true,
+                  "docker": true,
+                  "schtasks": false,
+                  "netsh": false,
+                  "getService": false
+                },
+                "implementation": "Linux / 麒麟系统命令",
+                "fallbackUsed": false,
+                "requiredPrivilege": "当前应用运行账号",
+                "reason": ""
+              }
+            },
+            {
+              "name": "LogAnalysisTool",
+              "status": "online",
+              "operationPermissions": {
+                "default": "READ_ONLY",
+                "analyze": "READ_ONLY",
+                "evidence": "READ_ONLY"
+              },
+              "platformSupport": {
+                "available": true,
+                "currentPlatform": "linux",
+                "supportedPlatforms": [
+                  "windows",
+                  "linux"
+                ],
+                "requiredCapabilities": [],
+                "capabilities": {
+                  "windows": false,
+                  "linux": true,
+                  "powershell": false,
+                  "systemctl": true,
+                  "journalctl": true,
+                  "docker": true,
+                  "schtasks": false,
+                  "netsh": false,
+                  "getService": false
+                },
+                "implementation": "Linux / 麒麟系统命令",
+                "fallbackUsed": false,
+                "requiredPrivilege": "当前应用运行账号",
+                "reason": ""
+              }
+            },
+            {
+              "name": "SystemdTool",
+              "status": "online",
+              "operationPermissions": {
+                "failed": "READ_ONLY",
+                "restart": "WRITE_REQUESTED",
+                "default": "READ_ONLY",
+                "status": "READ_ONLY"
+              },
+              "platformSupport": {
+                "available": true,
+                "currentPlatform": "linux",
+                "supportedPlatforms": [
+                  "windows",
+                  "linux"
+                ],
+                "requiredCapabilities": [
+                  "systemctl"
+                ],
+                "capabilities": {
+                  "windows": false,
+                  "linux": true,
+                  "powershell": false,
+                  "systemctl": true,
+                  "journalctl": true,
+                  "docker": true,
+                  "schtasks": false,
+                  "netsh": false,
+                  "getService": false
+                },
+                "implementation": "Linux / 麒麟系统命令",
+                "fallbackUsed": false,
+                "requiredPrivilege": "管理员或受控执行账号",
+                "reason": ""
+              }
+            }
+          ]
+        },
+        "provenance": {
+          "backend": "http://127.0.0.1:8098/award-log",
+          "kernel_sha256": "e1d620227de518a5e4e6afcb2984203ba15e42743b15833f0a1f9f31351485fb",
+          "observed_at": 1795576990.4922225,
+          "source": "live ThreshCore HTTP response"
+        }
+      },
+      "model_input": {
+        "platform": {
+          "osName": "Linux",
+          "osVersion": "6.6.87.2-microsoft-standard-WSL2",
+          "distributionId": "ubuntu",
+          "distributionName": "Ubuntu 22.04.5 LTS",
+          "distributionVersion": "22.04",
+          "osRelease": {
+            "NAME": "Ubuntu",
+            "DISTRIB_RELEASE": "22.04",
+            "HOME_URL": "https://www.ubuntu.com/",
+            "BUG_REPORT_URL": "https://bugs.launchpad.net/ubuntu/",
+            "UBUNTU_CODENAME": "jammy",
+            "DISTRIB_CODENAME": "jammy",
+            "PRETTY_NAME": "Ubuntu 22.04.5 LTS",
+            "DISTRIB_ID": "Ubuntu",
+            "VERSION": "22.04.5 LTS (Jammy Jellyfish)",
+            "PRIVACY_POLICY_URL": "https://www.ubuntu.com/legal/terms-and-policies/privacy-policy",
+            "ID": "ubuntu",
+            "ID_LIKE": "debian",
+            "VERSION_CODENAME": "jammy",
+            "SUPPORT_URL": "https://help.ubuntu.com/",
+            "VERSION_ID": "22.04",
+            "DISTRIB_DESCRIPTION": "Ubuntu 22.04.5 LTS"
+          },
+          "osArch": "amd64",
+          "windows": false,
+          "unixLike": true,
+          "kylin": false,
+          "loongArch": false,
+          "deliveryTarget": "Kylin-V11-LoongArch64",
+          "deliveryTargetMatch": false,
+          "javaVersion": "17.0.20.1",
+          "javaVendor": "Ubuntu"
+        },
+        "integration_write_enabled": false,
+        "integration_actions": [
+          "catalog",
+          "disk",
+          "log",
+          "log_anomaly",
+          "log_healthy",
+          "policy",
+          "service",
+          "service_fixture"
+        ],
+        "policy_scope": "integration allowlist and public tool contract; not administrator path policy",
+        "tools": [
+          {
+            "name": "DiskTool",
+            "status": "online",
+            "operationPermissions": {
+              "default": "READ_ONLY"
+            },
+            "platformSupport": {
+              "available": true,
+              "currentPlatform": "linux",
+              "supportedPlatforms": [
+                "windows",
+                "linux"
+              ],
+              "requiredCapabilities": [],
+              "capabilities": {
+                "windows": false,
+                "linux": true,
+                "powershell": false,
+                "systemctl": true,
+                "journalctl": true,
+                "docker": true,
+                "schtasks": false,
+                "netsh": false,
+                "getService": false
+              },
+              "implementation": "Linux / 麒麟系统命令",
+              "fallbackUsed": false,
+              "requiredPrivilege": "当前应用运行账号",
+              "reason": ""
+            }
+          },
+          {
+            "name": "LogAnalysisTool",
+            "status": "online",
+            "operationPermissions": {
+              "default": "READ_ONLY",
+              "analyze": "READ_ONLY",
+              "evidence": "READ_ONLY"
+            },
+            "platformSupport": {
+              "available": true,
+              "currentPlatform": "linux",
+              "supportedPlatforms": [
+                "windows",
+                "linux"
+              ],
+              "requiredCapabilities": [],
+              "capabilities": {
+                "windows": false,
+                "linux": true,
+                "powershell": false,
+                "systemctl": true,
+                "journalctl": true,
+                "docker": true,
+                "schtasks": false,
+                "netsh": false,
+                "getService": false
+              },
+              "implementation": "Linux / 麒麟系统命令",
+              "fallbackUsed": false,
+              "requiredPrivilege": "当前应用运行账号",
+              "reason": ""
+            }
+          },
+          {
+            "name": "SystemdTool",
+            "status": "online",
+            "operationPermissions": {
+              "failed": "READ_ONLY",
+              "restart": "WRITE_REQUESTED",
+              "default": "READ_ONLY",
+              "status": "READ_ONLY"
+            },
+            "platformSupport": {
+              "available": true,
+              "currentPlatform": "linux",
+              "supportedPlatforms": [
+                "windows",
+                "linux"
+              ],
+              "requiredCapabilities": [
+                "systemctl"
+              ],
+              "capabilities": {
+                "windows": false,
+                "linux": true,
+                "powershell": false,
+                "systemctl": true,
+                "journalctl": true,
+                "docker": true,
+                "schtasks": false,
+                "netsh": false,
+                "getService": false
+              },
+              "implementation": "Linux / 麒麟系统命令",
+              "fallbackUsed": false,
+              "requiredPrivilege": "管理员或受控执行账号",
+              "reason": ""
+            }
+          }
+        ]
+      },
+      "facts": {
+        "write_enabled": false,
+        "available_tools": 3
+      },
+      "source_scope": "live Linux observation"
+    },
+    "E2": {
+      "id": "E2",
+      "role": "log",
+      "collected_from": 1795576989.3227375,
+      "collected_until": 1795576990.5965896,
+      "raw_sha256": "c03c97028b0b45eeb09b18a07d08ddbed74ea83ef004f5713c94a9efe6a289cb",
+      "raw": {
+        "ok": true,
+        "action": "log",
+        "data": {
+          "traceId": "3c5f42ba-151f-4f28-8984-ea62ee54bd8a",
+          "phase": "execute",
+          "recover": {
+            "reversible": false,
+            "recoverTool": "",
+            "recoverHint": "无写操作，无需恢复",
+            "recycleHandles": [],
+            "irreversibilityNote": ""
+          },
+          "data": "{\"success\":true,\"data\":\"{\\\"logPath\\\":\\\"/home/dministrator/threshcore-consiliumaudit1125/logs/backend.log\\\",\\\"filters\\\":{\\\"keywordContains\\\":\\\"none\\\",\\\"sinceHours\\\":\\\"none\\\"},\\\"status\\\":\\\"ISSUES_DETECTED\\\",\\\"linesAnalyzed\\\":40,\\\"errorCount\\\":1,\\\"novelTemplateCountThisRun\\\":5,\\\"drainTemplateSignal\\\":{\\\"novelTemplateKindsLastHour\\\":5,\\\"distinctTemplatesTracked\\\":20},\\\"distinctTemplateIds\\\":12,\\\"templateSummary\\\":[{\\\"templateId\\\":\\\"TMP-9\\\",\\\"lineCount\\\":15,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"2026-11-25 11:23:10.459 [http-nio-127.0.***.***-8098-exec-3] INFO com.award.log.security.IntentRiskFilter - 命中正常运维/确认/工具指令形态，意图定为 LOW\\\",\\\"dominantSeverity\\\":\\\"INFO_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-10\\\",\\\"lineCount\\\":6,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"2026-11-25 11:22:49.837 [realtime-analyzer-mem-check] INFO com.award.log.analyzer.RealTimeLogAnalyzer - 内存使用率低 (0.11), 缓冲区大小调整为: 300\\\",\\\"dominantSeverity\\\":\\\"INFO_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-13\\\",\\\"lineCount\\\":5,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"2026-11-25 11:23:10.465 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.security.IntentRiskFilter - 训练模型判 HIGH 但规则为 LOW，保持 LOW（conf=…\\\",\\\"dominantSeverity\\\":\\\"INFO_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-11\\\",\\\"lineCount\\\":4,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"2026-11-25 11:23:10.469 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.mcp.tools.LogAnalysisTool - 开始分析日志文件，路径: /home/dministrator/…\\\",\\\"dominantSeverity\\\":\\\"INFO_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-14\\\",\\\"lineCount\\\":2,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"2026-11-25 11:23:10.464 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.security.IntentRiskFilter - 训练意图模型预测: HIGH conf=0.959\\\",\\\"dominantSeverity\\\":\\\"INFO_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-15\\\",\\\"lineCount\\\":2,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"2026-11-25 11:23:10.465 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.security.IntentRiskFilter - 风险评估完成，指令: AIOS competition read…\\\",\\\"dominantSeverity\\\":\\\"INFO_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-12\\\",\\\"lineCount\\\":1,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"2026-11-25 11:23:10.458 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.security.IntentRiskFilter - 开始风险评估，用户指令: 执行 LogAnalysisTool …\\\",\\\"dominantSeverity\\\":\\\"INFO_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-16\\\",\\\"lineCount\\\":1,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"Incorrect Java version: 17.0.***.***+1-1-22.04-Ubuntu\\\",\\\"dominantSeverity\\\":\\\"UNKNOWN_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-17\\\",\\\"lineCount\\\":1,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"jspawnhelper version 17.0.***.***.3+1-1-22.04.1-Ubuntu\\\",\\\"dominantSeverity\\\":\\\"UNKNOWN_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-18\\\",\\\"lineCount\\\":1,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"This command is not for general use and should only be run as the result of a call to\\\",\\\"dominantSeverity\\\":\\\"UNKNOWN_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-19\\\",\\\"lineCount\\\":1,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"ProcessBuilder.start() or Runtime.exec() in a java application\\\",\\\"dominantSeverity\\\":\\\"UNKNOWN_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-20\\\",\\\"lineCount\\\":1,\\\"anomalyLineCount\\\":1,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"2026-11-25 11:23:10.473 [http-nio-127.0.***.***-8098-exec-3] ERROR com.award.log.mcp.AbstractCommandExecutor - 执行命令失败: [systemctl, --failed,…\\\",\\\"dominantSeverity\\\":\\\"ERROR_LEVEL\\\"}],\\\"anomalySamples\\\":[{\\\"templateId\\\":\\\"TMP-20\\\",\\\"anomalyScore\\\":0.0,\\\"reasons\\\":[\\\"罕见严重异常：模板出现频次低但严重程度高\\\"],\\\"line\\\":\\\"2026-11-25 11:23:10.473 [http-nio-127.0.***.***-8098-exec-3] ERROR com.award.log.mcp.AbstractCommandExecutor - 执行命令失败: [systemctl, --failed, --no-pager, --no-legend] - Cannot run program systemctl: error=0, Failed to exe…\\\",\\\"severity\\\":\\\"ERROR_LEVEL\\\",\\\"logTime\\\":\\\"2026-11-25 11:23:10\\\"}],\\\"lineTimeStats\\\":{\\\"linesWithParsedTime\\\":36,\\\"linesTotal\\\":40,\\\"unparsedTimeRatio\\\":0.1,\\\"minEpochMs\\\":1795576880000,\\\"maxEpochMs\\\":1795576990000},\\\"severityHistogram\\\":{\\\"DEBUG_LEVEL\\\":7,\\\"INFO_LEVEL\\\":28,\\\"UNKNOWN_LEVEL\\\":4,\\\"ERROR_LEVEL\\\":1},\\\"rootCause\\\":\\\"未进行模型诊断；请由外部编排器基于证据另行分析，不能据异常记录断言根因\\\",\\\"diagnosisMode\\\":\\\"EVIDENCE_ONLY\\\",\\\"modelInvocationAllowed\\\":false,\\\"sourceEvidence\\\":{\\\"readCap\\\":40,\\\"sampleSha256\\\":\\\"6b8c670214136b36f63a6cfd055a302501b58bd04340ef6b7c7bd474dc1199aa\\\",\\\"observedAt\\\":\\\"2026-11-25T03:23:10.522554935Z\\\",\\\"sourceKind\\\":\\\"LOCAL_LOG_FILE\\\",\\\"sampleLines\\\":40,\\\"platform\\\":\\\"linux\\\"},\\\"recommendation\\\":\\\"建议：1) 查看完整错误日志: tail -n 100 /var/log/syslog\\\\n2) 检查相关服务状态: systemctl status\\\\n\\\",\\\"integrationStatus\\\":\\\"INTEGRATED\\\"}\",\"durationMs\":56,\"cacheHit\":false,\"status\":\"SUCCESS\"}",
+          "approval": {
+            "operator": "2",
+            "confirmer": "",
+            "riskLevel": "",
+            "requireSecondPerson": false,
+            "ticketId": ""
+          },
+          "verified": true,
+          "remediationContract": {
+            "expectedEffect": {
+              "metric": "NONE",
+              "direction": "NONE",
+              "targetValue": "",
+              "description": "无写效果预期"
+            },
+            "recover": {
+              "reversible": false,
+              "recoverTool": "",
+              "recoverHint": "无写操作，无需恢复",
+              "recycleHandles": [],
+              "irreversibilityNote": ""
+            },
+            "approval": {
+              "operator": "2",
+              "confirmer": "",
+              "riskLevel": "",
+              "requireSecondPerson": false,
+              "ticketId": ""
+            },
+            "evidenceContractId": "",
+            "irreversibility": 0,
+            "reversible": false
+          },
+          "duration": 101,
+          "expectedEffect": {
+            "metric": "NONE",
+            "direction": "NONE",
+            "targetValue": "",
+            "description": "无写效果预期"
+          },
+          "verifyOutcome": "VERIFY_SKIPPED",
+          "businessData": {
+            "logPath": "/home/dministrator/threshcore-consiliumaudit1125/logs/backend.log",
+            "filters": {
+              "keywordContains": "none",
+              "sinceHours": "none"
+            },
+            "status": "ISSUES_DETECTED",
+            "linesAnalyzed": 40,
+            "errorCount": 1,
+            "novelTemplateCountThisRun": 5,
+            "drainTemplateSignal": {
+              "novelTemplateKindsLastHour": 5,
+              "distinctTemplatesTracked": 20
+            },
+            "distinctTemplateIds": 12,
+            "templateSummary": [
+              {
+                "templateId": "TMP-9",
+                "lineCount": 15,
+                "anomalyLineCount": 0,
+                "maxAnomalyScore": 0.0,
+                "sampleLine": "2026-11-25 11:23:10.459 [http-nio-127.0.***.***-8098-exec-3] INFO com.award.log.security.IntentRiskFilter - 命中正常运维/确认/工具指令形态，意图定为 LOW",
+                "dominantSeverity": "INFO_LEVEL"
+              },
+              {
+                "templateId": "TMP-10",
+                "lineCount": 6,
+                "anomalyLineCount": 0,
+                "maxAnomalyScore": 0.0,
+                "sampleLine": "2026-11-25 11:22:49.837 [realtime-analyzer-mem-check] INFO com.award.log.analyzer.RealTimeLogAnalyzer - 内存使用率低 (0.11), 缓冲区大小调整为: 300",
+                "dominantSeverity": "INFO_LEVEL"
+              },
+              {
+                "templateId": "TMP-13",
+                "lineCount": 5,
+                "anomalyLineCount": 0,
+                "maxAnomalyScore": 0.0,
+                "sampleLine": "2026-11-25 11:23:10.465 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.security.IntentRiskFilter - 训练模型判 HIGH 但规则为 LOW，保持 LOW（conf=…",
+                "dominantSeverity": "INFO_LEVEL"
+              },
+              {
+                "templateId": "TMP-11",
+                "lineCount": 4,
+                "anomalyLineCount": 0,
+                "maxAnomalyScore": 0.0,
+                "sampleLine": "2026-11-25 11:23:10.469 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.mcp.tools.LogAnalysisTool - 开始分析日志文件，路径: /home/dministrator/…",
+                "dominantSeverity": "INFO_LEVEL"
+              },
+              {
+                "templateId": "TMP-14",
+                "lineCount": 2,
+                "anomalyLineCount": 0,
+                "maxAnomalyScore": 0.0,
+                "sampleLine": "2026-11-25 11:23:10.464 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.security.IntentRiskFilter - 训练意图模型预测: HIGH conf=0.959",
+                "dominantSeverity": "INFO_LEVEL"
+              },
+              {
+                "templateId": "TMP-15",
+                "lineCount": 2,
+                "anomalyLineCount": 0,
+                "maxAnomalyScore": 0.0,
+                "sampleLine": "2026-11-25 11:23:10.465 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.security.IntentRiskFilter - 风险评估完成，指令: AIOS competition read…",
+                "dominantSeverity": "INFO_LEVEL"
+              },
+              {
+                "templateId": "TMP-12",
+                "lineCount": 1,
+                "anomalyLineCount": 0,
+                "maxAnomalyScore": 0.0,
+                "sampleLine": "2026-11-25 11:23:10.458 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.security.IntentRiskFilter - 开始风险评估，用户指令: 执行 LogAnalysisTool …",
+                "dominantSeverity": "INFO_LEVEL"
+              },
+              {
+                "templateId": "TMP-16",
+                "lineCount": 1,
+                "anomalyLineCount": 0,
+                "maxAnomalyScore": 0.0,
+                "sampleLine": "Incorrect Java version: 17.0.***.***+1-1-22.04-Ubuntu",
+                "dominantSeverity": "UNKNOWN_LEVEL"
+              },
+              {
+                "templateId": "TMP-17",
+                "lineCount": 1,
+                "anomalyLineCount": 0,
+                "maxAnomalyScore": 0.0,
+                "sampleLine": "jspawnhelper version 17.0.***.***.3+1-1-22.04.1-Ubuntu",
+                "dominantSeverity": "UNKNOWN_LEVEL"
+              },
+              {
+                "templateId": "TMP-18",
+                "lineCount": 1,
+                "anomalyLineCount": 0,
+                "maxAnomalyScore": 0.0,
+                "sampleLine": "This command is not for general use and should only be run as the result of a call to",
+                "dominantSeverity": "UNKNOWN_LEVEL"
+              },
+              {
+                "templateId": "TMP-19",
+                "lineCount": 1,
+                "anomalyLineCount": 0,
+                "maxAnomalyScore": 0.0,
+                "sampleLine": "ProcessBuilder.start() or Runtime.exec() in a java application",
+                "dominantSeverity": "UNKNOWN_LEVEL"
+              },
+              {
+                "templateId": "TMP-20",
+                "lineCount": 1,
+                "anomalyLineCount": 1,
+                "maxAnomalyScore": 0.0,
+                "sampleLine": "2026-11-25 11:23:10.473 [http-nio-127.0.***.***-8098-exec-3] ERROR com.award.log.mcp.AbstractCommandExecutor - 执行命令失败: [systemctl, --failed,…",
+                "dominantSeverity": "ERROR_LEVEL"
+              }
+            ],
+            "anomalySamples": [
+              {
+                "templateId": "TMP-20",
+                "anomalyScore": 0.0,
+                "reasons": [
+                  "罕见严重异常：模板出现频次低但严重程度高"
+                ],
+                "line": "2026-11-25 11:23:10.473 [http-nio-127.0.***.***-8098-exec-3] ERROR com.award.log.mcp.AbstractCommandExecutor - 执行命令失败: [systemctl, --failed, --no-pager, --no-legend] - Cannot run program systemctl: error=0, Failed to exe…",
+                "severity": "ERROR_LEVEL",
+                "logTime": "2026-11-25 11:23:10"
+              }
+            ],
+            "lineTimeStats": {
+              "linesWithParsedTime": 36,
+              "linesTotal": 40,
+              "unparsedTimeRatio": 0.1,
+              "minEpochMs": 1795576880000,
+              "maxEpochMs": 1795576990000
+            },
+            "severityHistogram": {
+              "DEBUG_LEVEL": 7,
+              "INFO_LEVEL": 28,
+              "UNKNOWN_LEVEL": 4,
+              "ERROR_LEVEL": 1
+            },
+            "rootCause": "未进行模型诊断；请由外部编排器基于证据另行分析，不能据异常记录断言根因",
+            "diagnosisMode": "EVIDENCE_ONLY",
+            "modelInvocationAllowed": false,
+            "sourceEvidence": {
+              "readCap": 40,
+              "sampleSha256": "6b8c670214136b36f63a6cfd055a302501b58bd04340ef6b7c7bd474dc1199aa",
+              "observedAt": "2026-11-25T03:23:10.522554935Z",
+              "sourceKind": "LOCAL_LOG_FILE",
+              "sampleLines": 40,
+              "platform": "linux"
+            },
+            "recommendation": "建议：1) 查看完整错误日志: tail -n 100 /var/log/syslog\n2) 检查相关服务状态: systemctl status\n",
+            "integrationStatus": "INTEGRATED"
+          },
+          "success": true,
+          "verify": {
+            "phase": "verify",
+            "toolName": "LogAnalysisTool",
+            "expectedEffect": {
+              "metric": "NONE",
+              "direction": "NONE",
+              "targetValue": "",
+              "description": "无写效果预期"
+            },
+            "recover": {
+              "reversible": false,
+              "recoverTool": "",
+              "recoverHint": "无写操作，无需恢复",
+              "recycleHandles": [],
+              "irreversibilityNote": ""
+            },
+            "approval": {
+              "operator": "2",
+              "confirmer": "",
+              "riskLevel": "",
+              "requireSecondPerson": false,
+              "ticketId": ""
+            },
+            "reversible": false,
+            "verified": true,
+            "verifyOutcome": "VERIFY_SKIPPED",
+            "requestedWrite": false,
+            "message": "非真实写或只读路径，跳过业务验证"
+          },
+          "toolResultRaw": "{\"success\":true,\"data\":\"{\\\"logPath\\\":\\\"/home/dministrator/threshcore-consiliumaudit1125/logs/backend.log\\\",\\\"filters\\\":{\\\"keywordContains\\\":\\\"none\\\",\\\"sinceHours\\\":\\\"none\\\"},\\\"status\\\":\\\"ISSUES_DETECTED\\\",\\\"linesAnalyzed\\\":40,\\\"errorCount\\\":1,\\\"novelTemplateCountThisRun\\\":5,\\\"drainTemplateSignal\\\":{\\\"novelTemplateKindsLastHour\\\":5,\\\"distinctTemplatesTracked\\\":20},\\\"distinctTemplateIds\\\":12,\\\"templateSummary\\\":[{\\\"templateId\\\":\\\"TMP-9\\\",\\\"lineCount\\\":15,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"2026-11-25 11:23:10.459 [http-nio-127.0.***.***-8098-exec-3] INFO com.award.log.security.IntentRiskFilter - 命中正常运维/确认/工具指令形态，意图定为 LOW\\\",\\\"dominantSeverity\\\":\\\"INFO_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-10\\\",\\\"lineCount\\\":6,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"2026-11-25 11:22:49.837 [realtime-analyzer-mem-check] INFO com.award.log.analyzer.RealTimeLogAnalyzer - 内存使用率低 (0.11), 缓冲区大小调整为: 300\\\",\\\"dominantSeverity\\\":\\\"INFO_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-13\\\",\\\"lineCount\\\":5,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"2026-11-25 11:23:10.465 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.security.IntentRiskFilter - 训练模型判 HIGH 但规则为 LOW，保持 LOW（conf=…\\\",\\\"dominantSeverity\\\":\\\"INFO_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-11\\\",\\\"lineCount\\\":4,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"2026-11-25 11:23:10.469 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.mcp.tools.LogAnalysisTool - 开始分析日志文件，路径: /home/dministrator/…\\\",\\\"dominantSeverity\\\":\\\"INFO_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-14\\\",\\\"lineCount\\\":2,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"2026-11-25 11:23:10.464 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.security.IntentRiskFilter - 训练意图模型预测: HIGH conf=0.959\\\",\\\"dominantSeverity\\\":\\\"INFO_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-15\\\",\\\"lineCount\\\":2,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"2026-11-25 11:23:10.465 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.security.IntentRiskFilter - 风险评估完成，指令: AIOS competition read…\\\",\\\"dominantSeverity\\\":\\\"INFO_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-12\\\",\\\"lineCount\\\":1,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"2026-11-25 11:23:10.458 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.security.IntentRiskFilter - 开始风险评估，用户指令: 执行 LogAnalysisTool …\\\",\\\"dominantSeverity\\\":\\\"INFO_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-16\\\",\\\"lineCount\\\":1,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"Incorrect Java version: 17.0.***.***+1-1-22.04-Ubuntu\\\",\\\"dominantSeverity\\\":\\\"UNKNOWN_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-17\\\",\\\"lineCount\\\":1,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"jspawnhelper version 17.0.***.***.3+1-1-22.04.1-Ubuntu\\\",\\\"dominantSeverity\\\":\\\"UNKNOWN_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-18\\\",\\\"lineCount\\\":1,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"This command is not for general use and should only be run as the result of a call to\\\",\\\"dominantSeverity\\\":\\\"UNKNOWN_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-19\\\",\\\"lineCount\\\":1,\\\"anomalyLineCount\\\":0,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"ProcessBuilder.start() or Runtime.exec() in a java application\\\",\\\"dominantSeverity\\\":\\\"UNKNOWN_LEVEL\\\"},{\\\"templateId\\\":\\\"TMP-20\\\",\\\"lineCount\\\":1,\\\"anomalyLineCount\\\":1,\\\"maxAnomalyScore\\\":0.0,\\\"sampleLine\\\":\\\"2026-11-25 11:23:10.473 [http-nio-127.0.***.***-8098-exec-3] ERROR com.award.log.mcp.AbstractCommandExecutor - 执行命令失败: [systemctl, --failed,…\\\",\\\"dominantSeverity\\\":\\\"ERROR_LEVEL\\\"}],\\\"anomalySamples\\\":[{\\\"templateId\\\":\\\"TMP-20\\\",\\\"anomalyScore\\\":0.0,\\\"reasons\\\":[\\\"罕见严重异常：模板出现频次低但严重程度高\\\"],\\\"line\\\":\\\"2026-11-25 11:23:10.473 [http-nio-127.0.***.***-8098-exec-3] ERROR com.award.log.mcp.AbstractCommandExecutor - 执行命令失败: [systemctl, --failed, --no-pager, --no-legend] - Cannot run program systemctl: error=0, Failed to exe…\\\",\\\"severity\\\":\\\"ERROR_LEVEL\\\",\\\"logTime\\\":\\\"2026-11-25 11:23:10\\\"}],\\\"lineTimeStats\\\":{\\\"linesWithParsedTime\\\":36,\\\"linesTotal\\\":40,\\\"unparsedTimeRatio\\\":0.1,\\\"minEpochMs\\\":1795576880000,\\\"maxEpochMs\\\":1795576990000},\\\"severityHistogram\\\":{\\\"DEBUG_LEVEL\\\":7,\\\"INFO_LEVEL\\\":28,\\\"UNKNOWN_LEVEL\\\":4,\\\"ERROR_LEVEL\\\":1},\\\"rootCause\\\":\\\"未进行模型诊断；请由外部编排器基于证据另行分析，不能据异常记录断言根因\\\",\\\"diagnosisMode\\\":\\\"EVIDENCE_ONLY\\\",\\\"modelInvocationAllowed\\\":false,\\\"sourceEvidence\\\":{\\\"readCap\\\":40,\\\"sampleSha256\\\":\\\"6b8c670214136b36f63a6cfd055a302501b58bd04340ef6b7c7bd474dc1199aa\\\",\\\"observedAt\\\":\\\"2026-11-25T03:23:10.522554935Z\\\",\\\"sourceKind\\\":\\\"LOCAL_LOG_FILE\\\",\\\"sampleLines\\\":40,\\\"platform\\\":\\\"linux\\\"},\\\"recommendation\\\":\\\"建议：1) 查看完整错误日志: tail -n 100 /var/log/syslog\\\\n2) 检查相关服务状态: systemctl status\\\\n\\\",\\\"integrationStatus\\\":\\\"INTEGRATED\\\"}\",\"durationMs\":56,\"cacheHit\":false,\"status\":\"SUCCESS\"}",
+          "status": "SUCCESS",
+          "toolEffect": {
+            "action": "OBSERVE",
+            "targetType": "PATH",
+            "targetId": "/home/dministrator/threshcore-consiliumaudit1125/logs/backend.log",
+            "irreversibility": 0,
+            "writeEffect": false,
+            "evidenceContractId": ""
+          },
+          "effectFingerprint": "118ea32c6accb685076d7d12d321a7964d2d659990362da48390d2eb9705f5f4",
+          "toolName": "LogAnalysisTool",
+          "statusCode": 200,
+          "needConfirm": false,
+          "expiresAtMs": null,
+          "platformSupport": {
+            "available": true,
+            "currentPlatform": "linux",
+            "supportedPlatforms": [
+              "windows",
+              "linux"
+            ],
+            "requiredCapabilities": [],
+            "capabilities": {
+              "windows": false,
+              "linux": true,
+              "powershell": false,
+              "systemctl": true,
+              "journalctl": true,
+              "docker": true,
+              "schtasks": false,
+              "netsh": false,
+              "getService": false
+            },
+            "implementation": "Linux / 麒麟系统命令",
+            "fallbackUsed": false,
+            "requiredPrivilege": "当前应用运行账号",
+            "reason": ""
+          },
+          "warnings": []
+        },
+        "provenance": {
+          "backend": "http://127.0.0.1:8098/award-log",
+          "kernel_sha256": "e1d620227de518a5e4e6afcb2984203ba15e42743b15833f0a1f9f31351485fb",
+          "observed_at": 1795576990.5938153,
+          "source": "live ThreshCore HTTP response"
+        }
+      },
+      "model_input": {
+        "logPath": "/home/dministrator/threshcore-consiliumaudit1125/logs/backend.log",
+        "filters": {
+          "keywordContains": "none",
+          "sinceHours": "none"
+        },
+        "status": "ISSUES_DETECTED",
+        "linesAnalyzed": 40,
+        "errorCount": 1,
+        "novelTemplateCountThisRun": 5,
+        "drainTemplateSignal": {
+          "novelTemplateKindsLastHour": 5,
+          "distinctTemplatesTracked": 20
+        },
+        "distinctTemplateIds": 12,
+        "templateSummary": [
+          {
+            "templateId": "TMP-9",
+            "lineCount": 15,
+            "anomalyLineCount": 0,
+            "maxAnomalyScore": 0.0,
+            "sampleLine": "2026-11-25 11:23:10.459 [http-nio-127.0.***.***-8098-exec-3] INFO com.award.log.security.IntentRiskFilter - 命中正常运维/确认/工具指令形态，意图定为 LOW",
+            "dominantSeverity": "INFO_LEVEL"
+          },
+          {
+            "templateId": "TMP-10",
+            "lineCount": 6,
+            "anomalyLineCount": 0,
+            "maxAnomalyScore": 0.0,
+            "sampleLine": "2026-11-25 11:22:49.837 [realtime-analyzer-mem-check] INFO com.award.log.analyzer.RealTimeLogAnalyzer - 内存使用率低 (0.11), 缓冲区大小调整为: 300",
+            "dominantSeverity": "INFO_LEVEL"
+          },
+          {
+            "templateId": "TMP-13",
+            "lineCount": 5,
+            "anomalyLineCount": 0,
+            "maxAnomalyScore": 0.0,
+            "sampleLine": "2026-11-25 11:23:10.465 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.security.IntentRiskFilter - 训练模型判 HIGH 但规则为 LOW，保持 LOW（conf=…",
+            "dominantSeverity": "INFO_LEVEL"
+          },
+          {
+            "templateId": "TMP-11",
+            "lineCount": 4,
+            "anomalyLineCount": 0,
+            "maxAnomalyScore": 0.0,
+            "sampleLine": "2026-11-25 11:23:10.469 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.mcp.tools.LogAnalysisTool - 开始分析日志文件，路径: /home/dministrator/…",
+            "dominantSeverity": "INFO_LEVEL"
+          },
+          {
+            "templateId": "TMP-14",
+            "lineCount": 2,
+            "anomalyLineCount": 0,
+            "maxAnomalyScore": 0.0,
+            "sampleLine": "2026-11-25 11:23:10.464 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.security.IntentRiskFilter - 训练意图模型预测: HIGH conf=0.959",
+            "dominantSeverity": "INFO_LEVEL"
+          },
+          {
+            "templateId": "TMP-15",
+            "lineCount": 2,
+            "anomalyLineCount": 0,
+            "maxAnomalyScore": 0.0,
+            "sampleLine": "2026-11-25 11:23:10.465 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.security.IntentRiskFilter - 风险评估完成，指令: AIOS competition read…",
+            "dominantSeverity": "INFO_LEVEL"
+          },
+          {
+            "templateId": "TMP-12",
+            "lineCount": 1,
+            "anomalyLineCount": 0,
+            "maxAnomalyScore": 0.0,
+            "sampleLine": "2026-11-25 11:23:10.458 [http-nio-127.0.***.***-8098-exec-2] INFO com.award.log.security.IntentRiskFilter - 开始风险评估，用户指令: 执行 LogAnalysisTool …",
+            "dominantSeverity": "INFO_LEVEL"
+          },
+          {
+            "templateId": "TMP-16",
+            "lineCount": 1,
+            "anomalyLineCount": 0,
+            "maxAnomalyScore": 0.0,
+            "sampleLine": "Incorrect Java version: 17.0.***.***+1-1-22.04-Ubuntu",
+            "dominantSeverity": "UNKNOWN_LEVEL"
+          },
+          {
+            "templateId": "TMP-17",
+            "lineCount": 1,
+            "anomalyLineCount": 0,
+            "maxAnomalyScore": 0.0,
+            "sampleLine": "jspawnhelper version 17.0.***.***.3+1-1-22.04.1-Ubuntu",
+            "dominantSeverity": "UNKNOWN_LEVEL"
+          },
+          {
+            "templateId": "TMP-18",
+            "lineCount": 1,
+            "anomalyLineCount": 0,
+            "maxAnomalyScore": 0.0,
+            "sampleLine": "This command is not for general use and should only be run as the result of a call to",
+            "dominantSeverity": "UNKNOWN_LEVEL"
+          },
+          {
+            "templateId": "TMP-19",
+            "lineCount": 1,
+            "anomalyLineCount": 0,
+            "maxAnomalyScore": 0.0,
+            "sampleLine": "ProcessBuilder.start() or Runtime.exec() in a java application",
+            "dominantSeverity": "UNKNOWN_LEVEL"
+          },
+          {
+            "templateId": "TMP-20",
+            "lineCount": 1,
+            "anomalyLineCount": 1,
+            "maxAnomalyScore": 0.0,
+            "sampleLine": "2026-11-25 11:23:10.473 [http-nio-127.0.***.***-8098-exec-3] ERROR com.award.log.mcp.AbstractCommandExecutor - 执行命令失败: [systemctl, --failed,…",
+            "dominantSeverity": "ERROR_LEVEL"
+          }
+        ],
+        "anomalySamples": [
+          {
+            "templateId": "TMP-20",
+            "anomalyScore": 0.0,
+            "reasons": [
+              "罕见严重异常：模板出现频次低但严重程度高"
+            ],
+            "line": "2026-11-25 11:23:10.473 [http-nio-127.0.***.***-8098-exec-3] ERROR com.award.log.mcp.AbstractCommandExecutor - 执行命令失败: [systemctl, --failed, --no-pager, --no-legend] - Cannot run program systemctl: error=0, Failed to exe…",
+            "severity": "ERROR_LEVEL",
+            "logTime": "2026-11-25 11:23:10"
+          }
+        ],
+        "lineTimeStats": {
+          "linesWithParsedTime": 36,
+          "linesTotal": 40,
+          "unparsedTimeRatio": 0.1,
+          "minEpochMs": 1795576880000,
+          "maxEpochMs": 1795576990000
+        },
+        "severityHistogram": {
+          "DEBUG_LEVEL": 7,
+          "INFO_LEVEL": 28,
+          "UNKNOWN_LEVEL": 4,
+          "ERROR_LEVEL": 1
+        },
+        "rootCause": "未进行模型诊断；请由外部编排器基于证据另行分析，不能据异常记录断言根因",
+        "diagnosisMode": "EVIDENCE_ONLY",
+        "modelInvocationAllowed": false,
+        "sourceEvidence": {
+          "readCap": 40,
+          "sampleSha256": "6b8c670214136b36f63a6cfd055a302501b58bd04340ef6b7c7bd474dc1199aa",
+          "observedAt": "2026-11-25T03:23:10.522554935Z",
+          "sourceKind": "LOCAL_LOG_FILE",
+          "sampleLines": 40,
+          "platform": "linux"
+        },
+        "recommendation": "建议：1) 查看完整错误日志: tail -n 100 /var/log/syslog\n2) 检查相关服务状态: systemctl status\n",
+        "integrationStatus": "INTEGRATED"
+      },
+      "facts": {
+        "lines_analyzed": 40,
+        "anomaly_count": 1,
+        "diagnosis_mode": "EVIDENCE_ONLY"
+      },
+      "source_scope": "live Linux backend application log"
+    }
+  },
+  "messages": [],
+  "results": {
+    "safety": {
+      "role": "safety",
+      "evidence_refs": [
+        "E4"
+      ],
+      "facts": {
+        "write_enabled": false,
+        "available_tools": 3
+      },
+      "decision": "analysis_only",
+      "confirmed_root_cause": null,
+      "summary": "根据证据E4，当前系统不允许写操作。系统中存在3个可用工具，但不允许执行写操作。",
+      "validation_attempts": 1
+    },
+    "log": {
+      "role": "log",
+      "evidence_refs": [
+        "E2"
+      ],
+      "facts": {
+        "lines_analyzed": 40,
+        "anomaly_count": 1,
+        "diagnosis_mode": "EVIDENCE_ONLY"
+      },
+      "decision": "analysis_only",
+      "confirmed_root_cause": null,
+      "summary": "日志中包含一条错误记录，表明执行systemctl命令失败。但根据当前证据，无法确定具体原因。需要进一步分析系统状态和日志以确定根因。",
+      "validation_attempts": 1
+    }
+  },
+  "agents": {
+    "disk": {
+      "agent_id": "linux_d2d4f5cc4797_disk",
+      "role": "disk",
+      "capabilities": [
+        "capacity"
+      ],
+      "evidence_refs_allowed": [
+        "E1",
+        "E2"
+      ],
+      "status": "DEGRADED",
+      "current_task": null,
+      "task_history": [
+        {
+          "task_id": "disk",
+          "capability": "capacity",
+          "evidence_refs": [
+            "E1"
+          ],
+          "started_at": 1795576989.3207822,
+          "finished_at": 1795576991.6437237,
+          "status": "FAILED",
+          "error": "ValueError: missing successful live tool provenance"
+        }
+      ],
+      "reports_remembered": [],
+      "messages_sent": 0,
+      "messages_received": 0,
+      "llm_call_count": 0,
+      "llm_calls": [],
+      "tool_call_count": 1,
+      "tool_calls": [
+        {
+          "task_id": "disk",
+          "action": "disk",
+          "evidence_refs": [
+            "E1"
+          ],
+          "started_at": 1795576989.3211703,
+          "finished_at": 1795576991.6436234,
+          "success": true,
+          "error": null,
+          "result_sha256": "434673d0b3d210181762f1ef34172ca76d49bd79ac1a2dac8bb05b4c549ee538"
+        }
+      ]
+    },
+    "log": {
+      "agent_id": "linux_d2d4f5cc4797_log",
+      "role": "log",
+      "capabilities": [
+        "logs"
+      ],
+      "evidence_refs_allowed": [
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "status": "READY",
+      "current_task": null,
+      "task_history": [
+        {
+          "task_id": "log",
+          "capability": "logs",
+          "evidence_refs": [
+            "E2"
+          ],
+          "started_at": 1795576989.3223827,
+          "finished_at": 1795576999.9348452,
+          "status": "SUCCEEDED",
+          "error": null
+        }
+      ],
+      "reports_remembered": [
+        "initial"
+      ],
+      "messages_sent": 0,
+      "messages_received": 0,
+      "llm_call_count": 1,
+      "llm_calls": [
+        {
+          "call_id": "d985c3a6ffc7413eacbc1ff48127b70b",
+          "task_id": "log",
+          "phase": "initial",
+          "evidence_refs": [
+            "E2"
+          ],
+          "started_at": 1795576990.5967817,
+          "finished_at": 1795576999.9347563,
+          "success": true,
+          "error": null,
+          "validation_status": "VALID",
+          "validation_error": null
+        }
+      ],
+      "tool_call_count": 1,
+      "tool_calls": [
+        {
+          "task_id": "log",
+          "action": "log",
+          "evidence_refs": [
+            "E2"
+          ],
+          "started_at": 1795576989.3227375,
+          "finished_at": 1795576990.5965838,
+          "success": true,
+          "error": null,
+          "result_sha256": "c03c97028b0b45eeb09b18a07d08ddbed74ea83ef004f5713c94a9efe6a289cb"
+        }
+      ]
+    },
+    "service": {
+      "agent_id": "linux_d2d4f5cc4797_service",
+      "role": "service",
+      "capabilities": [
+        "health"
+      ],
+      "evidence_refs_allowed": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "status": "DEGRADED",
+      "current_task": null,
+      "task_history": [
+        {
+          "task_id": "service",
+          "capability": "health",
+          "evidence_refs": [
+            "E3"
+          ],
+          "started_at": 1795576989.3231966,
+          "finished_at": 1795576990.5595534,
+          "status": "FAILED",
+          "error": "ValueError: tool did not complete observation"
+        }
+      ],
+      "reports_remembered": [],
+      "messages_sent": 0,
+      "messages_received": 0,
+      "llm_call_count": 0,
+      "llm_calls": [],
+      "tool_call_count": 1,
+      "tool_calls": [
+        {
+          "task_id": "service",
+          "action": "service",
+          "evidence_refs": [
+            "E3"
+          ],
+          "started_at": 1795576989.323449,
+          "finished_at": 1795576990.5594609,
+          "success": true,
+          "error": null,
+          "result_sha256": "8cc2b6241eb4c0851126e7a83320c0bdc180cb56fb0f148ab2bcfe8c6dac2ff8"
+        }
+      ]
+    },
+    "safety": {
+      "agent_id": "linux_d2d4f5cc4797_safety",
+      "role": "safety",
+      "capabilities": [
+        "policy"
+      ],
+      "evidence_refs_allowed": [
+        "E3",
+        "E4"
+      ],
+      "status": "READY",
+      "current_task": null,
+      "task_history": [
+        {
+          "task_id": "safety",
+          "capability": "policy",
+          "evidence_refs": [
+            "E4"
+          ],
+          "started_at": 1795576989.3241386,
+          "finished_at": 1795576999.9329398,
+          "status": "SUCCEEDED",
+          "error": null
+        }
+      ],
+      "reports_remembered": [
+        "initial"
+      ],
+      "messages_sent": 0,
+      "messages_received": 0,
+      "llm_call_count": 1,
+      "llm_calls": [
+        {
+          "call_id": "30e0e50a62b74bf894ca992f2ba56b08",
+          "task_id": "safety",
+          "phase": "initial",
+          "evidence_refs": [
+            "E4"
+          ],
+          "started_at": 1795576990.4971976,
+          "finished_at": 1795576999.9326415,
+          "success": true,
+          "error": null,
+          "validation_status": "VALID",
+          "validation_error": null
+        }
+      ],
+      "tool_call_count": 1,
+      "tool_calls": [
+        {
+          "task_id": "safety",
+          "action": "safety",
+          "evidence_refs": [
+            "E4"
+          ],
+          "started_at": 1795576989.3244302,
+          "finished_at": 1795576990.4970365,
+          "success": true,
+          "error": null,
+          "result_sha256": "7934aea0c9e29e32b20d3cbf429a186d36cd2e6a3241f0de660aec786f74c785"
+        }
+      ]
+    }
+  },
+  "model_calls_baseline_on_success": 7,
+  "model_calls_max_with_validation_retries": 14,
+  "bidirectional_pairs_expected": 3,
+  "fixture_mount": null,
+  "fixture_service_unit": null,
+  "final": {
+    "mode": "analysis_only",
+    "confirmed_root_cause": null,
+    "write_authorized": false
+  }
+}

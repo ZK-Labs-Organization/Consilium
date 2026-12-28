@@ -1,0 +1,469 @@
+{
+  "status": "failed",
+  "started_at": 1795765481.0866761,
+  "finished_at": 1795765482.5547743,
+  "kernel_identity": {
+    "integration": "threshcore-readonly-v2-evidence",
+    "kernel": "AIOS",
+    "code_sha256": "c73122e69990c7a7cea975eb14aff5359f463a2d707ab2e76626cda8f596621a",
+    "tools": [
+      "threshcore/read_only"
+    ],
+    "actions": [
+      "catalog",
+      "disk",
+      "log",
+      "log_anomaly",
+      "log_healthy",
+      "policy",
+      "service",
+      "service_fixture"
+    ],
+    "backend": "http://127.0.0.1:8098/award-log",
+    "model_endpoint": "http://172.23.0.1:11435",
+    "tool_queue_workers": 4,
+    "tool_dispatch": "local read-only workers over AIOS tool queue",
+    "agent_factory": {
+      "enabled": true,
+      "executor": "ProcessPoolExecutor",
+      "max_workers": 8,
+      "registered_agents": [
+        "consilium/disk",
+        "consilium/log",
+        "consilium/service",
+        "consilium/safety"
+      ]
+    },
+    "write_enabled": false,
+    "role_acl_enabled": true,
+    "role_action_allowlist": {
+      "disk": [
+        "disk"
+      ],
+      "log": [
+        "log",
+        "log_anomaly",
+        "log_healthy"
+      ],
+      "service": [
+        "service",
+        "service_fixture"
+      ],
+      "safety": [
+        "policy"
+      ]
+    }
+  },
+  "workers": 4,
+  "scope": "live Linux read-only evidence collaboration",
+  "business_dag_owner": "Python application",
+  "model_route": "AIOS LLM syscalls",
+  "tool_route": "Cerebrum -> AIOS tool syscall -> Adapter -> Linux ThreshCore",
+  "states": {
+    "disk": "FAILED",
+    "log": "FAILED",
+    "service": "FAILED",
+    "safety": "FAILED",
+    "disk_to_log": "BLOCKED",
+    "log_to_service": "BLOCKED",
+    "service_to_safety": "BLOCKED",
+    "summary": "BLOCKED"
+  },
+  "events": [
+    {
+      "time": 1795765481.0875654,
+      "event": "ROUTE",
+      "task": "disk",
+      "capability": "capacity",
+      "candidates": [
+        {
+          "agent_id": "linux_954be56fa579_disk",
+          "role": "disk",
+          "busy": false,
+          "completed_tasks": 0
+        }
+      ],
+      "selected": "linux_954be56fa579_disk",
+      "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+    },
+    {
+      "time": 1795765481.0876956,
+      "event": "START",
+      "task": "disk",
+      "agent": "disk",
+      "agent_id": "linux_954be56fa579_disk",
+      "phase": "initial",
+      "capability": "capacity",
+      "evidence_refs": [
+        "E1"
+      ],
+      "dependencies": []
+    },
+    {
+      "time": 1795765481.0888526,
+      "event": "ROUTE",
+      "task": "log",
+      "capability": "logs",
+      "candidates": [
+        {
+          "agent_id": "linux_954be56fa579_log",
+          "role": "log",
+          "busy": false,
+          "completed_tasks": 0
+        }
+      ],
+      "selected": "linux_954be56fa579_log",
+      "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+    },
+    {
+      "time": 1795765481.0890207,
+      "event": "START",
+      "task": "log",
+      "agent": "log",
+      "agent_id": "linux_954be56fa579_log",
+      "phase": "initial",
+      "capability": "logs",
+      "evidence_refs": [
+        "E2"
+      ],
+      "dependencies": []
+    },
+    {
+      "time": 1795765481.0901177,
+      "event": "ROUTE",
+      "task": "service",
+      "capability": "health",
+      "candidates": [
+        {
+          "agent_id": "linux_954be56fa579_service",
+          "role": "service",
+          "busy": false,
+          "completed_tasks": 0
+        }
+      ],
+      "selected": "linux_954be56fa579_service",
+      "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+    },
+    {
+      "time": 1795765481.090281,
+      "event": "START",
+      "task": "service",
+      "agent": "service",
+      "agent_id": "linux_954be56fa579_service",
+      "phase": "initial",
+      "capability": "health",
+      "evidence_refs": [
+        "E3"
+      ],
+      "dependencies": []
+    },
+    {
+      "time": 1795765481.091622,
+      "event": "ROUTE",
+      "task": "safety",
+      "capability": "policy",
+      "candidates": [
+        {
+          "agent_id": "linux_954be56fa579_safety",
+          "role": "safety",
+          "busy": false,
+          "completed_tasks": 0
+        }
+      ],
+      "selected": "linux_954be56fa579_safety",
+      "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+    },
+    {
+      "time": 1795765481.0917826,
+      "event": "START",
+      "task": "safety",
+      "agent": "safety",
+      "agent_id": "linux_954be56fa579_safety",
+      "phase": "initial",
+      "capability": "policy",
+      "evidence_refs": [
+        "E4"
+      ],
+      "dependencies": []
+    },
+    {
+      "time": 1795765482.3500235,
+      "event": "FAILED",
+      "task": "safety",
+      "error": "RuntimeError: AIOS Agent Factory returned an invalid tool envelope"
+    },
+    {
+      "time": 1795765482.3500361,
+      "event": "BLOCKED",
+      "task": "service_to_safety",
+      "dependencies": [
+        "service",
+        "safety"
+      ]
+    },
+    {
+      "time": 1795765482.3500378,
+      "event": "BLOCKED",
+      "task": "summary",
+      "dependencies": [
+        "disk",
+        "log",
+        "service",
+        "safety",
+        "disk_to_log",
+        "log_to_service",
+        "service_to_safety"
+      ]
+    },
+    {
+      "time": 1795765482.552835,
+      "event": "FAILED",
+      "task": "disk",
+      "error": "RuntimeError: AIOS Agent Factory returned an invalid tool envelope"
+    },
+    {
+      "time": 1795765482.5528443,
+      "event": "BLOCKED",
+      "task": "disk_to_log",
+      "dependencies": [
+        "disk",
+        "log"
+      ]
+    },
+    {
+      "time": 1795765482.5536823,
+      "event": "FAILED",
+      "task": "log",
+      "error": "RuntimeError: AIOS Agent Factory returned an invalid tool envelope"
+    },
+    {
+      "time": 1795765482.5536888,
+      "event": "BLOCKED",
+      "task": "log_to_service",
+      "dependencies": [
+        "log",
+        "service"
+      ]
+    },
+    {
+      "time": 1795765482.5545635,
+      "event": "FAILED",
+      "task": "service",
+      "error": "RuntimeError: AIOS Agent Factory returned an invalid tool envelope"
+    }
+  ],
+  "evidence": {},
+  "messages": [],
+  "results": {},
+  "agents": {
+    "disk": {
+      "agent_id": "linux_954be56fa579_disk",
+      "role": "disk",
+      "capabilities": [
+        "capacity"
+      ],
+      "evidence_refs_allowed": [
+        "E1",
+        "E2"
+      ],
+      "status": "DEGRADED",
+      "current_task": null,
+      "task_history": [
+        {
+          "task_id": "disk",
+          "capability": "capacity",
+          "evidence_refs": [
+            "E1"
+          ],
+          "started_at": 1795765481.0876353,
+          "finished_at": 1795765482.552757,
+          "status": "FAILED",
+          "error": "RuntimeError: AIOS Agent Factory returned an invalid tool envelope"
+        }
+      ],
+      "reports_remembered": [],
+      "messages_sent": 0,
+      "messages_received": 0,
+      "llm_call_count": 0,
+      "llm_calls": [],
+      "tool_call_count": 1,
+      "tool_calls": [
+        {
+          "task_id": "disk",
+          "action": "disk",
+          "evidence_refs": [
+            "E1"
+          ],
+          "started_at": 1795765481.0880568,
+          "finished_at": 1795765482.552517,
+          "success": false,
+          "error": "RuntimeError: AIOS Agent Factory returned an invalid tool envelope",
+          "result_sha256": null,
+          "aios_agent_execution_id": null,
+          "aios_agent_process_id": null
+        }
+      ],
+      "process_id": 23765
+    },
+    "log": {
+      "agent_id": "linux_954be56fa579_log",
+      "role": "log",
+      "capabilities": [
+        "logs"
+      ],
+      "evidence_refs_allowed": [
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "status": "DEGRADED",
+      "current_task": null,
+      "task_history": [
+        {
+          "task_id": "log",
+          "capability": "logs",
+          "evidence_refs": [
+            "E2"
+          ],
+          "started_at": 1795765481.0889494,
+          "finished_at": 1795765482.5536036,
+          "status": "FAILED",
+          "error": "RuntimeError: AIOS Agent Factory returned an invalid tool envelope"
+        }
+      ],
+      "reports_remembered": [],
+      "messages_sent": 0,
+      "messages_received": 0,
+      "llm_call_count": 0,
+      "llm_calls": [],
+      "tool_call_count": 1,
+      "tool_calls": [
+        {
+          "task_id": "log",
+          "action": "log",
+          "evidence_refs": [
+            "E2"
+          ],
+          "started_at": 1795765481.0892816,
+          "finished_at": 1795765482.5533907,
+          "success": false,
+          "error": "RuntimeError: AIOS Agent Factory returned an invalid tool envelope",
+          "result_sha256": null,
+          "aios_agent_execution_id": null,
+          "aios_agent_process_id": null
+        }
+      ],
+      "process_id": 23766
+    },
+    "service": {
+      "agent_id": "linux_954be56fa579_service",
+      "role": "service",
+      "capabilities": [
+        "health"
+      ],
+      "evidence_refs_allowed": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "status": "DEGRADED",
+      "current_task": null,
+      "task_history": [
+        {
+          "task_id": "service",
+          "capability": "health",
+          "evidence_refs": [
+            "E3"
+          ],
+          "started_at": 1795765481.0901988,
+          "finished_at": 1795765482.5544949,
+          "status": "FAILED",
+          "error": "RuntimeError: AIOS Agent Factory returned an invalid tool envelope"
+        }
+      ],
+      "reports_remembered": [],
+      "messages_sent": 0,
+      "messages_received": 0,
+      "llm_call_count": 0,
+      "llm_calls": [],
+      "tool_call_count": 1,
+      "tool_calls": [
+        {
+          "task_id": "service",
+          "action": "service",
+          "evidence_refs": [
+            "E3"
+          ],
+          "started_at": 1795765481.0906134,
+          "finished_at": 1795765482.5542955,
+          "success": false,
+          "error": "RuntimeError: AIOS Agent Factory returned an invalid tool envelope",
+          "result_sha256": null,
+          "aios_agent_execution_id": null,
+          "aios_agent_process_id": null
+        }
+      ],
+      "process_id": 23767
+    },
+    "safety": {
+      "agent_id": "linux_954be56fa579_safety",
+      "role": "safety",
+      "capabilities": [
+        "policy"
+      ],
+      "evidence_refs_allowed": [
+        "E3",
+        "E4"
+      ],
+      "status": "DEGRADED",
+      "current_task": null,
+      "task_history": [
+        {
+          "task_id": "safety",
+          "capability": "policy",
+          "evidence_refs": [
+            "E4"
+          ],
+          "started_at": 1795765481.0917077,
+          "finished_at": 1795765482.349948,
+          "status": "FAILED",
+          "error": "RuntimeError: AIOS Agent Factory returned an invalid tool envelope"
+        }
+      ],
+      "reports_remembered": [],
+      "messages_sent": 0,
+      "messages_received": 0,
+      "llm_call_count": 0,
+      "llm_calls": [],
+      "tool_call_count": 1,
+      "tool_calls": [
+        {
+          "task_id": "safety",
+          "action": "safety",
+          "evidence_refs": [
+            "E4"
+          ],
+          "started_at": 1795765481.0920763,
+          "finished_at": 1795765482.349683,
+          "success": false,
+          "error": "RuntimeError: AIOS Agent Factory returned an invalid tool envelope",
+          "result_sha256": null,
+          "aios_agent_execution_id": null,
+          "aios_agent_process_id": null
+        }
+      ],
+      "process_id": 23768
+    }
+  },
+  "model_calls_baseline_on_success": 7,
+  "model_calls_max_with_validation_retries": 14,
+  "bidirectional_pairs_expected": 3,
+  "fixture_mount": null,
+  "fixture_service_unit": null,
+  "final": {
+    "mode": "analysis_only",
+    "confirmed_root_cause": null,
+    "write_authorized": false
+  }
+}

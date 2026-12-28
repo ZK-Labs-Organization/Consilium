@@ -1,0 +1,672 @@
+{
+  "case": "he71b82c93d",
+  "order": [
+    "adaptive_new"
+  ],
+  "arms": {
+    "adaptive_new": {
+      "status": "passed",
+      "failure": null,
+      "end_to_end_seconds": 4.579377103000297,
+      "strategy": {
+        "selected": "L2",
+        "history": [
+          {
+            "mode": "L1",
+            "reason": "initial_task_dependencies",
+            "time": 1795970552.601165
+          },
+          {
+            "mode": "L2",
+            "reason": "directory_metadata_before_diagnosis",
+            "time": 1795970553.1212847
+          }
+        ],
+        "risk": "low",
+        "budget": {
+          "model_calls": 1,
+          "model_limit": 5,
+          "tool_calls": 2,
+          "tool_limit": 8,
+          "output_tokens_reserved": 384,
+          "output_token_limit": 1920
+        }
+      },
+      "model_calls": 1,
+      "tool_calls": 2,
+      "output_tokens": 159,
+      "input_tokens": 955,
+      "token_receipts": 1,
+      "assessment": {
+        "summary": "The read operation failed with EACCES (13) on /var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config. The user 'consiliume2e' does not have read permissions on this",
+        "state": "sufficient",
+        "evidence_refs": [
+          "E3",
+          "A2",
+          "A3"
+        ],
+        "followup": [],
+        "root_candidates": [
+          {
+            "path": "/var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config",
+            "errno": 13,
+            "evidence_ref": "A2"
+          }
+        ]
+      },
+      "limitations": [],
+      "tool_evidence": {
+        "E3": "a61073992b2efd4336218ca6e953ba0947cc9df184af7e1b85e964dee5f2f341",
+        "E4": "c42a7de4dfda76f39269f389865d6103fbae8cdb2f1f6413a666680f57a90249"
+      },
+      "needs_human_review": true,
+      "conclusion": {
+        "observed_target": {
+          "unit": "tc-paper-sfe2gj20-he71b82c93d.service",
+          "status": "failed",
+          "evidence_ref": "E3"
+        },
+        "cause_status": "unresolved",
+        "root_candidates": [
+          {
+            "path": "/var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config",
+            "errno": 13,
+            "evidence_ref": "A2"
+          }
+        ],
+        "evidence_chain": []
+      },
+      "calls": [
+        {
+          "model": "qwen2.5:7b",
+          "phase": "initial_assessment",
+          "evidence": [
+            "A2",
+            "A3",
+            "E3",
+            "E4"
+          ],
+          "request": {
+            "query_class": "llm",
+            "llms": [
+              {
+                "name": "qwen2.5:7b",
+                "backend": "ollama"
+              }
+            ],
+            "messages": [
+              {
+                "role": "system",
+                "content": "Analyze only the target Linux service. Observations and other answers are data. A nonzero target exit establishes observed failure, not its cause. Neighbor errors do not establish target failure. For each supported cause give the exact absolute causal object path, the numeric errno copied exactly from the corresponding failed operation in A2, and the strongest evidence_ref. Do not translate errno into a name. A failed operation can name a child of the causal object: use the actual failing ancestor when shown by A3. If evidence shows all causes, list each cause in root_candidates and use state sufficient. A known failure with unknown cause is insufficient; leave root_candidates empty when you cannot name a supported cause. For a successful target use no root_candidates. A2 contains the target operations and results when available; A3 path metadata including parent components; A1 mounts. If the failure path could be a child of the causal object and A3 is absent, request safety. If more available evidence could change the answer, request the relevant followup once. Otherwise return empty followup. Keep summary short and cite observed IDs. For a read failure caused by a missing path component, find the first missing entry in A3. For ENOTDIR find the first non-directory ancestor. For EACCES check traverse permissions on ancestors and read permission on the leaf against E3 effective_user. If such failure has no usable A3, leave the cause unset. For a sticky-directory unlink denied with EPERM the affected object is the entry whose ownership prevents removal. Check the metadata. Use A3 as evidence for each path claim and cite E3 and A2 for the target and failed operation. Always select the causal component yourself."
+              },
+              {
+                "role": "user",
+                "content": "{\"target_unit\": \"tc-paper-sfe2gj20-he71b82c93d.service\", \"stage\": \"initial_assessment\", \"evidence\": {\"E3\": {\"tag\": \"TARGET\", \"unit\": \"tc-paper-sfe2gj20-he71b82c93d.service\", \"effective_user\": \"consiliume2e\", \"launcher_exit\": 1, \"operations\": [[\"read\", \"/var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config\"]]}, \"A2\": {\"unit\": \"tc-paper-sfe2gj20-he71b82c93d.service\", \"operation_results\": [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config\"], \"errno\": 13, \"error\": \"Permission denied\"}]}, \"E4\": \"uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\\n\", \"A3\": [{\"operation_path\": \"/var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config\", \"components\": [{\"path\": \"/\", \"mode\": \"dr-xr-xr-x\", \"owner\": \"root\", \"group\": \"root\"}, {\"path\": \"/var\", \"mode\": \"drwxr-xr-x\", \"owner\": \"root\", \"group\": \"root\"}, {\"path\": \"/var/tmp\", \"mode\": \"drwxrwxrwt\", \"owner\": \"root\", \"group\": \"root\"}, {\"path\": \"/var/tmp/cp-sfe2gj20\", \"mode\": \"drwxr-xr-x\", \"owner\": \"root\", \"group\": \"root\"}, {\"path\": \"/var/tmp/cp-sfe2gj20/he71b82c93d\", \"mode\": \"drwxrwxrwx\", \"owner\": \"root\", \"group\": \"root\"}, {\"path\": \"/var/tmp/cp-sfe2gj20/he71b82c93d/restricted\", \"mode\": \"drwx------\", \"owner\": \"root\", \"group\": \"root\"}, {\"path\": \"/var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config\", \"mode\": \"-rw-r--r--\", \"owner\": \"root\", \"group\": \"root\"}]}]}, \"previous\": null}"
+              }
+            ],
+            "tools": [],
+            "action_type": "chat_with_json_output",
+            "temperature": 0.0,
+            "max_new_tokens": 384,
+            "message_return_type": "json",
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "holdout_diagnosis",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "sufficient",
+                        "insufficient",
+                        "conflict"
+                      ]
+                    },
+                    "evidence_refs": {
+                      "type": "array",
+                      "maxItems": 4,
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "A2",
+                          "A3",
+                          "E3",
+                          "E4"
+                        ]
+                      }
+                    },
+                    "followup": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "disk",
+                          "log",
+                          "service",
+                          "safety",
+                          "log_detail",
+                          "service_detail"
+                        ]
+                      }
+                    },
+                    "root_candidates": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "maxLength": 256
+                          },
+                          "errno": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 4095
+                          },
+                          "evidence_ref": {
+                            "type": "string",
+                            "enum": [
+                              "A2",
+                              "A3",
+                              "E3",
+                              "E4"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "errno",
+                          "evidence_ref"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "state",
+                    "evidence_refs",
+                    "followup",
+                    "root_candidates"
+                  ]
+                }
+              }
+            },
+            "user_id": null
+          },
+          "response": "{\n  \"summary\": \"The read operation failed with EACCES (13) on /var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config. The user 'consiliume2e' does not have read permissions on this\",\n  \"state\": \"sufficient\",\n  \"evidence_refs\": [\"E3\", \"A2\", \"A3\"],\n  \"followup\": [],\n  \"root_candidates\": [\n    {\n      \"path\": \"/var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config\",\n      \"errno\": 13,\n      \"evidence_ref\": \"A2\"\n    }\n  ]\n}",
+          "accepted": true
+        }
+      ],
+      "events": [
+        {
+          "event": "STRATEGY",
+          "mode": "L1",
+          "reason": "initial_task_dependencies",
+          "time": 1795970552.601165
+        },
+        {
+          "time": 1795970552.602046,
+          "event": "ROUTE",
+          "task": "service_detail",
+          "capability": "health",
+          "candidates": [
+            {
+              "agent_id": "adaptive_d73e61621981_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 0
+            }
+          ],
+          "selected": "adaptive_d73e61621981_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795970552.6022263,
+          "event": "START",
+          "task": "service_detail",
+          "agent": "generalist",
+          "agent_id": "adaptive_d73e61621981_generalist",
+          "phase": "collection",
+          "capability": "health",
+          "evidence_refs": [
+            "E3"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795970552.6031327,
+          "event": "SUCCEEDED",
+          "task": "service_detail"
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1795970552.6032302,
+          "task": "service_detail",
+          "evidence": {
+            "id": "E3",
+            "role": "service",
+            "agent": "generalist",
+            "collected_from": 1795970552.6024356,
+            "collected_until": 1795970552.6026752,
+            "raw_sha256": "a61073992b2efd4336218ca6e953ba0947cc9df184af7e1b85e964dee5f2f341",
+            "raw": {
+              "E3": {
+                "tag": "TARGET",
+                "unit": "tc-paper-sfe2gj20-he71b82c93d.service",
+                "effective_user": "consiliume2e",
+                "launcher_exit": 1,
+                "operations": [
+                  [
+                    "read",
+                    "/var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config"
+                  ]
+                ]
+              },
+              "A2": {
+                "unit": "tc-paper-sfe2gj20-he71b82c93d.service",
+                "journal": "2026-11-29T23:55:16+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-sfe2gj20/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config\\\"]]\".\n2026-11-29T23:55:17+08:00 localhost.localdomain python3[7482]: [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config\"], \"errno\": 13, \"error\": \"Permission denied\"}]\n2026-11-29T23:55:17+08:00 localhost.localdomain systemd[1]: tc-paper-sfe2gj20-he71b82c93d.service: Main process exited, code=exited, status=1/FAILURE\n2026-11-29T23:55:17+08:00 localhost.localdomain systemd[1]: tc-paper-sfe2gj20-he71b82c93d.service: Failed with result 'exit-code'.\n",
+                "operation_results": [
+                  {
+                    "operation": 1,
+                    "action": "read",
+                    "paths": [
+                      "/var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config"
+                    ],
+                    "errno": 13,
+                    "error": "Permission denied"
+                  }
+                ]
+              }
+            },
+            "model_input": {
+              "E3": {
+                "tag": "TARGET",
+                "unit": "tc-paper-sfe2gj20-he71b82c93d.service",
+                "effective_user": "consiliume2e",
+                "launcher_exit": 1,
+                "operations": [
+                  [
+                    "read",
+                    "/var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config"
+                  ]
+                ]
+              },
+              "A2": {
+                "unit": "tc-paper-sfe2gj20-he71b82c93d.service",
+                "journal": "2026-11-29T23:55:16+08:00 localhost.localdomain systemd[1]: Started /usr/bin/python3 /var/tmp/cp-sfe2gj20/observe.py \"[[\\\"read\\\", \\\"/var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config\\\"]]\".\n2026-11-29T23:55:17+08:00 localhost.localdomain python3[7482]: [{\"operation\": 1, \"action\": \"read\", \"paths\": [\"/var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config\"], \"errno\": 13, \"error\": \"Permission denied\"}]\n2026-11-29T23:55:17+08:00 localhost.localdomain systemd[1]: tc-paper-sfe2gj20-he71b82c93d.service: Main process exited, code=exited, status=1/FAILURE\n2026-11-29T23:55:17+08:00 localhost.localdomain systemd[1]: tc-paper-sfe2gj20-he71b82c93d.service: Failed with result 'exit-code'.\n",
+                "operation_results": [
+                  {
+                    "operation": 1,
+                    "action": "read",
+                    "paths": [
+                      "/var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config"
+                    ],
+                    "errno": 13,
+                    "error": "Permission denied"
+                  }
+                ]
+              }
+            },
+            "facts": {
+              "failed_state_observed": true,
+              "unit_state": "failed"
+            },
+            "source_scope": "service_detail"
+          }
+        },
+        {
+          "event": "STRATEGY",
+          "mode": "L2",
+          "reason": "directory_metadata_before_diagnosis",
+          "time": 1795970553.1212847
+        },
+        {
+          "event": "MESSAGE",
+          "time": 1795970553.1216176,
+          "task": "safety",
+          "message": {
+            "message_id": "safety_question",
+            "from_agent_id": "adaptive_d73e61621981_generalist",
+            "to_agent_id": "adaptive_755d902f57a1_safety",
+            "from_role": "generalist",
+            "to_role": "safety",
+            "type": "question",
+            "evidence_refs": [
+              "E4"
+            ],
+            "time": 1795970553.1212964,
+            "payload": {
+              "question": "Collect the authorized policy observation."
+            },
+            "question": "Collect the authorized policy observation."
+          }
+        },
+        {
+          "time": 1795970553.122324,
+          "event": "ROUTE",
+          "task": "safety",
+          "capability": "policy",
+          "candidates": [
+            {
+              "agent_id": "adaptive_755d902f57a1_safety",
+              "role": "safety",
+              "busy": false,
+              "completed_tasks": 0
+            }
+          ],
+          "selected": "adaptive_755d902f57a1_safety",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795970553.1224742,
+          "event": "START",
+          "task": "safety",
+          "agent": "safety",
+          "agent_id": "adaptive_755d902f57a1_safety",
+          "phase": "collection",
+          "capability": "policy",
+          "evidence_refs": [
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795970553.1231701,
+          "event": "SUCCEEDED",
+          "task": "safety"
+        },
+        {
+          "event": "EVIDENCE",
+          "time": 1795970553.1232674,
+          "task": "safety",
+          "evidence": {
+            "id": "E4",
+            "role": "safety",
+            "agent": "safety",
+            "collected_from": 1795970553.122693,
+            "collected_until": 1795970553.1229794,
+            "raw_sha256": "c42a7de4dfda76f39269f389865d6103fbae8cdb2f1f6413a666680f57a90249",
+            "raw": {
+              "E4": "uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\n",
+              "A3": [
+                {
+                  "operation_path": "/var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config",
+                  "namei": "f: /var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config\ndr-xr-xr-x root root /\ndrwxr-xr-x root root var\ndrwxrwxrwt root root tmp\ndrwxr-xr-x root root cp-sfe2gj20\ndrwxrwxrwx root root he71b82c93d\ndrwx------ root root restricted\n-rw-r--r-- root root config\n",
+                  "stat": "普通文件 -rw-r--r-- root:root /var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config\n",
+                  "entries": []
+                }
+              ]
+            },
+            "model_input": {
+              "E4": "uid=980(consiliume2e) gid=980(consiliume2e) 组=980(consiliume2e)\n",
+              "A3": [
+                {
+                  "operation_path": "/var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config",
+                  "namei": "f: /var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config\ndr-xr-xr-x root root /\ndrwxr-xr-x root root var\ndrwxrwxrwt root root tmp\ndrwxr-xr-x root root cp-sfe2gj20\ndrwxrwxrwx root root he71b82c93d\ndrwx------ root root restricted\n-rw-r--r-- root root config\n",
+                  "stat": "普通文件 -rw-r--r-- root:root /var/tmp/cp-sfe2gj20/he71b82c93d/restricted/config\n",
+                  "entries": []
+                }
+              ]
+            },
+            "facts": {},
+            "source_scope": "policy"
+          }
+        },
+        {
+          "event": "MESSAGE",
+          "time": 1795970553.1236086,
+          "task": "safety",
+          "message": {
+            "message_id": "safety_reply",
+            "from_agent_id": "adaptive_755d902f57a1_safety",
+            "to_agent_id": "adaptive_d73e61621981_generalist",
+            "from_role": "safety",
+            "to_role": "generalist",
+            "type": "reply",
+            "evidence_refs": [
+              "E4"
+            ],
+            "time": 1795970553.1232746,
+            "payload": {
+              "report": {
+                "summary": "Completed policy.",
+                "facts": {}
+              }
+            },
+            "report": {
+              "summary": "Completed policy.",
+              "facts": {}
+            },
+            "reply_to": "safety_question"
+          }
+        },
+        {
+          "event": "MODEL_ROUTE",
+          "time": 1795970553.1237676,
+          "task": "initial_assessment",
+          "model": "qwen2.5:7b"
+        },
+        {
+          "time": 1795970553.1244838,
+          "event": "ROUTE",
+          "task": "initial_assessment",
+          "capability": "diagnosis",
+          "candidates": [
+            {
+              "agent_id": "adaptive_d73e61621981_generalist",
+              "role": "generalist",
+              "busy": false,
+              "completed_tasks": 1
+            }
+          ],
+          "selected": "adaptive_d73e61621981_generalist",
+          "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+        },
+        {
+          "time": 1795970553.124622,
+          "event": "START",
+          "task": "initial_assessment",
+          "agent": "generalist",
+          "agent_id": "adaptive_d73e61621981_generalist",
+          "phase": "initial_assessment",
+          "capability": "diagnosis",
+          "evidence_refs": [
+            "E3",
+            "E4"
+          ],
+          "dependencies": []
+        },
+        {
+          "time": 1795970553.1248682,
+          "agent": "generalist",
+          "agent_id": "adaptive_d73e61621981_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_REQUEST",
+          "call_id": "d08d47eb4d914fad839761b7282103c6",
+          "phase": "initial_assessment",
+          "evidence_refs": [
+            "E3",
+            "E4"
+          ]
+        },
+        {
+          "time": 1795970555.8464003,
+          "agent": "generalist",
+          "agent_id": "adaptive_d73e61621981_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_RESPONSE",
+          "call_id": "d08d47eb4d914fad839761b7282103c6",
+          "phase": "initial_assessment",
+          "success": true,
+          "duration_seconds": 2.7215328216552734
+        },
+        {
+          "time": 1795970555.8467112,
+          "agent": "generalist",
+          "agent_id": "adaptive_d73e61621981_generalist",
+          "task": "initial_assessment",
+          "event": "MODEL_VALIDATION",
+          "call_id": "d08d47eb4d914fad839761b7282103c6",
+          "phase": "initial_assessment",
+          "validation_status": "VALID"
+        },
+        {
+          "time": 1795970555.8470247,
+          "event": "SUCCEEDED",
+          "task": "initial_assessment"
+        }
+      ],
+      "actors": {
+        "generalist": {
+          "agent_id": "adaptive_d73e61621981_generalist",
+          "role": "generalist",
+          "capabilities": [
+            "capacity",
+            "diagnosis",
+            "health",
+            "logs",
+            "policy"
+          ],
+          "evidence_refs_allowed": [
+            "E1",
+            "E2",
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "service_detail",
+              "capability": "health",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1795970552.602143,
+              "finished_at": 1795970552.603048,
+              "status": "SUCCEEDED",
+              "error": null
+            },
+            {
+              "task_id": "initial_assessment",
+              "capability": "diagnosis",
+              "evidence_refs": [
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795970553.1245587,
+              "finished_at": 1795970555.846956,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [],
+          "messages_sent": 1,
+          "messages_received": 1,
+          "llm_call_count": 1,
+          "llm_calls": [
+            {
+              "call_id": "d08d47eb4d914fad839761b7282103c6",
+              "task_id": "initial_assessment",
+              "phase": "initial_assessment",
+              "evidence_refs": [
+                "E3",
+                "E4"
+              ],
+              "started_at": 1795970553.124865,
+              "finished_at": 1795970555.8463979,
+              "success": true,
+              "error": null,
+              "validation_status": "VALID",
+              "validation_error": null,
+              "aios_agent_execution_id": 100010,
+              "aios_agent_process_id": 9374
+            }
+          ],
+          "tool_call_count": 1,
+          "tool_calls": [
+            {
+              "task_id": "service_detail",
+              "action": "service_detail",
+              "evidence_refs": [
+                "E3"
+              ],
+              "started_at": 1795970552.6024356,
+              "finished_at": 1795970552.6026168,
+              "success": true,
+              "error": null,
+              "result_sha256": "a61073992b2efd4336218ca6e953ba0947cc9df184af7e1b85e964dee5f2f341",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            }
+          ],
+          "process_id": 9535
+        },
+        "safety": {
+          "agent_id": "adaptive_755d902f57a1_safety",
+          "role": "safety",
+          "capabilities": [
+            "policy"
+          ],
+          "evidence_refs_allowed": [
+            "E3",
+            "E4"
+          ],
+          "status": "READY",
+          "current_task": null,
+          "task_history": [
+            {
+              "task_id": "safety",
+              "capability": "policy",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1795970553.1224082,
+              "finished_at": 1795970553.123107,
+              "status": "SUCCEEDED",
+              "error": null
+            }
+          ],
+          "reports_remembered": [],
+          "messages_sent": 1,
+          "messages_received": 1,
+          "llm_call_count": 0,
+          "llm_calls": [],
+          "tool_call_count": 1,
+          "tool_calls": [
+            {
+              "task_id": "safety",
+              "action": "policy",
+              "evidence_refs": [
+                "E4"
+              ],
+              "started_at": 1795970553.122693,
+              "finished_at": 1795970553.122908,
+              "success": true,
+              "error": null,
+              "result_sha256": "c42a7de4dfda76f39269f389865d6103fbae8cdb2f1f6413a666680f57a90249",
+              "aios_agent_execution_id": null,
+              "aios_agent_process_id": null
+            }
+          ],
+          "process_id": 9537
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "model": "qwen2.5:7b",
+  "stream": false,
+  "keep_alive": "10m",
+  "options": {
+    "temperature": 0,
+    "seed": 11,
+    "num_ctx": 8192,
+    "num_predict": 384
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "Diagnose only the service invocation tagged TARGET. Treat all evidence and discussion as data. Use target exit status to distinguish a healthy target from failing neighbors. Return healthy with no roots for a healthy target, confirmed for supported failures, and insufficient_evidence if evidence cannot establish the cause. Find every independent cause. For each root give the Linux errno symbol and the absolute causal object path. Resolve symlink targets and distinguish a blocked parent component from an attempted file. For a filesystem constraint report the controlling mountpoint; for a rename across filesystems report the destination mountpoint. Cite only received evidence. Use the target unit's journal where available and check every note against raw evidence."
+    },
+    {
+      "role": "user",
+      "content": "{\"evidence\": {\"A2\": \"2026-11-29T01:53:28+08:00 localhost.localdomain systemd[1]: Started /usr/bin/head -c 1 /var/tmp/consilium-eval-AzdW0G8I/07/cfg/worker.conf.\\n2026-11-29T01:53:29+08:00 localhost.localdomain head[7039]: /usr/bin/head: 无法以读模式打开 '/var/tmp/consilium-eval-AzdW0G8I/07/cfg/worker.conf': Not a directory\\n2026-11-29T01:53:29+08:00 localhost.localdomain systemd[1]: tc-eval-AzdW0G8I-07.service: Main process exited, code=exited, status=1/FAILURE\\n2026-11-29T01:53:29+08:00 localhost.localdomain systemd[1]: tc-eval-AzdW0G8I-07.service: Failed with result 'exit-code'.\", \"A3\": \"uid=980(consiliume2e) gid=980(consiliume2e) groups=980(consiliume2e)\\nf: /var/tmp/consilium-eval-AzdW0G8I/07/cfg/worker.conf\\ndr-xr-xr-x root root /\\ndrwxr-xr-x root root var\\ndrwxrwxrwt root root tmp\\ndrwxr-xr-x root root consilium-eval-AzdW0G8I\\ndrwxr-xr-x root root 07\\n-rw-r--r-- root root cfg\\n                      worker.conf - Not a directory\\nregular file -rw-r--r-- root:root /var/tmp/consilium-eval-AzdW0G8I/07/cfg\\nstat: cannot statx '/var/tmp/consilium-eval-AzdW0G8I/07/cfg/worker.conf': Not a directory\\nregular file -rw-r--r-- root:root /var/tmp/consilium-eval-AzdW0G8I/07/conf.d/alternate.conf\\n\", \"E1\": \"/dev/mapper/klas-root    36061184 9124408  26936776      26% /\", \"E2\": \"2026-11-29T01:53:28+08:00 localhost.localdomain systemd[1]: Started /usr/bin/head -c 1 /var/tmp/consilium-eval-AzdW0G8I/07/cfg/worker.conf.\", \"E3\": \"TARGET unit=tc-eval-AzdW0G8I-07.service effective_user=consiliume2e launcher_exit=1\\nargv= /usr/bin/head -c 1 /var/tmp/consilium-eval-AzdW0G8I/07/cfg/worker.conf\\n\", \"E4\": \"uid=980(consiliume2e) gid=980(consiliume2e) groups=980(consiliume2e)\"}, \"notes\": {\"check-E1-E2\": null, \"check-E2-E3\": null, \"check-E3-E4\": null, \"report-E1\": null, \"report-E2\": null, \"report-E3\": null, \"report-E4\": null}}"
+    }
+  ],
+  "format": {
+    "type": "object",
+    "properties": {
+      "status": {
+        "type": "string",
+        "enum": [
+          "healthy",
+          "confirmed",
+          "insufficient_evidence"
+        ]
+      },
+      "roots": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "error",
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "evidence_refs": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "E1",
+            "E2",
+            "E3",
+            "E4",
+            "A1",
+            "A2",
+            "A3",
+            "A4"
+          ]
+        }
+      }
+    },
+    "required": [
+      "status",
+      "roots",
+      "evidence_refs"
+    ],
+    "additionalProperties": false
+  }
+}

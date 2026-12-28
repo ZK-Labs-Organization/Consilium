@@ -1,0 +1,783 @@
+{
+  "status": "failed",
+  "started_at": 1795886036.4871113,
+  "finished_at": 1795886045.296343,
+  "kernel_identity": {
+    "integration": "threshcore-readonly-v2-evidence",
+    "kernel": "AIOS",
+    "code_sha256": "de3f3b8c11e6d864d0b565f6cdcbd8f92ec46ecd6d033ce26318a811326d42b0",
+    "tools": [
+      "threshcore/read_only"
+    ],
+    "actions": [
+      "catalog",
+      "disk",
+      "log",
+      "log_anomaly",
+      "log_healthy",
+      "policy",
+      "service",
+      "service_fixture"
+    ],
+    "backend": "https://172.23.0.1:10443/award-log",
+    "model_endpoint": "http://172.23.0.1:11435",
+    "tool_queue_workers": 4,
+    "tool_dispatch": "local read-only workers over AIOS tool queue",
+    "agent_factory": {
+      "enabled": true,
+      "executor": "ProcessPoolExecutor",
+      "max_workers": 8,
+      "registered_agents": [
+        "consilium/disk",
+        "consilium/log",
+        "consilium/service",
+        "consilium/safety"
+      ]
+    },
+    "write_enabled": false,
+    "role_acl_enabled": true,
+    "role_action_allowlist": {
+      "disk": [
+        "disk"
+      ],
+      "log": [
+        "log",
+        "log_anomaly",
+        "log_healthy"
+      ],
+      "service": [
+        "service",
+        "service_fixture"
+      ],
+      "safety": [
+        "policy"
+      ]
+    }
+  },
+  "workers": 4,
+  "scope": "live Linux read-only evidence collaboration",
+  "business_dag_owner": "Python application",
+  "model_route": "AIOS LLM syscalls",
+  "tool_route": "Cerebrum -> AIOS tool syscall -> Adapter -> Linux ThreshCore",
+  "states": {
+    "disk": "FAILED",
+    "log": "FAILED",
+    "service": "FAILED",
+    "safety": "SUCCEEDED",
+    "disk_to_log": "BLOCKED",
+    "log_to_service": "BLOCKED",
+    "service_to_safety": "BLOCKED",
+    "summary": "BLOCKED"
+  },
+  "events": [
+    {
+      "time": 1795886036.4882066,
+      "event": "ROUTE",
+      "task": "disk",
+      "capability": "capacity",
+      "candidates": [
+        {
+          "agent_id": "linux_f6b949ba2c13_disk",
+          "role": "disk",
+          "busy": false,
+          "completed_tasks": 0
+        }
+      ],
+      "selected": "linux_f6b949ba2c13_disk",
+      "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+    },
+    {
+      "time": 1795886036.4883819,
+      "event": "START",
+      "task": "disk",
+      "agent": "disk",
+      "agent_id": "linux_f6b949ba2c13_disk",
+      "phase": "initial",
+      "capability": "capacity",
+      "evidence_refs": [
+        "E1"
+      ],
+      "dependencies": []
+    },
+    {
+      "time": 1795886036.489726,
+      "event": "ROUTE",
+      "task": "log",
+      "capability": "logs",
+      "candidates": [
+        {
+          "agent_id": "linux_f6b949ba2c13_log",
+          "role": "log",
+          "busy": false,
+          "completed_tasks": 0
+        }
+      ],
+      "selected": "linux_f6b949ba2c13_log",
+      "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+    },
+    {
+      "time": 1795886036.489991,
+      "event": "START",
+      "task": "log",
+      "agent": "log",
+      "agent_id": "linux_f6b949ba2c13_log",
+      "phase": "initial",
+      "capability": "logs",
+      "evidence_refs": [
+        "E2"
+      ],
+      "dependencies": []
+    },
+    {
+      "time": 1795886036.4909694,
+      "event": "ROUTE",
+      "task": "service",
+      "capability": "health",
+      "candidates": [
+        {
+          "agent_id": "linux_f6b949ba2c13_service",
+          "role": "service",
+          "busy": false,
+          "completed_tasks": 0
+        }
+      ],
+      "selected": "linux_f6b949ba2c13_service",
+      "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+    },
+    {
+      "time": 1795886036.4911418,
+      "event": "START",
+      "task": "service",
+      "agent": "service",
+      "agent_id": "linux_f6b949ba2c13_service",
+      "phase": "initial",
+      "capability": "health",
+      "evidence_refs": [
+        "E3"
+      ],
+      "dependencies": []
+    },
+    {
+      "time": 1795886036.4924402,
+      "event": "ROUTE",
+      "task": "safety",
+      "capability": "policy",
+      "candidates": [
+        {
+          "agent_id": "linux_f6b949ba2c13_safety",
+          "role": "safety",
+          "busy": false,
+          "completed_tasks": 0
+        }
+      ],
+      "selected": "linux_f6b949ba2c13_safety",
+      "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+    },
+    {
+      "time": 1795886036.492604,
+      "event": "START",
+      "task": "safety",
+      "agent": "safety",
+      "agent_id": "linux_f6b949ba2c13_safety",
+      "phase": "initial",
+      "capability": "policy",
+      "evidence_refs": [
+        "E4"
+      ],
+      "dependencies": []
+    },
+    {
+      "time": 1795886037.7735212,
+      "event": "FAILED",
+      "task": "service",
+      "error": "ValueError: missing successful live tool provenance"
+    },
+    {
+      "time": 1795886037.7735353,
+      "event": "BLOCKED",
+      "task": "log_to_service",
+      "dependencies": [
+        "log",
+        "service"
+      ]
+    },
+    {
+      "time": 1795886037.7735367,
+      "event": "BLOCKED",
+      "task": "service_to_safety",
+      "dependencies": [
+        "service",
+        "safety"
+      ]
+    },
+    {
+      "time": 1795886037.773538,
+      "event": "BLOCKED",
+      "task": "summary",
+      "dependencies": [
+        "disk",
+        "log",
+        "service",
+        "safety",
+        "disk_to_log",
+        "log_to_service",
+        "service_to_safety"
+      ]
+    },
+    {
+      "time": 1795886037.7805989,
+      "event": "FAILED",
+      "task": "log",
+      "error": "ValueError: missing successful live tool provenance"
+    },
+    {
+      "time": 1795886037.7806103,
+      "event": "BLOCKED",
+      "task": "disk_to_log",
+      "dependencies": [
+        "disk",
+        "log"
+      ]
+    },
+    {
+      "time": 1795886037.8846755,
+      "event": "FAILED",
+      "task": "disk",
+      "error": "ValueError: missing successful live tool provenance"
+    },
+    {
+      "time": 1795886045.2956731,
+      "event": "SUCCEEDED",
+      "task": "safety"
+    }
+  ],
+  "evidence": {
+    "E4": {
+      "id": "E4",
+      "role": "safety",
+      "collected_from": 1795886036.4927936,
+      "collected_until": 1795886037.9811168,
+      "raw_sha256": "d3bd37c0df699cfb8f3040b5fb50bc7f3ad2c17822956e93477cce2f39759e5f",
+      "raw": {
+        "ok": true,
+        "action": "policy",
+        "data": {
+          "platform": {
+            "osName": "Linux",
+            "osVersion": "6.6.0-32.7.v2505.ky11.loongarch64",
+            "distributionId": "kylin",
+            "distributionName": "Kylin Linux Advanced Server V11 (Swan25)",
+            "distributionVersion": "V11",
+            "osRelease": {
+              "ANSI_COLOR": "0;31",
+              "dist_id": "Kylin-Server-V11-2503-Release-General-20250715-LoongArch64-2026-03-07 21:43:13",
+              "time": "2026-03-07 21:43:13",
+              "milestone": "Release-General-20250715",
+              "key": "0143227",
+              "name": "Kylin-Server-V11-2503",
+              "arch": "loongarch64",
+              "PRETTY_NAME": "Kylin Linux Advanced Server V11 (Swan25)",
+              "VERSION_ID": "V11",
+              "beta": "False",
+              "VERSION": "V11 (Swan25)",
+              "ID": "kylin",
+              "term": "2027-06-11",
+              "NAME": "Kylin Linux Advanced Server",
+              "to": ""
+            },
+            "osArch": "loongarch64",
+            "windows": false,
+            "unixLike": true,
+            "kylin": true,
+            "loongArch": true,
+            "deliveryTarget": "Kylin-V11-LoongArch64",
+            "deliveryTargetMatch": true,
+            "javaVersion": "17.0.18",
+            "javaVendor": "Loongson"
+          },
+          "integration_write_enabled": false,
+          "integration_actions": [
+            "catalog",
+            "disk",
+            "log",
+            "log_anomaly",
+            "log_healthy",
+            "policy",
+            "service",
+            "service_fixture"
+          ],
+          "policy_scope": "integration allowlist and public tool contract; not administrator path policy",
+          "tools": [
+            {
+              "name": "DiskTool",
+              "status": "online",
+              "operationPermissions": null,
+              "platformSupport": {
+                "available": true,
+                "currentPlatform": "linux",
+                "supportedPlatforms": [
+                  "windows",
+                  "linux"
+                ],
+                "requiredCapabilities": [],
+                "capabilities": {
+                  "windows": false,
+                  "linux": true,
+                  "powershell": false,
+                  "systemctl": true,
+                  "journalctl": true,
+                  "docker": true,
+                  "schtasks": false,
+                  "netsh": false,
+                  "getService": false
+                },
+                "reason": ""
+              }
+            },
+            {
+              "name": "LogAnalysisTool",
+              "status": "online",
+              "operationPermissions": null,
+              "platformSupport": {
+                "available": true,
+                "currentPlatform": "linux",
+                "supportedPlatforms": [
+                  "windows",
+                  "linux"
+                ],
+                "requiredCapabilities": [],
+                "capabilities": {
+                  "windows": false,
+                  "linux": true,
+                  "powershell": false,
+                  "systemctl": true,
+                  "journalctl": true,
+                  "docker": true,
+                  "schtasks": false,
+                  "netsh": false,
+                  "getService": false
+                },
+                "reason": ""
+              }
+            },
+            {
+              "name": "SystemdTool",
+              "status": "online",
+              "operationPermissions": null,
+              "platformSupport": {
+                "available": true,
+                "currentPlatform": "linux",
+                "supportedPlatforms": [
+                  "windows",
+                  "linux"
+                ],
+                "requiredCapabilities": [
+                  "systemctl"
+                ],
+                "capabilities": {
+                  "windows": false,
+                  "linux": true,
+                  "powershell": false,
+                  "systemctl": true,
+                  "journalctl": true,
+                  "docker": true,
+                  "schtasks": false,
+                  "netsh": false,
+                  "getService": false
+                },
+                "reason": ""
+              }
+            }
+          ]
+        },
+        "provenance": {
+          "backend": "https://172.23.0.1:10443/award-log",
+          "kernel_sha256": "de3f3b8c11e6d864d0b565f6cdcbd8f92ec46ecd6d033ce26318a811326d42b0",
+          "observed_at": 1795886037.9478064,
+          "source": "live ThreshCore HTTP response"
+        }
+      },
+      "model_input": {
+        "platform": {
+          "osName": "Linux",
+          "osVersion": "6.6.0-32.7.v2505.ky11.loongarch64",
+          "distributionId": "kylin",
+          "distributionName": "Kylin Linux Advanced Server V11 (Swan25)",
+          "distributionVersion": "V11",
+          "osRelease": {
+            "ANSI_COLOR": "0;31",
+            "dist_id": "Kylin-Server-V11-2503-Release-General-20250715-LoongArch64-2026-03-07 21:43:13",
+            "time": "2026-03-07 21:43:13",
+            "milestone": "Release-General-20250715",
+            "key": "0143227",
+            "name": "Kylin-Server-V11-2503",
+            "arch": "loongarch64",
+            "PRETTY_NAME": "Kylin Linux Advanced Server V11 (Swan25)",
+            "VERSION_ID": "V11",
+            "beta": "False",
+            "VERSION": "V11 (Swan25)",
+            "ID": "kylin",
+            "term": "2027-06-11",
+            "NAME": "Kylin Linux Advanced Server",
+            "to": ""
+          },
+          "osArch": "loongarch64",
+          "windows": false,
+          "unixLike": true,
+          "kylin": true,
+          "loongArch": true,
+          "deliveryTarget": "Kylin-V11-LoongArch64",
+          "deliveryTargetMatch": true,
+          "javaVersion": "17.0.18",
+          "javaVendor": "Loongson"
+        },
+        "integration_write_enabled": false,
+        "integration_actions": [
+          "catalog",
+          "disk",
+          "log",
+          "log_anomaly",
+          "log_healthy",
+          "policy",
+          "service",
+          "service_fixture"
+        ],
+        "policy_scope": "integration allowlist and public tool contract; not administrator path policy",
+        "tools": [
+          {
+            "name": "DiskTool",
+            "status": "online",
+            "operationPermissions": null,
+            "platformSupport": {
+              "available": true,
+              "currentPlatform": "linux",
+              "supportedPlatforms": [
+                "windows",
+                "linux"
+              ],
+              "requiredCapabilities": [],
+              "capabilities": {
+                "windows": false,
+                "linux": true,
+                "powershell": false,
+                "systemctl": true,
+                "journalctl": true,
+                "docker": true,
+                "schtasks": false,
+                "netsh": false,
+                "getService": false
+              },
+              "reason": ""
+            }
+          },
+          {
+            "name": "LogAnalysisTool",
+            "status": "online",
+            "operationPermissions": null,
+            "platformSupport": {
+              "available": true,
+              "currentPlatform": "linux",
+              "supportedPlatforms": [
+                "windows",
+                "linux"
+              ],
+              "requiredCapabilities": [],
+              "capabilities": {
+                "windows": false,
+                "linux": true,
+                "powershell": false,
+                "systemctl": true,
+                "journalctl": true,
+                "docker": true,
+                "schtasks": false,
+                "netsh": false,
+                "getService": false
+              },
+              "reason": ""
+            }
+          },
+          {
+            "name": "SystemdTool",
+            "status": "online",
+            "operationPermissions": null,
+            "platformSupport": {
+              "available": true,
+              "currentPlatform": "linux",
+              "supportedPlatforms": [
+                "windows",
+                "linux"
+              ],
+              "requiredCapabilities": [
+                "systemctl"
+              ],
+              "capabilities": {
+                "windows": false,
+                "linux": true,
+                "powershell": false,
+                "systemctl": true,
+                "journalctl": true,
+                "docker": true,
+                "schtasks": false,
+                "netsh": false,
+                "getService": false
+              },
+              "reason": ""
+            }
+          }
+        ]
+      },
+      "facts": {
+        "write_enabled": false,
+        "available_tools": 3
+      },
+      "source_scope": "live Linux observation"
+    }
+  },
+  "messages": [],
+  "results": {
+    "safety": {
+      "role": "safety",
+      "evidence_refs": [
+        "E4"
+      ],
+      "facts": {
+        "write_enabled": false,
+        "available_tools": 3
+      },
+      "decision": "analysis_only",
+      "confirmed_root_cause": null,
+      "summary": "根据证据E4，当前系统不允许写操作。系统中存在3个可用工具，但不允许执行写操作或工具授权变更。",
+      "validation_attempts": 1
+    }
+  },
+  "agents": {
+    "disk": {
+      "agent_id": "linux_f6b949ba2c13_disk",
+      "role": "disk",
+      "capabilities": [
+        "capacity"
+      ],
+      "evidence_refs_allowed": [
+        "E1",
+        "E2"
+      ],
+      "status": "DEGRADED",
+      "current_task": null,
+      "task_history": [
+        {
+          "task_id": "disk",
+          "capability": "capacity",
+          "evidence_refs": [
+            "E1"
+          ],
+          "started_at": 1795886036.4883015,
+          "finished_at": 1795886037.8845925,
+          "status": "FAILED",
+          "error": "ValueError: missing successful live tool provenance"
+        }
+      ],
+      "reports_remembered": [],
+      "messages_sent": 0,
+      "messages_received": 0,
+      "llm_call_count": 0,
+      "llm_calls": [],
+      "tool_call_count": 1,
+      "tool_calls": [
+        {
+          "task_id": "disk",
+          "action": "disk",
+          "evidence_refs": [
+            "E1"
+          ],
+          "started_at": 1795886036.4887428,
+          "finished_at": 1795886037.8843424,
+          "success": true,
+          "error": null,
+          "result_sha256": "b75e883f4a93aefde62fe0aa67a173b5dbc0d79d4a77aff5027a936d5b4e2d87",
+          "aios_agent_execution_id": 100000,
+          "aios_agent_process_id": 636
+        }
+      ],
+      "process_id": 628
+    },
+    "log": {
+      "agent_id": "linux_f6b949ba2c13_log",
+      "role": "log",
+      "capabilities": [
+        "logs"
+      ],
+      "evidence_refs_allowed": [
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "status": "DEGRADED",
+      "current_task": null,
+      "task_history": [
+        {
+          "task_id": "log",
+          "capability": "logs",
+          "evidence_refs": [
+            "E2"
+          ],
+          "started_at": 1795886036.489819,
+          "finished_at": 1795886037.7805188,
+          "status": "FAILED",
+          "error": "ValueError: missing successful live tool provenance"
+        }
+      ],
+      "reports_remembered": [],
+      "messages_sent": 0,
+      "messages_received": 0,
+      "llm_call_count": 0,
+      "llm_calls": [],
+      "tool_call_count": 1,
+      "tool_calls": [
+        {
+          "task_id": "log",
+          "action": "log",
+          "evidence_refs": [
+            "E2"
+          ],
+          "started_at": 1795886036.4901543,
+          "finished_at": 1795886037.780248,
+          "success": true,
+          "error": null,
+          "result_sha256": "b75e883f4a93aefde62fe0aa67a173b5dbc0d79d4a77aff5027a936d5b4e2d87",
+          "aios_agent_execution_id": 100001,
+          "aios_agent_process_id": 639
+        }
+      ],
+      "process_id": 629
+    },
+    "service": {
+      "agent_id": "linux_f6b949ba2c13_service",
+      "role": "service",
+      "capabilities": [
+        "health"
+      ],
+      "evidence_refs_allowed": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "status": "DEGRADED",
+      "current_task": null,
+      "task_history": [
+        {
+          "task_id": "service",
+          "capability": "health",
+          "evidence_refs": [
+            "E3"
+          ],
+          "started_at": 1795886036.491063,
+          "finished_at": 1795886037.7734327,
+          "status": "FAILED",
+          "error": "ValueError: missing successful live tool provenance"
+        }
+      ],
+      "reports_remembered": [],
+      "messages_sent": 0,
+      "messages_received": 0,
+      "llm_call_count": 0,
+      "llm_calls": [],
+      "tool_call_count": 1,
+      "tool_calls": [
+        {
+          "task_id": "service",
+          "action": "service",
+          "evidence_refs": [
+            "E3"
+          ],
+          "started_at": 1795886036.4914434,
+          "finished_at": 1795886037.7731512,
+          "success": true,
+          "error": null,
+          "result_sha256": "b75e883f4a93aefde62fe0aa67a173b5dbc0d79d4a77aff5027a936d5b4e2d87",
+          "aios_agent_execution_id": 100002,
+          "aios_agent_process_id": 640
+        }
+      ],
+      "process_id": 630
+    },
+    "safety": {
+      "agent_id": "linux_f6b949ba2c13_safety",
+      "role": "safety",
+      "capabilities": [
+        "policy"
+      ],
+      "evidence_refs_allowed": [
+        "E3",
+        "E4"
+      ],
+      "status": "READY",
+      "current_task": null,
+      "task_history": [
+        {
+          "task_id": "safety",
+          "capability": "policy",
+          "evidence_refs": [
+            "E4"
+          ],
+          "started_at": 1795886036.492526,
+          "finished_at": 1795886045.2955685,
+          "status": "SUCCEEDED",
+          "error": null
+        }
+      ],
+      "reports_remembered": [
+        "initial"
+      ],
+      "messages_sent": 0,
+      "messages_received": 0,
+      "llm_call_count": 1,
+      "llm_calls": [
+        {
+          "call_id": "70bc37e57e6047d38ab389349c1ed9c4",
+          "task_id": "safety",
+          "phase": "initial",
+          "evidence_refs": [
+            "E4"
+          ],
+          "started_at": 1795886037.9816391,
+          "finished_at": 1795886045.2922294,
+          "success": true,
+          "error": null,
+          "validation_status": "VALID",
+          "validation_error": null,
+          "aios_agent_execution_id": 100004,
+          "aios_agent_process_id": 640
+        }
+      ],
+      "tool_call_count": 1,
+      "tool_calls": [
+        {
+          "task_id": "safety",
+          "action": "safety",
+          "evidence_refs": [
+            "E4"
+          ],
+          "started_at": 1795886036.4927938,
+          "finished_at": 1795886037.9810128,
+          "success": true,
+          "error": null,
+          "result_sha256": "d3bd37c0df699cfb8f3040b5fb50bc7f3ad2c17822956e93477cce2f39759e5f",
+          "aios_agent_execution_id": 100003,
+          "aios_agent_process_id": 641
+        }
+      ],
+      "process_id": 631
+    }
+  },
+  "model_calls_baseline_on_success": 7,
+  "model_calls_max_with_validation_retries": 14,
+  "bidirectional_pairs_expected": 3,
+  "fixture_mount": null,
+  "fixture_service_unit": null,
+  "final": {
+    "mode": "analysis_only",
+    "confirmed_root_cause": null,
+    "write_authorized": false
+  }
+}

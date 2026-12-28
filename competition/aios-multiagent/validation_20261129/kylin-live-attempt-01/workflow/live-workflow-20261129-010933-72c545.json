@@ -1,0 +1,469 @@
+{
+  "status": "failed",
+  "started_at": 1795885774.0319278,
+  "finished_at": 1795885775.815943,
+  "kernel_identity": {
+    "integration": "threshcore-readonly-v2-evidence",
+    "kernel": "AIOS",
+    "code_sha256": "de3f3b8c11e6d864d0b565f6cdcbd8f92ec46ecd6d033ce26318a811326d42b0",
+    "tools": [
+      "threshcore/read_only"
+    ],
+    "actions": [
+      "catalog",
+      "disk",
+      "log",
+      "log_anomaly",
+      "log_healthy",
+      "policy",
+      "service",
+      "service_fixture"
+    ],
+    "backend": "http://172.23.0.1:10080/award-log",
+    "model_endpoint": "http://172.23.0.1:11435",
+    "tool_queue_workers": 4,
+    "tool_dispatch": "local read-only workers over AIOS tool queue",
+    "agent_factory": {
+      "enabled": true,
+      "executor": "ProcessPoolExecutor",
+      "max_workers": 8,
+      "registered_agents": [
+        "consilium/disk",
+        "consilium/log",
+        "consilium/service",
+        "consilium/safety"
+      ]
+    },
+    "write_enabled": false,
+    "role_acl_enabled": true,
+    "role_action_allowlist": {
+      "disk": [
+        "disk"
+      ],
+      "log": [
+        "log",
+        "log_anomaly",
+        "log_healthy"
+      ],
+      "service": [
+        "service",
+        "service_fixture"
+      ],
+      "safety": [
+        "policy"
+      ]
+    }
+  },
+  "workers": 4,
+  "scope": "live Linux read-only evidence collaboration",
+  "business_dag_owner": "Python application",
+  "model_route": "AIOS LLM syscalls",
+  "tool_route": "Cerebrum -> AIOS tool syscall -> Adapter -> Linux ThreshCore",
+  "states": {
+    "disk": "FAILED",
+    "log": "FAILED",
+    "service": "FAILED",
+    "safety": "FAILED",
+    "disk_to_log": "BLOCKED",
+    "log_to_service": "BLOCKED",
+    "service_to_safety": "BLOCKED",
+    "summary": "BLOCKED"
+  },
+  "events": [
+    {
+      "time": 1795885774.0328703,
+      "event": "ROUTE",
+      "task": "disk",
+      "capability": "capacity",
+      "candidates": [
+        {
+          "agent_id": "linux_276cc6710215_disk",
+          "role": "disk",
+          "busy": false,
+          "completed_tasks": 0
+        }
+      ],
+      "selected": "linux_276cc6710215_disk",
+      "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+    },
+    {
+      "time": 1795885774.0330117,
+      "event": "START",
+      "task": "disk",
+      "agent": "disk",
+      "agent_id": "linux_276cc6710215_disk",
+      "phase": "initial",
+      "capability": "capacity",
+      "evidence_refs": [
+        "E1"
+      ],
+      "dependencies": []
+    },
+    {
+      "time": 1795885774.0340898,
+      "event": "ROUTE",
+      "task": "log",
+      "capability": "logs",
+      "candidates": [
+        {
+          "agent_id": "linux_276cc6710215_log",
+          "role": "log",
+          "busy": false,
+          "completed_tasks": 0
+        }
+      ],
+      "selected": "linux_276cc6710215_log",
+      "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+    },
+    {
+      "time": 1795885774.0342624,
+      "event": "START",
+      "task": "log",
+      "agent": "log",
+      "agent_id": "linux_276cc6710215_log",
+      "phase": "initial",
+      "capability": "logs",
+      "evidence_refs": [
+        "E2"
+      ],
+      "dependencies": []
+    },
+    {
+      "time": 1795885774.035228,
+      "event": "ROUTE",
+      "task": "service",
+      "capability": "health",
+      "candidates": [
+        {
+          "agent_id": "linux_276cc6710215_service",
+          "role": "service",
+          "busy": false,
+          "completed_tasks": 0
+        }
+      ],
+      "selected": "linux_276cc6710215_service",
+      "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+    },
+    {
+      "time": 1795885774.0354054,
+      "event": "START",
+      "task": "service",
+      "agent": "service",
+      "agent_id": "linux_276cc6710215_service",
+      "phase": "initial",
+      "capability": "health",
+      "evidence_refs": [
+        "E3"
+      ],
+      "dependencies": []
+    },
+    {
+      "time": 1795885774.0364919,
+      "event": "ROUTE",
+      "task": "safety",
+      "capability": "policy",
+      "candidates": [
+        {
+          "agent_id": "linux_276cc6710215_safety",
+          "role": "safety",
+          "busy": false,
+          "completed_tasks": 0
+        }
+      ],
+      "selected": "linux_276cc6710215_safety",
+      "reason": "capability match; idle agent with least completed tasks; ID tie-break"
+    },
+    {
+      "time": 1795885774.0366635,
+      "event": "START",
+      "task": "safety",
+      "agent": "safety",
+      "agent_id": "linux_276cc6710215_safety",
+      "phase": "initial",
+      "capability": "policy",
+      "evidence_refs": [
+        "E4"
+      ],
+      "dependencies": []
+    },
+    {
+      "time": 1795885774.6834412,
+      "event": "FAILED",
+      "task": "disk",
+      "error": "ValueError: missing successful live tool provenance"
+    },
+    {
+      "time": 1795885774.6834502,
+      "event": "BLOCKED",
+      "task": "disk_to_log",
+      "dependencies": [
+        "disk",
+        "log"
+      ]
+    },
+    {
+      "time": 1795885774.6834543,
+      "event": "BLOCKED",
+      "task": "summary",
+      "dependencies": [
+        "disk",
+        "log",
+        "service",
+        "safety",
+        "disk_to_log",
+        "log_to_service",
+        "service_to_safety"
+      ]
+    },
+    {
+      "time": 1795885775.0991778,
+      "event": "FAILED",
+      "task": "service",
+      "error": "ValueError: missing successful live tool provenance"
+    },
+    {
+      "time": 1795885775.099187,
+      "event": "BLOCKED",
+      "task": "log_to_service",
+      "dependencies": [
+        "log",
+        "service"
+      ]
+    },
+    {
+      "time": 1795885775.0991883,
+      "event": "BLOCKED",
+      "task": "service_to_safety",
+      "dependencies": [
+        "service",
+        "safety"
+      ]
+    },
+    {
+      "time": 1795885775.4114575,
+      "event": "FAILED",
+      "task": "safety",
+      "error": "ValueError: missing successful live tool provenance"
+    },
+    {
+      "time": 1795885775.8156395,
+      "event": "FAILED",
+      "task": "log",
+      "error": "ValueError: missing successful live tool provenance"
+    }
+  ],
+  "evidence": {},
+  "messages": [],
+  "results": {},
+  "agents": {
+    "disk": {
+      "agent_id": "linux_276cc6710215_disk",
+      "role": "disk",
+      "capabilities": [
+        "capacity"
+      ],
+      "evidence_refs_allowed": [
+        "E1",
+        "E2"
+      ],
+      "status": "DEGRADED",
+      "current_task": null,
+      "task_history": [
+        {
+          "task_id": "disk",
+          "capability": "capacity",
+          "evidence_refs": [
+            "E1"
+          ],
+          "started_at": 1795885774.032948,
+          "finished_at": 1795885774.683365,
+          "status": "FAILED",
+          "error": "ValueError: missing successful live tool provenance"
+        }
+      ],
+      "reports_remembered": [],
+      "messages_sent": 0,
+      "messages_received": 0,
+      "llm_call_count": 0,
+      "llm_calls": [],
+      "tool_call_count": 1,
+      "tool_calls": [
+        {
+          "task_id": "disk",
+          "action": "disk",
+          "evidence_refs": [
+            "E1"
+          ],
+          "started_at": 1795885774.0332272,
+          "finished_at": 1795885774.6830826,
+          "success": true,
+          "error": null,
+          "result_sha256": "9290fe1ab95231f574a99db39b55d3b17bbf31414d70956a65bf82e205933aab",
+          "aios_agent_execution_id": 100000,
+          "aios_agent_process_id": 629
+        }
+      ],
+      "process_id": 621
+    },
+    "log": {
+      "agent_id": "linux_276cc6710215_log",
+      "role": "log",
+      "capabilities": [
+        "logs"
+      ],
+      "evidence_refs_allowed": [
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "status": "DEGRADED",
+      "current_task": null,
+      "task_history": [
+        {
+          "task_id": "log",
+          "capability": "logs",
+          "evidence_refs": [
+            "E2"
+          ],
+          "started_at": 1795885774.0341814,
+          "finished_at": 1795885775.815569,
+          "status": "FAILED",
+          "error": "ValueError: missing successful live tool provenance"
+        }
+      ],
+      "reports_remembered": [],
+      "messages_sent": 0,
+      "messages_received": 0,
+      "llm_call_count": 0,
+      "llm_calls": [],
+      "tool_call_count": 1,
+      "tool_calls": [
+        {
+          "task_id": "log",
+          "action": "log",
+          "evidence_refs": [
+            "E2"
+          ],
+          "started_at": 1795885774.03447,
+          "finished_at": 1795885775.8153293,
+          "success": true,
+          "error": null,
+          "result_sha256": "9290fe1ab95231f574a99db39b55d3b17bbf31414d70956a65bf82e205933aab",
+          "aios_agent_execution_id": 100001,
+          "aios_agent_process_id": 632
+        }
+      ],
+      "process_id": 622
+    },
+    "service": {
+      "agent_id": "linux_276cc6710215_service",
+      "role": "service",
+      "capabilities": [
+        "health"
+      ],
+      "evidence_refs_allowed": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "status": "DEGRADED",
+      "current_task": null,
+      "task_history": [
+        {
+          "task_id": "service",
+          "capability": "health",
+          "evidence_refs": [
+            "E3"
+          ],
+          "started_at": 1795885774.0353029,
+          "finished_at": 1795885775.0991087,
+          "status": "FAILED",
+          "error": "ValueError: missing successful live tool provenance"
+        }
+      ],
+      "reports_remembered": [],
+      "messages_sent": 0,
+      "messages_received": 0,
+      "llm_call_count": 0,
+      "llm_calls": [],
+      "tool_call_count": 1,
+      "tool_calls": [
+        {
+          "task_id": "service",
+          "action": "service",
+          "evidence_refs": [
+            "E3"
+          ],
+          "started_at": 1795885774.035567,
+          "finished_at": 1795885775.0988555,
+          "success": true,
+          "error": null,
+          "result_sha256": "9290fe1ab95231f574a99db39b55d3b17bbf31414d70956a65bf82e205933aab",
+          "aios_agent_execution_id": 100002,
+          "aios_agent_process_id": 633
+        }
+      ],
+      "process_id": 623
+    },
+    "safety": {
+      "agent_id": "linux_276cc6710215_safety",
+      "role": "safety",
+      "capabilities": [
+        "policy"
+      ],
+      "evidence_refs_allowed": [
+        "E3",
+        "E4"
+      ],
+      "status": "DEGRADED",
+      "current_task": null,
+      "task_history": [
+        {
+          "task_id": "safety",
+          "capability": "policy",
+          "evidence_refs": [
+            "E4"
+          ],
+          "started_at": 1795885774.0365806,
+          "finished_at": 1795885775.4113863,
+          "status": "FAILED",
+          "error": "ValueError: missing successful live tool provenance"
+        }
+      ],
+      "reports_remembered": [],
+      "messages_sent": 0,
+      "messages_received": 0,
+      "llm_call_count": 0,
+      "llm_calls": [],
+      "tool_call_count": 1,
+      "tool_calls": [
+        {
+          "task_id": "safety",
+          "action": "safety",
+          "evidence_refs": [
+            "E4"
+          ],
+          "started_at": 1795885774.0368428,
+          "finished_at": 1795885775.4110968,
+          "success": true,
+          "error": null,
+          "result_sha256": "9290fe1ab95231f574a99db39b55d3b17bbf31414d70956a65bf82e205933aab",
+          "aios_agent_execution_id": 100003,
+          "aios_agent_process_id": 634
+        }
+      ],
+      "process_id": 624
+    }
+  },
+  "model_calls_baseline_on_success": 7,
+  "model_calls_max_with_validation_retries": 14,
+  "bidirectional_pairs_expected": 3,
+  "fixture_mount": null,
+  "fixture_service_unit": null,
+  "final": {
+    "mode": "analysis_only",
+    "confirmed_root_cause": null,
+    "write_authorized": false
+  }
+}
