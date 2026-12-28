@@ -123,7 +123,7 @@ Consilium 让磁盘、日志、服务和安全四个 Agent 并行取证，交叉
 | 轻量测试 | 9/9 项通过，覆盖场景评分、失败计入分母、配对统计和回执合并 |
 | 证据引用 | 当轮核对 72 处本地路径与标题引用、34 份证据校验值 |
 
-首页的 9/9 徽章只记录本地轻量测试。[验证分支流水线 #18899](https://gitlab.eduxiji.net/T2026500849912657/project3328599-415726/-/pipelines/18899) 运行失败。
+首页的 9/9 徽章只记录本地轻量测试。本仓库已配置 GitHub Actions 离线复验工作流 [`.github/workflows/offline-verify.yml`](.github/workflows/offline-verify.yml)，在 `main` 分支推送或 PR 时自动运行 `verify_offline.py`；历史赛题 GitLab 仓库曾记录 [验证分支流水线 #18899](https://gitlab.eduxiji.net/T2026500849912657/project3328599-415726/-/pipelines/18899) 运行失败。
 
 上表是接入准备阶段在本机执行的验证记录。检查重用已归档证据，模型调用为零。[本地验证口径与记录](competition/aios-multiagent/EVIDENCE_INDEX.md#本地轻量验证)
 
@@ -157,7 +157,7 @@ Consilium 让磁盘、日志、服务和安全四个 Agent 并行取证，交叉
 python3 competition/aios-multiagent/scripts/verify_offline.py
 ```
 
-Windows 建议使用短路径检出仓库。遇到 `Filename too long` 时，可用 `git -c core.longpaths=true clone https://gitlab.eduxiji.net/T2026500849912657/project3328599-415726.git`。
+Windows 建议使用短路径检出仓库。遇到 `Filename too long` 时，可用 `git -c core.longpaths=true clone https://github.com/ZK-Labs-Organization/Consilium.git`（赛题原始公开溯源库为 `https://gitlab.eduxiji.net/T2026500849912657/project3328599-415726.git`）。
 
 Windows 可把 `python3` 换成 `python`。脚本会重跑 9 项轻量测试、检查本地链接与归档校验值，再从六份原始回执核对双根因和三组复核，分别按 `finished_at − started_at` 和 `workflow_wall_seconds` 复算工作流与调用方墙钟节时。预期看到 `OK`、`31.18%`、`4.49%` 和 `39.35%`，对应墙钟节时为 `31.06%`、`4.43%`、`39.21%`。全部通过后退出码为 0。耗时来自历史记录。需要重新调用模型时再运行下方固定案例。
 
